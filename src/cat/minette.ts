@@ -89,9 +89,10 @@ export async function loadMinette() {
   // bone independently of the root during the run, crouch and climb.
   const mouth = new T.Group()
   mouth.name = 'mouth'
-  mouth.position.set(0,.369,-.366)
-  root.add(mouth)
+  // Local to the exported rig. The nose vertices are centred at
+  // (0,.158,-.101) in bone space. Offset down to the lower jaw.
   model.getObjectByName('head')!.attach(mouth)
+  mouth.position.set(0,.134,-.118)
   for (const prop of carry) {
     prop.position.set(0,0,0)
     mouth.add(prop)

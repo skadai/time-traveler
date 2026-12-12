@@ -26,7 +26,7 @@ for(const name of readdirSync('src/audio/lines/zh').filter(x=>x.endsWith('.mp3')
  const bytes=readFileSync('src/audio/lines/zh/'+name)
  assert(!sounds.some(clip=>clip.equals(bytes)), 'Unexpected non-English ski line '+name)
 }
-assert(readdirSync('dist/assets').some(s=>s.startsWith('corner.glb-')))
+for(const name of ['corner','camp']) assert(readdirSync('dist/assets').some(s=>s.startsWith(name+'.glb-')&&s.endsWith('.gz')&&js.includes(s)))
 assert.equal(readdirSync('dist/scott').filter(s=>s.endsWith('.webp')).length,12)
 for(const name of readdirSync('dist/scott').filter(s=>s.endsWith('.webp'))){
  for(const size of ['thumb','preview'])assert(existsSync('dist/scott/'+size+'/'+name))

@@ -49,6 +49,22 @@ try {
     const hand=sleeve.localToWorld(new Vector3(.012,-.61,.15))
     assert(hand.distanceTo(lamp.position.clone().add(new Vector3(0,.291,0)))<1e-5)
   }
+  const drummer=npc(1,'tambour')
+  costume(drummer,'tambour')
+  const contacts=new Set()
+  for(let frame=0;frame<60;frame++){
+    drummer.userData.pose(frame*Math.PI/420)
+    for(const i of [0,1]){
+      const stick=drummer.getObjectByName('baton'+i)
+      const tip=new Vector3(0,.36,0).applyQuaternion(stick.quaternion).add(stick.position)
+      assert(tip.y>=1.14799)
+      if(tip.y<1.149){
+        assert(Math.hypot(tip.x,tip.z-.388)<.245)
+        contacts.add(i)
+      }
+    }
+  }
+  assert.equal(contacts.size,2)
   const composer=npc(1,'rouget')
   costume(composer,'rouget')
   assert(composer.userData.hand&&composer.userData.portrait)

@@ -1,6 +1,6 @@
 import { contact } from './finish'
 import { seam, sweep, tailor } from './tailor'
-import { Group, Color } from 'three'
+import { Group, Color, Vector3 } from 'three'
 import { model, type Paint, low, ball, gold, wood } from './paint'
 
 // 'tambour' is the 1792 French drummer: same kit, royal-blue coat.
@@ -173,10 +173,22 @@ export function npc(n:number,role=''){
       p.o(trim,side*.082,-.537,.106,.018,.025,.021)
       p.o(boot,0,-.605,.137,.135,.189,.133)
       p.o(boot,-side*.051,-.579,.177,.058,.108,.067)
-      if(drummer(role))p.b(wood,-side*.085,-.792,.199,.026,.482,.026,0,0,-side*.41)
     })
     arm.position.set(side*.224,1.29,0);arm.rotation.z=side*.141;arms.push(arm);body.add(arm)
   }
+  // The tip moves in a fixed-radius arc about the glove. Its lowest point
+  // is one bead radius above the drum skin, regardless of body sway or yaw.
+  const sticks = drummer(role) ? arms.map((_,i)=>{
+    const stick=model('baton',p=>{
+      p.pole(wood,0,.134,0,.024,.446)
+      p.o(0xefd09a,0,.36,0,.035,.036,.035)
+      p.pole(gold,0,-.069,0,.026,.018)
+    })
+    stick.name='baton'+i
+    body.add(stick)
+    return stick
+  }) : []
+  const direction = new Vector3(), axis = new Vector3(0,1,0)
   // Local to the glove: the seal stays above the thumb throughout a handoff.
   const order=role==='general'?model('order',p=>{
     p.b(0xffedc5,0,0,0,.316,.166,.016)
@@ -203,9 +215,19 @@ export function npc(n:number,role=''){
     for(let j=0;j<2;j++){
       const s=j*2-1
       legs[j].rotation.x=step*s*.53
-      const beat=drummer(role)?-1.22+s*Math.sin(time*14)*.164:0
-      arms[j].rotation.x=role==='general'&&!j&&reach>.65?-1.44:beat-.09-.036*sway-step*s*.36-(j===0?reach*1.55:reach*.37)
-      arms[j].rotation.z=s*(.135+.06*Math.abs(step)+.09*reach)
+      const arm=arms[j],stick=sticks[j]
+      if(stick){
+        const lift=.5-.5*s*Math.cos(time*14)
+        arm.rotation.set(-1.225-.275*lift,0,s*.11)
+        const grip=stick.position.set(-s*.029,-.605,.15).applyQuaternion(arm.quaternion).add(arm.position)
+        const dy=1.148+.42*lift-grip.y
+        direction.set(.072*s-grip.x,0,.39-grip.z).setLength(Math.sqrt(Math.max(0,.36**2-dy*dy)))
+        direction.y=dy
+        stick.quaternion.setFromUnitVectors(axis,direction.normalize())
+      }else{
+        arm.rotation.x=role==='general'&&!j&&reach>.65?-1.44:-.09-.036*sway-step*s*.36-(j===0?reach*1.55:reach*.37)
+        arm.rotation.z=s*(.135+.06*Math.abs(step)+.09*reach)
+      }
       if(order&&j===0)order.rotation.set(-arms[j].rotation.x-.11,0,.08)
     }
   }

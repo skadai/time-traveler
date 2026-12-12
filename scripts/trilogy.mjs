@@ -50,6 +50,8 @@ for (const id of [...chapters.map(c=>c.id),'gallery']) {
   })
   const js=outputFiles.find(f=>f.path.endsWith('.js')).text.replaceAll('</script','<\\/script')
   if (js.includes('import.meta.glob')) throw Error('Unresolved offline media in '+id)
+  const mesh = {ski:'src/world/camp.glb.gz',pardon:'src/winter/corner.glb.gz',cat:'src/cat/minette.glb.gz'}[id]
+  if(mesh && !js.includes(readFileSync(mesh).toString('base64'))) throw Error('Missing offline model '+mesh)
   let html=read('dist/'+(gallery?'':id+'/')+'index.html')
     .replace(/<script type="module"[^>]*src="\/assets\/[^>]+><\/script>/g,'')
     .replace(/<link rel="(?:modulepreload|canonical)"[^>]+>/g,'')
