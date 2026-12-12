@@ -107,6 +107,15 @@ assert.equal(tears.happy,30);assert(Math.abs(tears.elapsed-15)<.05)
 const fuel=new Adventure();fuel.penalize('chain');assert(!fuel.give('biscuit'));assert(fuel.oily)
 const wet=new Adventure();wet.ask('pee');wet.advance(40.05);assert(wet.penalties.includes('wet'));assert(wet.hold>19)
 const cheap=new Adventure();cheap.random=()=>.12;cheap.ask('fork');cheap.resolve('short');assert(cheap.pushing>0)
+for(const checked of [true,false]){
+ const r=new Adventure();r.random=()=>.32;r.checked=checked;r.ask('fork');r.resolve('short')
+ assert.equal(r.penalties.includes('flat'),!checked)
+}
+const wall=new Adventure();wall.ask('climb');wall.resolve('0')
+assert.equal(wall.request.step,0);wall.advance(.5);wall.resolve('0');wall.resolve('1')
+assert.equal(wall.request.step,1)
+const point=new Adventure();point.ask('plane');point.resolve('point');point.advance(.78)
+assert.equal(point.request.step,0);point.resolve('point');point.resolve('point');assert(point.finds.includes('plane'))
 const missed=new Adventure();missed.advance(LIMIT+.1);assert.equal(missed.ending,3)
 for(const [time,happy,end] of [[539,60,1],[539,59,2],[540,100,3]]){
  const r=new Adventure();Object.assign(r,{elapsed:time,happy});r.finish();assert.equal(r.ending,end)

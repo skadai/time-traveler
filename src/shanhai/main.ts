@@ -145,7 +145,7 @@ function act(id:string){
  case 'hop':r.hop();break
  case 'bell':r.ring();break
  case 'brake':r.brake=true;break
- case 'point':r.resolve('point');r.oneHand=r.time+1;break
+ case 'point':r.resolve('point');break
 
  }
 }
@@ -166,6 +166,12 @@ function drag(e:PointerEvent){
  const x=clamp((e.clientX-b.left-b.width/2)/(b.width*.35),-1,1)
  r.side=Math.abs(x)<.13?0:x;$('knob').style.transform='translateX('+x*b.width*.26+'px)'
 }
+function enlarge(el:Element|null){
+ const f=el?.closest('figure')
+ if(f)f.classList.toggle('enlarged')
+}
+document.addEventListener('click',e=>enlarge(e.target as Element))
+document.addEventListener('keydown',e=>{if(e.key==='Enter')enlarge(document.activeElement)})
 const swipes=new Map<number,number>()
 document.addEventListener('pointerdown',e=>{
  const el=e.target as Element
@@ -199,10 +205,13 @@ function narrative(){
    $('story').innerHTML=prompt(r);storyKey=key
  }
  const mini=$('story')
+ mini.classList.toggle('reaching',r.canGrip)
+ mini.style.setProperty('--reach',r.reach*100+'%')
  mini.style.setProperty('--cue',(r.cue*100)+'%')
  if($('deadline'))text('deadline',Math.ceil(r.delta)+'s')
  const speech=$('speech'),line=r.call?subtitles(r.line):''
  if(speech.innerHTML!==line)speech.innerHTML=line
+ ui.classList.toggle('onWall',r.task==='climb')
  ui.classList.toggle('busy',!!a||!!line)
  const route=$('mini'),tick=String(Math.floor(r.m/20))+r.task
  if(route.dataset.tick!==tick){
@@ -234,16 +243,18 @@ function loop(now:number){
  }
  if(painted!==mode+language+paused+mute)drawUI()
  if(mode==='ride'&&!paused)hud()
- view.draw(r,(now-start)/1000,mode==='intro'||mode==='check',mode==='end'?1:angle)
+ const seconds=(now-start)/1000
  if(mode==='intro')ui.classList.toggle('opening',now-start<4650)
  for(const tag of r.photos)if(!album.has(tag)){
    const photo=document.createElement('canvas')
-   photo.width=384;photo.height=280
-   const scale=Math.max(384/canvas.width,280/canvas.height)
+   view.draw(r,seconds,false,1,tag==='wheel'?22:0,false,tag)
+   photo.width=576;photo.height=420
+   const scale=Math.max(photo.width/canvas.width,photo.height/canvas.height)
    const w=canvas.width*scale,h=canvas.height*scale
-   photo.getContext('2d')!.drawImage(canvas,(384-w)/2,(280-h)/2,w,h)
+   photo.getContext('2d')!.drawImage(canvas,(photo.width-w)/2,(photo.height-h)/2,w,h)
    album.set(tag,photo.toDataURL('image/jpeg',.88))
  }
+ view.draw(r,seconds,mode==='intro'||mode==='check',mode==='end'?1:angle,finalTime,mode==='check')
  requestAnimationFrame(loop)
 }
 loop(performance.now());$('launch').remove()

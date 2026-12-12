@@ -42,6 +42,9 @@ export class Adventure extends Ride {
  get call(){return this.lineUntil>this.time?lines[this.line]:null}
  get brakeLine(){return this.m>3800&&this.m<3925&&this.signal==='red'}
  get answer(){return this.happy>=78?0:this.happy>=50?1:2}
+ // The hold is within reach on the rising half of each beat.
+ get reach(){return (this.session%1.65)/1.65}
+ get canGrip(){return this.reach>=.19&&this.reach<.88}
  get cue(){return clamp((this.session%3)/3)}
  get recall(){
    const ids=[]
@@ -139,6 +142,8 @@ export class Adventure extends Ride {
      this.addTime(4);this.ask(id==='slide'?'catch':'climb',true);return
    }
    if(id==='climb'){
+     if(!this.canGrip||this.session<a.score){this.sound('bump');return}
+     a.score=this.session+.58
      if(Number(key)===a.step){
        a.step++;this.sound('pluck')
        if(a.step===5){
@@ -177,7 +182,7 @@ export class Adventure extends Ride {
    if(id==='fork'){
      if(key==='short'){
        this.shortcut=true
-       if(this.random()<.4)this.penalize('flat')
+       if(this.random()<(this.checked?.24:.4))this.penalize('flat')
        else {this.m=Math.min(3790,this.m+105);this.tip('抄近道 · 省了十秒','Shortcut · 10 s saved');this.addTime(-4)}
      }
      this.clear();return
@@ -255,6 +260,7 @@ export class Adventure extends Ride {
    if(this.request){
      const a=this.request
      a.left-=dt
+     if(a.step&&pointables.includes(a.id)&&this.time>this.oneHand)a.step=0
      if(a.id==='bell'&&a.step&&this.time>this.lastClang+1.6){
        this.lastClang=this.time;this.ring()
        if(Math.abs(this.m-1960)<22||Math.abs(this.m-3250)<18)this.civil(-5)
