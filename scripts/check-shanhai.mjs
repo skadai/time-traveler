@@ -48,7 +48,8 @@ export function run(r,expert,events=()=>{}){
    const obstacle=traffic.find(a=>a.m>r.m-6&&a.m-r.m<32&&Math.abs(a.x)<.86)
    const x=obstacle?-1.18:turn?-bend(r.m+4):r.m>1965&&r.m<2310?-.33:0
    r.side=Math.max(-1,Math.min(1,(x-r.x)*2))
-   const g=preferred(r.m+16)
+   r.brake=glide(r.m)&&r.speed>23
+   const g=preferred(uphill(r.m)?r.m:r.m+16)
    if(g!==r.gear)r.shift(Math.sign(g-r.gear))
    if(r.bump-r.m<8&&expert)r.hop()
    if(r.distanceToRider>0&&r.distanceToRider<5&&r.time-r.bell>5)r.ring()
@@ -61,6 +62,15 @@ export function run(r,expert,events=()=>{}){
  }
  console.log(expert?'Fast':'Regular',r.m,r.time.toFixed(1),r.clock,r.ending,'best combo',r.best,'penalties',r.penalties.join(','))
  return r
+}
+const ascent=ride(850);ascent.gear=2;ascent.speed=18
+for(let i=0;i<30&&uphill(ascent.m);i++){ascent.pedal(i%2?1:-1);ascent.advance(.5)}
+assert(ascent.perfectAscent&&ascent.combo>0)
+const coast=ride(1280);coast.speed=18;coast.advance(5);assert(coast.speed>25&&coast.happy===60)
+for(const a of traffic.filter(x=>['bike','person','dog'].includes(x.type))){
+ const visitor=ride(a.m-40);visitor.x=a.x;visitor.speed=18;visitor.advance(.5)
+ assert(visitor.visitors.find(v=>v.m===a.m).at<a.m)
+ visitor.advance(15);assert(visitor.penalties.includes('crash'))
 }
 const fast=run(ride(),true),normal=run(ride(),false)
 assert(fast.m===6000&&normal.m===6000&&fast.time<normal.time&&fast.best>=3)
