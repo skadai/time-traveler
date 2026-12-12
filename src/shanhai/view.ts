@@ -114,7 +114,7 @@ export async function world(canvas:HTMLCanvasElement){
    ambient.intensity=(covered?2.03:1.9)-dusk*.32
    ;(scene.fog as T.FogExp2).color.set(0xaccdd4).lerp(new T.Color(0xffb180),warmth).lerp(new T.Color(0x483563),dusk)
    ;(scene.fog as T.FogExp2).density=cabin?.004:.0145
-   const m=r.m,portrait=camera.aspect<.8
+   const m=r.m,portrait=!photo&&camera.aspect<.8
    const first=Math.floor((m/SCALE+10)/20)-1
    for(let i=0;i<spans.length;i++){
      const {pier,rail}=spans[(first+i+24)%spans.length],z=(first+i)*20*SCALE
@@ -199,7 +199,7 @@ export async function world(canvas:HTMLCanvasElement){
    }
    if(cabin&&photo==='wheel'){
      // Frame the family and cabin first, independently of the gameplay camera.
-     eye.copy(cabin).add(V(-.23,.88,portrait?3.26:camera.aspect>1.95?2.14:1.91))
+     eye.copy(cabin).add(V(-.23,.88,1.92))
      aim.copy(cabin).add(V(0,.72,-.11))
    }else if(photo==='climb'||r.task==='climb'){
      const base=surface(2915,9,.04)
@@ -208,13 +208,20 @@ export async function world(canvas:HTMLCanvasElement){
      eye.copy(base).add(V(-.56,1.65,portrait?4.1:3.61).applyAxisAngle(u,-1.42))
      aim.copy(base).add(V(photo||portrait?.09:-.94,portrait&&!photo?.51:1.19,.52).applyAxisAngle(u,-1.42))
    }else if(photo==='photo'){
-     eye.set(x+1.28,h+1.24,-m/SCALE-(portrait?5.2:3.14))
+     eye.set(x+1.28,h+1.24,-m/SCALE-(3.14))
      aim.set(x-.58,h+.952,-m/SCALE-.17)
    }
    camera.position.copy(eye);camera.lookAt(aim)
    seasideDraw(camera,t,r.elapsed,dusk)
    renderer.info.reset()
-   paper.render(scene,camera,quality<.8)
+   if(!photo){paper.render(scene,camera,quality<.8);return}
+   // The album takes a 48:35 centre crop. Preserve the same field of view inside it
+   // for every phone orientation without resizing the WebGL drawing buffer.
+   const fov=camera.fov
+   camera.fov=2*Math.atan(Math.tan(51*Math.PI/360)*Math.max(1,(48/35)/camera.aspect))*180/Math.PI
+   camera.updateProjectionMatrix()
+   try{paper.render(scene,camera,quality<.8)}
+   finally{camera.fov=fov;camera.updateProjectionMatrix()}
  }
  return {draw,renderer,camera,scene,hero,visitors,reduce(){if(quality===1){quality=.77;resize()}}}
 }
