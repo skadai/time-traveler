@@ -71,7 +71,8 @@ export async function world(canvas:HTMLCanvasElement){
      const {at,walked}=r.visitors[idx]
      o.visible=at>m-4&&at<m+280
      if(!o.visible)continue
-     pedestrian?.walk(t*3);cyclist?.pose(r,t*2,t*4)
+     follow(o,at,a.x);o.rotation.y+=Math.PI
+     pedestrian?.walk(walked*5.24);cyclist?.pose(r,walked*1.34,-walked/.343)
      if(a.type==='ball')o.position.y=height(a.m)+.122+.21*Math.abs(Math.sin(t*6))
    }
    rider.root.visible=r.npc>0&&Math.abs(r.distanceToRider)<90
@@ -95,5 +96,5 @@ export async function world(canvas:HTMLCanvasElement){
    camera.position.copy(eye);camera.lookAt(aim)
    paper.render(scene,camera,quality<.8)
  }
- return {draw,renderer,camera,scene,hero,reduce(){if(quality===1){quality=.77;resize()}}}
+ return {draw,renderer,camera,scene,hero,visitors,reduce(){if(quality===1){quality=.77;resize()}}}
 }
