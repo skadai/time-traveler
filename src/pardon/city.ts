@@ -1,8 +1,9 @@
 import { chimney, steeple, sign } from './petersburg'
 import { drifts, type District } from '../winter/district'
+import { sweep, tailor } from './tailor'
 import { contact } from './finish'
 import { winterTree, waterfront, flags, brazier, haycart } from './riverside'
-import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, SphereGeometry, Object3D, Vector3 } from 'three'
+import { DataTexture, DoubleSide, LinearFilter, Sprite, SpriteMaterial, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, SphereGeometry, Object3D, Vector3 } from 'three'
 import { column, facade, church, street, model, stall, npc, object, timberSledge } from './models'
 import { clamp, heading, road, items, lane, length, type Run } from './ride'
 
@@ -226,13 +227,15 @@ export function makeCity(scene:Scene,art:District) {
   }),1216,0)
   const scaffoldPrisoners:Object3D[]=[]
   for(let i=-1;i<=1;i++){
-    const p=npc(1,'white')
+    const p=npc(1+i,'white')
+    p.scale.y=1+.038*i
     put(p,1216,i*2,1.05)
     scaffoldPrisoners.push(p)
   }
   const secondGroup:Object3D[]=[]
   for(let i=0;i<8;i++){
     const p=npc(i%4,'white')
+    if(i!==2)p.scale.y=.952+.041*Math.cos(7*i)
     put(p,1210.5+(i%2)*1.33,-7.52+Math.floor(i/2)*1.34)
     secondGroup.push(p)
   }
@@ -242,13 +245,27 @@ export function makeCity(scene:Scene,art:District) {
   dostoevsky.position.z=-1208.9
   dostoevsky.rotation.y=-heading(1208.9)+.26
   const drapedCoat=model('draped-coat',p=>{
-    // Tailored dark navy courier mantle draped cleanly over his shoulders & back (no chest clipping)
-    p.b(0x242c3b,0,.96,-.22,.66,.86,.18)
-    p.b(0x2c3648,0,1.35,-.12,.68,.16,.28)
-    p.b(0x8c3a2b,0,1.38,.02,.42,.1,.14)
+    // Open at the chest and flared around the arms. The collar and bands
+    // are sewn into the same moving shoulder frame as the white shirt.
+    tailor(p,0x2b405d,[[.467,.532,.443,0,.045],[.53,.524,.44,0,.049],
+      [.91,.476,.412,0,.069],[1.16,.39,.296,0,.035],[1.314,.369,.223],
+      [1.369,.301,.194],[1.417,.171,.144]],.053,34,.56)
+    tailor(p,0x213047,[[.468,.54,.45,0,.045],[.516,.535,.454,0,.049]],.053,34,.56)
+    tailor(p,0x384e6b,[[1.105,.437,.363,0,.062],[1.178,.426,.336,0,.045],
+      [1.331,.371,.241],[1.393,.258,.204],[1.413,.171,.162]],.064,32,.45)
+    tailor(p,0xc89356,[[1.109,.442,.368,0,.062],[1.127,.44,.364,0,.06]],.064,32,.45)
+    tailor(p,0x715245,[[1.327,.224,.19],[1.403,.245,.199],[1.457,.166,.171],
+      [1.452,.141,.142]],.075,30,.46)
+    for (const side of [-1,1]) {
+      sweep(p,0x7f322c,[[side*.085,1.415,.162],[side*.115,1.332,.231],
+        [side*.161,1.177,.348],[side*.189,1.104,.391]],[.043,.051,.031,.008],.64)
+      p.o(0xe7ae5a,side*.142,1.287,.303,.044,.044,.023)
+    }
   })
+  drapedCoat.material=drapedCoat.material.clone()
+  drapedCoat.material.side=DoubleSide
   drapedCoat.visible=false
-  dostoevsky.add(drapedCoat)
+  dostoevsky.children[0].add(drapedCoat)
   for(let i=0;i<46;i++)put(npc(i%6,i%3?'':'guard'),1200+(i%23)*1.1,(i%2?1:-1)*(9+.52*Math.sin(i)))
   const drummer=npc(1,'drum')
   put(drummer,1208,4.1)
@@ -285,10 +302,18 @@ export function makeCity(scene:Scene,art:District) {
     return {m,i}
   })
   const drift=new Vector3(.64,.51,.44)
-  const breathGeo=new SphereGeometry(.16,8,6)
+  // Feather each exhalation so the face stays readable in close-up.
+  const mist=new Uint8Array(32*32*4).fill(255)
+  for(let j=0;j<32;j++)for(let i=0;i<32;i++){
+    const r=Math.hypot(i-15.5,j-15.5)/15.5
+    mist[4*(j*32+i)+3]=255*Math.max(0,1-r*r)**2
+  }
+  const vapor=new DataTexture(mist,32,32)
+  vapor.magFilter=vapor.minFilter=LinearFilter
+  vapor.needsUpdate=true
   const breath=Array.from({length:8},()=>{
-    const mat=new MeshBasicMaterial({color:0xfff9f0,transparent:true,opacity:0,depthWrite:false})
-    const cloud=new Mesh(breathGeo,mat)
+    const mat=new SpriteMaterial({map:vapor,color:0xfff9f0,transparent:true,opacity:0,depthWrite:false})
+    const cloud=new Sprite(mat)
     end.add(cloud)
     return {mesh:cloud,mat}
   })
@@ -305,16 +330,16 @@ export function makeCity(scene:Scene,art:District) {
       if(climaxVisual.active){
         if(i<4){
           mesh.position.set(
-            dostoevsky.position.x+.04+.26*phase+Math.sin(time*1.3+i)*.05,
-            1.47+.34*phase,
+            dostoevsky.position.x+.026+.42*phase+Math.sin(time*1.3+i)*.027,
+            1.478+.195*phase,
             dostoevsky.position.z+.24+.28*phase,
           )
-          mesh.scale.set(0.75+phase*1.1,0.58+phase*.85,0.75+phase*1.1)
-          mat.opacity=fade*.22
+          mesh.scale.set(.12+.44*phase,.086+.32*phase,1)
+          mat.opacity=fade*.235
         }else{
           mesh.position.copy(markers[i===4?3:i===5?1:4])
           mesh.position.addScaledVector(drift,phase*.6)
-          mesh.scale.setScalar(.65+phase*.9)
+          mesh.scale.setScalar(.208+phase*.288)
           mat.opacity=fade*.16
         }
       }else{
@@ -322,7 +347,7 @@ export function makeCity(scene:Scene,art:District) {
         mesh.position.copy(markers[n===0?3:n===1?0:n===2?4:1])
         mesh.position.addScaledVector(drift,phase)
         mesh.position.z+=.27
-        mesh.scale.setScalar(.8+phase*.9)
+        mesh.scale.setScalar(.256+phase*.288)
         mat.opacity=fade*.26
       }
     })
@@ -418,7 +443,7 @@ export function makeCity(scene:Scene,art:District) {
       c.visible=-c.position.z-d<67||inSquare
       if(c.visible){
         if(c===drummer&&climaxVisual.freezeDrums)c.userData.pose(0,0,0)
-        else if(c===dostoevsky&&climaxVisual.active)c.userData.pose(time*.55,climaxVisual.stepOut>.2?.22:0,climaxVisual.draped?.2:.08)
+        else if(c===dostoevsky&&climaxVisual.active)c.userData.pose(time*.55,climaxVisual.stepOut>.2?.22:0,climaxVisual.draped?0:.08)
         else c.userData.pose(time)
       }
     }

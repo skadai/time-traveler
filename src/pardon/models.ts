@@ -104,12 +104,16 @@ export function column(){
 }
 export function street(n:number,bridge=false,river=false){
   return model('street'+n+bridge+river,p=>{
-    const side=n%2?1:-1
     for(const s of [-1,1]){
       const x=s*7.5
 
-      p.b(bridge?0x8d4544:stone,x,.115,0,.52,.24,24)
-      p.b(snow,x,.254,0,.56,.09,24)
+      // A jointed kerb under uneven drifts. Keep it clear of the riding lanes.
+      for(let j=0;j<16;j++){
+        const z=j*1.5-11.25
+        const height=.079+.037*Math.sin(j*2.16+s*n)
+        p.b(bridge?0x8d4544:j%3?stone:0x85747a,x,.112,z,.52,.236,1.487)
+        p.b(snow,x,.229+height*.44,z,.556,height,1.499)
+      }
       if(bridge) {
         for(const y of [.52,1.28])p.b(0x853e3c,x,y,0,.18,.14,24)
         for(let j=-12;j<12;j++){
@@ -127,12 +131,6 @@ export function street(n:number,bridge=false,river=false){
         p.b(0xd7e9f3,x,.032,j*1.95-10.5,.047,.015,1.79,0,.77*Math.sin(j*2.62))
         p.b(0xcee0f0,x+.39,.035,j*1.94-10.3,.042,.015,1,0,-.7)
       }
-      return
-    }
-    for(let i=0;i<22;i++){
-      p.b(0xc2bfd1,side*(6.14+.21*(i%2)),.016,i-11,.17,.008,.34,0,i%2?.22:-.22)
-      const x=5.9*Math.sin(n*47+i*2.81)
-      p.b(0xfdf7e8,x,.018,i-10.8,.13,.018,.08)
     }
   })
 }

@@ -4,9 +4,12 @@ import {
   CatmullRomCurve3, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, Object3D,
   Vector3, type PerspectiveCamera, MathUtils, BoxGeometry, RingGeometry, DoubleSide,
 } from 'three'
+import { model } from './paint'
+import { forelock, ridingGlove } from './uniform'
+import { pigment } from '../winter/pigment'
 import { reachPose, type Run } from './ride'
 const oval=new IcosahedronGeometry(.5,2), cone=new CylinderGeometry(.21,.5,1,9), block=new BoxGeometry(1,1,1)
-const cord=new CylinderGeometry(.009,.009,1,5),leather=0x563329,amber=0xe4a63c,braid=0x302433
+const cord=new CylinderGeometry(.009,.009,1,5),leather=0x563329,amber=0xe4a63c
 const materials=new Map<number,MeshStandardMaterial>()
 function make(parent:Object3D,c:number,geo:typeof oval|typeof cone|typeof block|RingGeometry,x:number,y:number,z:number,w:number,h:number,d:number) {
   if(!materials.has(c))materials.set(c,new MeshStandardMaterial({color:c,roughness:1,side:DoubleSide}))
@@ -22,16 +25,12 @@ export function mountedView(camera:PerspectiveCamera,grey:boolean){
   camera.add(root);root.add(neck);neck.add(head)
   head.position.set(0,.34,-.52)
   // Tapered neck beneath the crest and separated locks of the mane.
-  for(let i=0;i<7;i++){
-    const f=i/6
-    make(neck,hide,oval,0,-.24+.5*f,-f*.49,.53-f*.23,.69-f*.25,.43)
-    for(const side of [-1,1]){
-      const strand=make(neck,hair,oval,side*(.032+.023*Math.sin(i*2)),.083+f*.354,-f*.49,.14,.147,.277)
-      strand.rotation.set(.59,.16*side,.3*side)
-    }
-  }
+  const closeup=pigment('rig')
+  const mane=model('mounted-mane'+grey,p=>forelock(p,hair,hide))
+  mane.material=closeup
+  mane.castShadow=mane.receiveShadow=false
+  neck.add(mane)
   make(head,hide,oval,0,-.052,-.072,.35,.39,.491).rotation.x=-.26
-  make(head,hair,oval,0,.069,.042,.194,.206,.312)
   make(head,leather,oval,0,.046,-.072,.367,.097,.46)
   const ears:Group[]=[], hands:Group[]=[], reins:Mesh[][]=[]
   const ring=new RingGeometry(.028,.04,14)
@@ -46,11 +45,10 @@ export function mountedView(camera:PerspectiveCamera,grey:boolean){
     make(head,amber,ring,.174*side,.008,.008,1,1,1).rotation.y=side*.59
     const hand=new Group()
     hands.push(hand);root.add(hand)
-    make(hand,0x25423d,cone,side*.077,-.047,.18,.226,.397,.21).rotation.set(-1.26,0,-side*.4)
-    make(hand,0xa17745,cone,side*.033,-.018,.096,.208,.104,.217).rotation.x=-1.27
-    make(hand,braid,oval,0,0,0,.178,.147,.217)
-    make(hand,leather,oval,-side*.054,.04,-.009,.083,.093,.144)
-    for(let j=0;j<3;j++)make(hand,0x865744,block,0,.063,-.041+j*.027,.107,.008,.006)
+    const glove=ridingGlove(side)
+    glove.material=closeup
+    glove.castShadow=glove.receiveShadow=false
+    hand.add(glove)
     reins.push(Array.from({length:9},()=>make(root,leather,cord,0,0,0,1,1,1)))
   }
   const up=new Vector3(0,1,0),dir=new Vector3(),a=new Vector3(),b=new Vector3(),mid=new Vector3()
@@ -65,7 +63,7 @@ export function mountedView(camera:PerspectiveCamera,grey:boolean){
     const scale=clamp(camera.aspect/.9,.64,1)
     root.scale.setScalar(scale)
     neck.position.set(.027*s.vx/6.5,-1.08*fov-.328+.037*bounce+.058*tension+.06*s.y,-.68)
-    neck.rotation.y=-.04*s.vx
+    neck.rotation.y=-(camera.aspect<.89?.018:.04)*s.vx
     head.rotation.x=.052*bounce+.21*tension
     const spread=Math.min(.365,Math.max(.20,camera.aspect*fov*.55))
     neck.updateMatrix()
@@ -81,7 +79,7 @@ export function mountedView(camera:PerspectiveCamera,grey:boolean){
       hand.position.x+=side*reach*.09
       hand.position.y+=reach*.14
       hand.position.z-=reach*.21
-      b.copy(hand.position)
+      b.set(-side*.068,.024,-.04).multiplyScalar(hand.scale.x).add(hand.position)
       mid.lerpVectors(a,b,.51)
       mid.y-=.039*(1-tension)+.012*bounce
       mid.x+=side*.047
