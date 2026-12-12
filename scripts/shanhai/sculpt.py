@@ -18,9 +18,13 @@ def hoop(c,x,r,w,n=32):
     sweep(c,[(x,r*sin(i*TAU/n),r*cos(i*TAU/n)) for i in range(n)],w,7,loop=True)
 
 # Wheel, tread, sidewalls and spoke groups.
-hoop(dark,0,.311,.032,40)
+hoop(0x211f2c,0,.306,.037,44)
+for i in range(44):
+    a=i*TAU/44
+    for s in [-1,1]:
+        tube(0x3c3444, (s*.037,.327*sin(a),.327*cos(a)),(s*.009,.337*sin(a+.038),.337*cos(a+.038)),.006,4)
 for s in [-1,1]:
-    hoop(0xbe8957,s*.027,.307,.008)
+    hoop(0xbe8957,s*.035,.305,.006)
     hoop(steel,s*.012,.282,.009)
     for i in range(10):
         a=TAU*(i+s*.2)/10
@@ -28,6 +32,13 @@ for s in [-1,1]:
 tube(0x51455b,(-.065,0,0),(.065,0,0),.032)
 hoop(0x98a5b1,-.041,.069,.009,16)
 finish('Wheel')
+for i in range(3):
+    y=.174-i*.025
+    oval([0xfdb929,0xff7730,0xffc843][i],0,y,.025+i*.052,.026,.056,.037)
+finish('Dino')
+oval(0xe65a3c,0,0,0,.014,.018,.017)
+finish('Bite')
+
 # Hydroformed teal frame. Fork, cable, brakes, handlebar and reflectors.
 tube(teal,(0,.35,.07),(0,.91,.29),.027)
 sweep(teal,[(0,.36,.07),(0,.44,-.032),(0,.827,-.486)],[.032,.044,.032])
@@ -59,6 +70,17 @@ for s in [-1,1]:
     panel(dark,.12*s,.723,-.373,.092,.024,.16,.01)
     tube(gold,(s*.13,1.01,-.338),(s*.13,1.10,-.388),.016)
 tube(0x6d3940,(-.17,1.105,-.39),(.17,1.105,-.39),.016)
+# Stanchions, down tube gussets, bottle cage, rear cassette and stays.
+tube(0x19746d,(0,.35,.07),(0,.82,-.485),.041)
+tube(0x183448,(0,.427,-.03),(0,.628,-.268),.052)
+tube(0x32bda9,(0,.47,-.08),(0,.53,-.151),.055)
+for s in [-1,1]:
+    tube(0x255372,(s*.072,.339,-.622),(s*.071,.547,-.566),.032)
+    tube(gold,(s*.072,.525,-.571),(s*.072,.559,-.562),.033)
+    tube(0x0d6c78,(s*.076,.346,.55),(s*.029,.694,.202),.016)
+for i in range(4):
+    x=.069+.004*i
+    tube(0x909895,(x,.343,.55),(x+.004,.343,.55),.071-.012*i,12)
 finish('Frame')
 hoop(steel,.08,.082,.008,22)
 for s in (-1,1):
@@ -148,7 +170,7 @@ for i in range(3):
     tube(cream,(-.034,.033+i*.007,-.036+i*.019),(.034,.033+i*.007,-.036+i*.019),.004)
 finish('Shoe')
 
-import span
+import span, bay
 
 path=Path(__file__).resolve().parents[2]/'src/shanhai/ride.glb'
 bpy.ops.export_scene.gltf(filepath=os.fspath(path), export_format='GLB', export_materials='NONE',

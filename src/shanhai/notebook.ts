@@ -50,12 +50,12 @@ export function prompt(r:Adventure){
  let html=''
  if(pointables.includes(id)){
    const h=pick(labels[id])
-   html=h+' · '+choose('point',a.step?t('Now! · F','对准了 · F'):t('Point · F','指给她看 · F'),'primary')
+   html=h+' · '+choose('point',a.step?t('Tap again! · F','再按一次！· F'):t('Double tap · F ×2','连按两次 · F ×2'),'primary')
  }else if(id==='play'||id==='slide'||id==='again'){
    html=(r.promises>r.time?t('At the next pillar','等到下个桥墩'):choose('stop',id==='slide'?t('Slide · 24s','滑梯 24 秒'):id==='again'?t('Again','再玩一次'):t('Climb · 24s','停车攀岩 24 秒'),'primary'))+
    (id==='play'&&!r.promises&&r.banned<=r.time?choose('later',t('Promise +10s','拉钩 +10秒')):'')+skip
  }else if(id==='climb'){
-   html='<h2>'+t('Follow the gold holds','托着敦敦，顺着金色岩点爬')+'</h2><div class="wall">'+[0,1,2,3,4].map(i=>choose(String(i),String(i+1),i<a.step?'past':a.step===i?'lit':'')).join('')+'</div>'
+   html='<h2>'+t('Tap in order on the gold beat','金色亮起时，按顺序托她向上爬')+'</h2><div class="grip"><i></i></div><div class="wall">'+(r.played?[1,3,0,2,4]:[0,2,1,3,4]).map(i=>choose(String(i),i<a.step?'✓':String(i+1),i<a.step?'past':a.step===i?'hold':'')).join('')+'</div>'
  }else if(id==='catch'){
    html='<h2>'+t('Catch her at the bottom','滑到金色区间时接住她')+'</h2><div class="slide"><div></div><b>◕‿◕</b></div>'+choose('catch',t('Catch','接住'),'primary')
  }else if(id==='steer'||id==='bell'){
@@ -78,7 +78,7 @@ export function prompt(r:Adventure){
  }else if(['why','fish','helmetWhy'].includes(id)){
    html=a.step?choose('answer',t('Listen to her','听她的回答'),'primary'):reason(id).map((x,i)=>choose(String(i),x)).join('')
  }else if(id==='fork'){
-   html=choose('skip',t('Main road','走正路'))+choose('short',t('Rubble · save 10s','碎石近道 · 省10秒'))
+   html=choose('skip',t('Main road','走正路'))+choose('short',r.checked?t('Rubble · save 10s','碎石近道 · 省10秒'):t('Unchecked tyres · risky','未查车胎 · 近道易扎胎'))
  }else if(id==='help')html=choose('help',t('Help the boy · 10s','帮男孩挂链 · 10秒'),'primary')+skip
  else if(id==='photo')html=choose('wait',t('Join · 6s','等拍合影 · 6秒'))+choose('bypass',t('Uneven detour','绕行 · 颠簸'))
  else if(id==='shoe')html=choose('shoe',t('Get shoe · 10s','回去捡鞋 · 10秒'))+skip
@@ -94,7 +94,7 @@ export function diary(r:Adventure,album:Map<string,string>){
  '<small>'+t('Dundun’s joy · ','开心曲线 · ')+Math.round(r.happy)+'/100</small>'+
  '<h3>'+t('Stickers','今天的贴纸')+'</h3>'+list(r.stickers)+
  '<h3>'+t('Sightings','路上遇见')+'</h3>'+list(r.finds)+
- '<h3>'+t('Our album','纪念相册')+'</h3>'+Array.from(new Set(r.photos)).map(tag=>album.has(tag)?'<figure><img src="'+album.get(tag)+'" alt="'+name(tag)+'"><figcaption>'+name(tag)+'</figcaption></figure>':name(tag)).join('')+
+ '<h3>'+t('Our album','纪念相册')+'</h3>'+Array.from(new Set(r.photos)).map(tag=>album.has(tag)?'<figure tabindex="0" role="button"><img src="'+album.get(tag)+'" alt="'+name(tag)+'"><figcaption>'+name(tag)+'</figcaption></figure>':name(tag)).join('')+
  '<h3>'+t('Our mistakes','今天犯过的错')+'</h3>'+(Array.from(new Set(r.penalties)).map(id=>pick(penalties[id])).join(' · ')||t('All clear','一路顺利'))+
  '<p>'+subtitles(r.memory[0]||(r.ending===1?'X38':r.ending===2?'X33':'B14'))+'</p><strong>'+[t('Same time tomorrow.','明天，还和你一起。'),t('Next time we set off earlier.','下次早点出发。'),t('We saw the lights together.','没关系，我们看到了呀。')][r.ending-1]+'</strong><br>'+btn('restart',t('Again','再骑一次'),'primary')+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></article></div>'
 }

@@ -34,9 +34,11 @@ oval(0x281f2e,0,.38,-.369,.037,.023,.023)
 for s in (-1,1):
     sweep(0xbf5b24,[(.092*s,.438,-.204),(.14*s,.609,-.166)],[.064,.009])
     oval(0x2e1e26,.071*s,.403,-.317,.018,.018,.014)
-    for z in (-.118,.153):
-        oval(0xf4daaf,s*.072,.102,z,.046,.104,.052)
+
 finish('Corgi')
+oval(0xf4daaf,0,-.094,0,.046,.107,.052)
+finish('Paw')
+
 oval(0xdc6b20,0,0,0,.122,.122,.122)
 for axis in (0,1):
     sweep(0x4e322a,[(.122*sin(i*pi/10)*axis,.122*cos(i*pi/10),.122*sin(i*pi/10)*(1-axis)) for i in range(20)],.004,6,loop=True)

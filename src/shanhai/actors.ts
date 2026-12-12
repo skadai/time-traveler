@@ -30,6 +30,9 @@ export function joint(a:T.Vector3,b:T.Vector3,pole:T.Vector3,l:number,r:number){
  return a.clone().addScaledVector(dir,run).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-run*run)))
 }
 export const crank=(s:number,a:number)=>V(.143*s,.345-Math.sin(a)*.163*s,.065+.163*s*Math.cos(a))
+function paintMark(color:number){
+   return new T.MeshLambertMaterial({emissive:color,emissiveIntensity:.85,color:0x300b0b})
+}
 export function person(parent:T.Object3D,make:Studio,kid=false){
  const root=group(parent)
  const prefix=kid?'Little':'Big',k=kid?.61:1
@@ -42,6 +45,20 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
      mesh.material.color.set(kid?0xf2808f:0xffcf50)
    }
  }
+ const spikes=make(head,'Dino',.94);spikes.visible=false
+ // Above the blush and outside the helmet strap, also visible in a frontal photo.
+ const wound=group(head)
+ const welt=make(wound,'Bite',1.45)
+ welt.position.set(.081,-.058,-.107)
+ welt.material=paintMark(0xff214c)
+ const dot=make(wound,'Bite',.55)
+ dot.position.set(.087,-.051,-.126)
+ dot.material=paintMark(0xffdac2)
+ const armMark=make(root,'Bite',1.21)
+ armMark.material=welt.material
+ armMark.visible=wound.visible=false
+ const face=head.children[0] as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+ face.material=face.material.clone()
  const cap=head.children[1] as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
  const legs=[-1,1].map(s=>{
    const thigh=make(root,'Shorts',k),shin=make(root,'Shin',k)
@@ -58,11 +75,18 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
      const shoulder=V(s*.174,.423,0).multiplyScalar(k).applyQuaternion(torso.quaternion).add(hip)
      const elbow=joint(shoulder,hand,V(s*.52,-.52,1),.325*k,.337*k)
      link(sleeve,shoulder,elbow);link(arm,elbow,hand)
+     if(kid&&s>0)armMark.position.lerpVectors(elbow,hand,.5).add(V(.028,.009,-.009))
      if(walking)shoe.rotation.x=.08
      else shoe.rotation.x=0
    }
    return {pose,s,palm,shoe,shin}
  })
+ function marks(r:Ride){
+   spikes.visible=r.helmet===3
+   wound.visible=armMark.visible=r.penalties.includes('mosquito')
+   face.material.color.set(r.flags.has('sunburn')?0xff997b:0xffffff)
+   cap.material.color.set([0xff849b,0x5ac6ff,0xffc22a,0x60da8b][r.helmet])
+ }
  function posture(hip:T.Vector3,lean:number,turn:number,nod:number){
    torso.position.copy(hip);torso.rotation.x=lean
    head.position.copy(V(0,kid?.708:.655,0).multiplyScalar(k).applyQuaternion(torso.quaternion)).add(hip)
@@ -77,7 +101,7 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
        V(s*.24,.746,-q*.225).multiplyScalar(k),true,false,false)
    }
  }
- return {root,head,cap,torso,legs,posture,walk}
+ return {root,head,cap,torso,legs,posture,walk,marks}
 }
 export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
  const root=group(parent),frame=group(root)
@@ -91,6 +115,7 @@ export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
    front.rotation.x=rear.rotation.x=-spin;axle.rotation.x=a
    adult.root.position.x=walk?-.55:0
    const pelvis=V(0,1+.006*Math.sin(a*2),.284)
+   frame.rotation.z=walk?.1:0
    const brake=passenger&&r.tilt>r.time
    adult.posture(pelvis,brake?-.395:-.314,0,-.025)
    for(const [i,{s,pose}] of adult.legs.entries()){
@@ -99,16 +124,20 @@ export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
      const hand=up?V(-.565,1.697,-.37):V(.331*s,1.078,-.55)
      pose(pelvis,foot,hand,false,false,passenger&&r.oily)
    }
-   if(walk)adult.walk(spin*1.22)
+   if(walk){
+     adult.walk(spin*1.74)
+     const pelvis=adult.torso.position.clone()
+     adult.legs[1].pose(pelvis,adult.legs[1].shoe.position.clone(),V(.22,1.078,-.55),true,false,r.oily)
+   }
    if(!child)return
    child.root.position.x=walk&&r.pushing>0?-.94:0
-   child.cap.material.color.set([0xff849b,0x5ac6ff,0xffc22a,0x60da8b][r.helmet])
+   child.marks(r)
    const seat=V(0,.994,-.21)
    const asleep=r.sleeping, pointing=['bird','plane'].includes(r.request?.id||'')
    child.posture(seat,asleep?-.34:brake?-.4:-.095,asleep?.49:pointing?-.9:.34*Math.sin(r.time*.85),asleep?-.55:pointing?.55:.05*Math.sin(1.5*r.time))
-   child.head.rotation.z=asleep?.48:.04*Math.sin(r.time)
+   child.head.rotation.z=asleep?.48:.04*Math.sin(r.time)+(!r.buckled?.16:0)
    for(const {s,pose} of child.legs){
-     const hand=pointing&&s===1?V(.224,1.437,-.47):V(.112*s,1.1,-.39)
+     const hand=pointing&&s===1?V(.224,1.437,-.47):r.request?.id==='bell'&&s>0?V(.224,1.14,-.54):V(.112*s,1.1,-.39)
      pose(seat,V(.12*s,.766,-.383),hand,false,r.barefoot&&s===1,false)
    }
    if(walk&&r.pushing>0)child.walk(spin*1.7)

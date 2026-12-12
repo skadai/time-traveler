@@ -136,3 +136,15 @@ button[data-act=tyre]:active{background:linear-gradient(90deg,#ffce67 50%,#fff3d
  section.gearCheck{left:0;right:auto;width:43%;padding:22px 8px;background:linear-gradient(90deg,#1c3448df,#1c3448ad);border-top-right-radius:32px}
  .gearCheck button{font-size:12px;padding:0 9px}
 }
+.grip{height:7px;margin:8px 5px 12px;position:relative;border-radius:10px;background:linear-gradient(to right,#477880 19%,#e8a939 19% 88%,#477880 88%)}
+.grip i{position:absolute;left:var(--reach);top:-5px;width:6px;height:17px;background:#112e3e;border-radius:10px}
+.wall .hold{outline:2px dashed #ffeabc;outline-offset:2px}
+.reaching .hold{background:#ffca5f;color:#462728;box-shadow:0 0 0 5px #f1bb4b77;outline:none}
+.wall .past{background:#2c515d;color:#9cdcce}
+@media(max-height:460px){.activity h2{font-size:15px;margin:4px 0}.grip{margin:7px}}
+.diary figure{cursor:zoom-in;touch-action:pan-y}
+.diary figure.enlarged,.diary figure:only-of-type{width:96%;transform:none}
+.diary figure.enlarged{cursor:zoom-out}
+.onWall :is(#actions,#feet,#shifts,#meters,#pack,#pad,#mini,#speech){display:none}
+.onWall .activity{left:3vw;width:min(415px,44vw);transform:translateY(-50%);top:55%}
+@media(orientation:portrait){.onWall .activity{top:auto;bottom:6vh;left:4vw;width:92vw;transform:none}}
