@@ -1,3 +1,4 @@
+import { costume, foundryBell, groundActor, handLamp } from './cast'
 // Street scenes and the final chamber use the same portrait, tailoring and paint as The Pardon.
 import * as T from 'three'
 import { Paint, gold, wood, ball } from '../pardon/paint'
@@ -84,6 +85,7 @@ export function night(scene: T.Scene) {
   const decor = new Paint()
   const crowd = people.map((p, k) => {
     const actor = npc(k + 1, p.role)
+    costume(actor, p.role)
     place(actor, p)
     actor.rotation.y = p.x < A ? 0.79 : -0.74
     actor.scale.setScalar(k === 0 ? 0.85 : 0.97)
@@ -105,6 +107,7 @@ export function night(scene: T.Scene) {
         z = p.z + s * 1.25
       g.position.set(x, height(x, z), z)
       g.rotation.y = -Math.sign(p.x) * 1.14
+      groundActor(g)
       street.add(g)
       return { i, g }
     }),
@@ -141,10 +144,7 @@ export function night(scene: T.Scene) {
   street.add(watch)
   const lamp = new T.PointLight(0xffa145, 7, 5)
   street.add(lamp)
-  const lantern = new Paint()
-  lantern.b(0xffd76a, 0, 0, 0, 0.18, 0.27, 0.18)
-  for (const d of [-1, 1]) lantern.b(oak, 0, d * 0.15, 0, 0.23, 0.04, 0.23)
-  lamp.add(meshOf(lantern, pigment('glass')))
+  const followHand = handLamp(watch,lamp)
   const pool = new T.Mesh(
     new T.CircleGeometry(1.15, 32),
     new T.MeshBasicMaterial({ color: 0xff9b3e, transparent: true, opacity: 0.34, depthWrite: false }),
@@ -157,7 +157,8 @@ export function night(scene: T.Scene) {
     place(item, p)
     street.add(item)
     const hoop = new T.Mesh(ring, new T.MeshBasicMaterial({ color: 0xffdc8e, side: T.DoubleSide }))
-    hoop.rotation.x = -Math.PI / 2
+    const grade = Math.atan2(height(p.x+.05,p.z)-height(p.x-.05,p.z),.1)
+    hoop.rotation.set(-Math.PI/2,0,grade,'ZXY')
     hoop.position.set(p.x, p.y + 0.065, p.z)
     street.add(hoop)
     const gleam = new T.Mesh(new T.OctahedronGeometry(0.105), new T.MeshBasicMaterial({ color: 0xffe7a3 }))
@@ -207,9 +208,7 @@ export function night(scene: T.Scene) {
   }
   decor.b(oak, -7.68, 17.12, -239, 9.6, 0.29, 0.5)
   decor.pole(0x6f4631, -7.7, 16.55, -239, 0.11, 0.92)
-  decor.o(gold, -7.7, 15.91, -239, 1.36, 1.45, 1.36)
-  decor.pole(0xb17b3f, -7.7, 15.4, -239, 1.68, 0.23)
-  decor.o(oak, -7.7, 15.22, -239, 0.39, 0.38, 0.39)
+  foundryBell(decor)
   // Shop lanterns on the eaves, with warm trim.
   for (const [x, z0, z1, e, o] of WALKABLE) {
     for (const s of [-1, 1]) {
@@ -247,12 +246,17 @@ export function night(scene: T.Scene) {
     hound.rotation.y = -2.1 + 0.19 * Math.sin(t * (r.metDog ? 3 : 1))
     ribbon.visible = r.quest > 3
     if (r.keepsake) ribbon.position.set(0.12, 13.12, -181.84)
-    else ribbon.position.set(crowd[5].position.x - 0.08, crowd[5].position.y + 1.19, people[5].z + 0.26)
+    else if (ribbon.visible) {
+      ribbon.position.set(-.091,1.207,.183)
+      crowd[5].localToWorld(ribbon.position)
+      ribbon.quaternion.copy(crowd[5].quaternion)
+    }
     singers.forEach(({ i, g }) => {
       g.visible = Math.abs(g.position.z - r.z) < 32
+      if (g.visible) groundActor(g)
       if (g.visible) g.userData.pose(t, 0, r.quest > 5 + i ? 0.64 + 0.23 * Math.sin(beat * Math.PI) : 0.11)
     })
-    barriers.forEach((m, i) => (m.visible = r.quest <= i && Math.abs(r.z + ropes[i]) < 36))
+    barriers.forEach((m, i) => (m.visible = !r.talking && r.quest <= i && Math.abs(r.z + ropes[i]) < 36))
     const focus = r.target
     const close = Math.hypot(focus.x - r.x, focus.z - r.z) < 32
     beacon.visible = !r.talking && close && (r.bag[r.quest] || r.quest >= 5)
@@ -300,6 +304,7 @@ export function night(scene: T.Scene) {
       g.position.x = x
       g.position.y = height(x, g.position.z)
       if (g.visible && k === r.quest) g.rotation.y = Math.atan2(r.x - g.position.x, r.z - g.position.z)
+      if (g.visible) groundActor(g)
       if (g.visible) g.userData.pose(k ? t : (beat * Math.PI) / 14, 0, k === 0 ? 0 : 0.24 + 0.19 * Math.sin(t + k))
     })
     const guard = patrol(r.time)
@@ -307,7 +312,12 @@ export function night(scene: T.Scene) {
     watch.visible = Math.abs(r.z - guard.z) < 25
     watch.rotation.y = Math.cos(r.time * 1.5) > 0 ? 1.3 : -1.3
     watch.userData.pose(r.time * 1.4, Math.abs(Math.cos(r.time * 1.5)), 0.62)
-    lamp.position.set(guard.x, guard.y + 0.97, guard.z + 0.39)
+    groundActor(watch)
+    followHand()
+    pool.visible = watch.visible
+    const road = floors.find(f=>guard.x>=f.x0 && guard.x<=f.x1 && guard.z>=f.z0 && guard.z<=f.z1)
+    const grade = road ? Math.atan2(road.top(guard.x+.05)-road.top(guard.x-.05),.1) : 0
+    pool.rotation.set(-Math.PI/2,0,grade,'ZXY')
     pool.position.set(guard.x, guard.y + 0.095, guard.z)
     pool.material.opacity = r.caught ? 0.09 : 0.3
     markers.forEach(({ item, hoop, gleam }, k) => {

@@ -1,3 +1,4 @@
+import { laySurfaces } from './craft'
 import { CITY_CLOUDS } from '../render/clouds'
 // Petite France, Strasbourg, at night. Every house is baked into a few vertex-coloured meshes
 // with the same pigment shader as the winter chapters. Collision lives in course.ts.
@@ -113,9 +114,9 @@ export function buildTown(scene: T.Scene) {
     for (const s of [-1, 1]) {
       const dx = s * Math.cos(a), dy = -Math.sin(a), nx = s * Math.sin(a), ny = Math.cos(a)
       const along = (t: number, lift: number): [number, number] => [cx + dx * t + nx * lift, ridge + dy * t + ny * lift]
-      const [mx, my] = along(L / 2, -.08)
+      const [mx, my] = along(L / 2, walk ? -.098 : -.08)
       p.b(tile, mx, my, zc, L, .16, d + (walk ? .08 : .5), 0, 0, -s * a)
-      for (let t = .3; t < L; t += fine ? .36 : 1.1) { const [x, y] = along(t, .015); p.b(0x7d3a2a, x, y, zc, .07, .05, d + (walk ? .08 : .5), 0, 0, -s * a) }
+      if (!walk) for (let t = .3; t < L; t += fine ? .36 : 1.1) { const [x, y] = along(t, .015); p.b(0x7d3a2a, x, y, zc, .07, .05, d + (walk ? .08 : .5), 0, 0, -s * a) }
       if (fine && !walk) for (let k = 0; k < 5; k++) {
         const t = .6 + hash(n * 7 + k + s) * (L - 1.4), zz = z0 + hash(n * 11 + k - s) * d, [x, y] = along(t, .03)
         p.b(TILE[(k + n + 1) % 4], x, y, zz, .9, .03, .8 + hash(k + n) * 1.2, 0, 0, -s * a)
@@ -123,7 +124,14 @@ export function buildTown(scene: T.Scene) {
       const [ex, ey] = along(L - .05, -.12)
       p.b(0x3a2520, ex, ey, zc, .12, .22, d + (walk ? .08 : .5), 0, 0, -s * a)
     }
-    p.b(RIDGE, cx, ridge + .01, zc, .24, .06, d + (walk ? .08 : .5), 0, 0, 0)
+    if (walk) {
+      const pitchCount = Math.ceil(d/.64), step = d/pitchCount
+      for (let j = 0; j < pitchCount; j++) {
+        const z = z0 + (j+.5)*step
+        p.part(round, TILE[(n+j)%4],cx,ridge-.028,z,.273,step-.006,.114,Math.PI/2)
+        p.part(round, 0xca7351,cx,ridge-.025,z+step*.46,.293,.046,.122,Math.PI/2)
+      }
+    } else p.b(RIDGE, cx, ridge + .01, zc, .24, .06, d + .5)
     if (o.dormer) for (let k = 0; k < Math.floor(d / 4.5); k++) {
       const zz = z0 + 2.2 + k * 4.5, s = cx < 0 ? -1 : 1, x = cx + s * hw * .45, y = eave + hw * pitch * .55
       p.b(plaster, x, y + .3, zz, 1.1, 1.3, 1.3)
@@ -157,17 +165,12 @@ export function buildTown(scene: T.Scene) {
     animated.push(t => { bird.rotation.y = Math.sin(t * .4 + x) * .6 })
   }
 
+  laySurfaces(scene,TILE)
   for (const [x, z0, z1, e, o] of WALKABLE) {
     house(x,z0,z1,e,o)
-    // Staggered tile joints follow the pitch. Brass flashing catches the last light at the takeoff lip.
+    // Brass flashing follows the surveyed takeoff lip.
     const p=at(z0), pitch=o.pitch!, a=Math.atan(pitch)
     for(const side of [-1,1]){
-      for(let j=0;j<11;j++){
-        const t=(j+.5)*.36, dx=t*Math.cos(a)
-        for(let z=z0+.24+(j%2)*.3;z<z1;z+=.69){
-          p.b(hash(j*34+z)>.77?0x824333:0x673735,x+side*dx,e+(4-dx)*pitch+.009,z,.31,.014,.018,0,0,-side*a)
-        }
-      }
       p.b(0xffc37a,x+side*2,e+2*pitch+.036,z0+.09,4/Math.cos(a),.022,.1,0,0,-side*a)
     }
   }
@@ -230,16 +233,19 @@ export function buildTown(scene: T.Scene) {
   for(const f of floors){
     const {x0,x1,z0,z1}=f,w=x1-x0,x=(x0+x1)/2,y=f.top(x),p=at(z0)
     if(f.kind==='deck'){
-      slab(p,0x67412d,x0,x1,z0,z1,y-.28,y-.04)
-      for(let z=z0+.18;z<z1;z+=.36) p.b(hash(z)>.4?0xb57c50:0xa06a49,x,y-.04,z,w,.08,.34)
+      slab(p,0x67412d,x0,x1,z0,z1,y-.28,y-.024)
+      for(let z=z0+.18;z<z1;z+=.36) p.b(hash(z)>.4?0xb57c50:0xa06a49,x,y-.065,z,w,.09,.34)
       for(const xx of [x0+.22,x1-.22])for(let z=z0+.16;z<z1;z+=.72)p.pole(0x493039,xx,y,z,.055,.015)
       for(const z of [z0+.25,z1-.25])for(const xx of [x0+.3,x1-.3])p.pole(0x745037,xx,y/2-.14,z,.24,y-.28)
     }
     if(f.kind==='stone'){
       slab(p,0x9d7664,x0,x1,z0,z1,0,y-.28)
-      slab(p,0xd0ae8d,x0,x1,z0,z1,y-.28,y)
-      for(let xx=x0+.2;xx<x1;xx+=1.2)p.b(0x9c7e71,xx,y,z0+3.3,.025,.01,6.6)
-      for(let z=z0+.6;z<z1;z+=1.2)p.b(0x9c7e71,x,y,z,w,.012,.025)
+      slab(p,0xd0ae8d,x0,x1,z0,z1,y-.28,y-.022)
+      for (const z of [z0+.028,z1-.028]) {
+        p.b(0xb19b86,x,y-.082,z,w,.14,.085)
+        p.b(0x5d4850,x,y-.179,z,w,.046,.096)
+        p.b(0xdeb781,x,y-.254,z,w+.06,.075,.14)
+      }
       for(const xx of [x0+.1,x1-.1])for(let z=z0+.22;z<z1;z+=1.5){
         p.b(0xa98871,xx,y-2,z,.4,3.4,.46)
         p.b(0x543640,xx,y-3,z,.48,.2,.6)

@@ -61,7 +61,6 @@ export async function loadMinette() {
   p.o(0xb9884f, 0, -0.25, 0, 0.05, 0.05, 0.05)
   const stick = meshOf(p, pigment('detail'))
   stick.rotation.z = Math.PI / 2
-  stick.position.set(0, 0.3, -0.36)
   stick.visible = false
   // Small mouth-sized keepsakes distinguish a delivery from an uncollected item.
   const carry = [stick]
@@ -82,12 +81,21 @@ export async function loadMinette() {
       }
     }
     const parcel = meshOf(piece, pigment('detail'))
-    parcel.position.set(0, 0.3, -0.38)
     if (k !== 3) parcel.rotation.z = Math.PI / 2
     parcel.visible = false
     carry.push(parcel)
   }
-  root.add(...carry)
+  // Anchor parcels to the lower muzzle in bind pose. Skinning moves this
+  // bone independently of the root during the run, crouch and climb.
+  const mouth = new T.Group()
+  mouth.name = 'mouth'
+  mouth.position.set(0,.369,-.366)
+  root.add(mouth)
+  model.getObjectByName('head')!.attach(mouth)
+  for (const prop of carry) {
+    prop.position.set(0,0,0)
+    mouth.add(prop)
+  }
 
   const mixer = new T.AnimationMixer(model),
     actions = new Map<string, T.AnimationAction>()
@@ -105,6 +113,7 @@ export async function loadMinette() {
   play('idle')
   function kitten() {
     const skin = clone(model)
+    skin.getObjectByName('mouth')?.removeFromParent()
     const animate = new T.AnimationMixer(skin)
     animate.clipAction(gltf.animations.find((a) => a.name === 'idle')!).play()
     return { skin, animate }
