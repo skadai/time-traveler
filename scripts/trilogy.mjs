@@ -10,7 +10,7 @@ const output = process.argv[2] || 'standalone/Time-Traveler.html'
 const read = path => readFileSync(path,'utf8')
 const uri = path => 'data:'+(path.endsWith('.svg')?'image/svg+xml':'image/webp')+';base64,'+readFileSync('public'+path).toString('base64')
 const entries = { ski:'src/main.ts', pardon:'src/pardon/main.ts', cat:'src/cat/main.ts', gallery:'src/gallery.ts' }
-const photos = { gallery:['frames','stills'], ski:['scott'], pardon:[], cat:['rouget'] }
+const photos = { gallery:['frames','stills'], ski:['scott'], pardon:['books'], cat:['rouget'] }
 // Match the two eager voice glob imports used by Vite in I and II.
 const narration = {
   name: 'voice-takes',

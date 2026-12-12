@@ -14,6 +14,7 @@ import { choice,lines,letter,titles,beat,beats,asTime,type Line } from './text'
 import { Sound } from './sound'
 import { ClimaxController, deriveArrival, previewArrivalFor, renderCinemaOverlay, renderEpilogue, type ClimaxBranch, type SquareArrival } from './climax'
 import './style.css'
+import { booksButton, openBooks } from './books'
 import { thumbControls } from '../core/thumb'
 import '../winter/interface.css'
 
@@ -218,7 +219,7 @@ function renderUI(){
     html='<div class="title"><div class="kicker">'+t('Chapter II','第二章')+'</div><h1>'+document.title+'</h1><div class="place">'+t('Saint Petersburg · Winter 1849','彼得堡 · 1849 年冬')+'</div><p>'+t('Carry a sealed reprieve through the waking city. Enter the square on the final drum roll.','穿过初醒的彼得堡，把密封的赦免令送到校场。听准最后一阵鼓声，再纵马入场。')+'</p><div class="options">'+
       button('black',t('Black horse','黑马')+'<small>'+t('Faster gallop','疾驰更快')+'</small>',coat==='black'?'selected':'')+
       button('grey',t('Grey horse','灰马')+'<small>'+t('Steadier on ice','耐力好，冰面更稳')+'</small>',coat==='grey'?'selected':'')+'</div><div class="row">'+button('start',t('Take the order →','领取密令 →'),'main')+button('guide',t('How to ride','骑行指南'))+'</div>'+
-      '<div class="samples"><small>'+t('Try a scene','片段试骑')+'</small>'+[t('Rescue','救人'),t('Basket','拦筐'),t('Lost order','捡令'),t('Gate','岗哨')].map((title,i)=>button('demo'+i,title)).join('')+'</div></div>'
+      '<div class="samples"><small>'+t('Try a scene','片段试骑')+'</small>'+[t('Rescue','救人'),t('Basket','拦筐'),t('Lost order','捡令'),t('Gate','岗哨')].map((title,i)=>button('demo'+i,title)).join('')+'</div>'+booksButton()+'</div>'
   }else if(screen==='pause'||screen==='guide'){
     html='<div class="sheet"><div class="kicker">'+t('The Pardon','赦免令')+'</div><h2>'+t('How to ride','骑行指南')+'</h2><p>'+
       (touch()?t('Move the stick to steer, push up to gallop, pull down to brake. Tap Jump for obstacles. Use the hand when it lights up.','摇杆左右转向，上推疾驰，下拉勒马。点跳跃越过木料和裂纹。靠近孩子或筐时，点亮起的手掌。'):t('A / D to steer, W to gallop, S to stop. Space jumps logs and cracks. Press E to reach as you approach. R rewinds once. Esc pauses.','A / D 转向，W 疾驰，S 勒马。空格跳过木料和裂纹。靠近孩子或筐时按 E 伸手，R 倒转一次，Esc 暂停。'))+
@@ -261,6 +262,7 @@ function act(id:string){
     renderUI()
   }
   if(id==='grey'||id==='black'){coat=id;home()}
+  if(id==='books'){openBooks();return}
   if(id==='guide'){menu='guide';renderUI()}
   if(id==='back'){if(menu==='pause')togglePause();else home()}
   if(id==='listen'){
@@ -518,6 +520,11 @@ function hud(dt:number){
 renderUI()
 document.querySelector('#arrival')?.remove()
 $('interface').inert=false
+function readBooksLink(){
+  if(location.hash==='#books' && (menu==='home'||run.s.mode==='result'))openBooks()
+}
+readBooksLink()
+window.addEventListener('hashchange',readBooksLink)
 renderer.setAnimationLoop(now=>{
   const dt=before?clamp((now-before)/1000,0,.2):0
   before=now

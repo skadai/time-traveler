@@ -151,5 +151,17 @@ try{
  const perfect=new Ride('grey')
  Object.assign(perfect.s,{perfect:true,good:8,cards:Array.from({length:15},(_,i)=>i)})
  assert.equal(score(perfect.s).points,100)
+ const {renderEpilogue, previewArrivalFor}=await vite.ssrLoadModule('/src/pardon/climax.ts')
+ const {selectLanguage}=await vite.ssrLoadModule('/src/core/language.ts')
+ for(const lang of ['zh','en']) {
+   selectLanguage(lang)
+   for(const branch of ['pardon','early','empty','pistol']){
+     const ctrl={branch,arrival:previewArrivalFor(branch, perfect.s)}
+     const html=renderEpilogue(ctrl,perfect.s,new Set(),true)
+     assert.equal(html.match(/data-do="books"/g)?.length,1)
+     assert(html.includes(lang==='zh'?'幕后故事':'Behind the story'))
+   }
+ }
+ console.log('Pass: books in all four endings, both languages.')
  console.log('Pass: timing, choices, restore, watch, two horse types, score.')
 }finally{await vite.close()}

@@ -45,6 +45,11 @@ if(chapters.some(c=>c.id==='cat')){
  for(let i=0;i<3;i++)assert(readFileSync('dist/rouget/'+i+'.webp').length>1000)
  assert(readdirSync('dist/assets').some(s=>s.startsWith('minette.glb-')))
 }
+for(const id of ['notes','crime','demons','idiot','brothers']){
+ const scan=readFileSync('dist/books/'+id+'.webp')
+ assert.equal(scan.toString('ascii',8,12),'WEBP')
+ assert(scan.length<120000)
+}
 assert(read('404.html').includes('noindex'))
 console.log('Checked HTML, entry links, scripts, chapter frames, audio and models.')
 
