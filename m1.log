@@ -1,0 +1,183 @@
+
+> time-traveler@1.0.0 build
+> tsc --noEmit && vite build && node scripts/verify.mjs
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 174 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/sitemap.xml                            0.37 kB │ gzip:   0.17 kB
+dist/shanhai/index.html                     1.39 kB │ gzip:   0.89 kB
+dist/cat/index.html                         3.23 kB │ gzip:   1.68 kB
+dist/pardon/index.html                      3.31 kB │ gzip:   1.66 kB
+dist/index.html                             3.95 kB │ gzip:   1.66 kB
+dist/ski/index.html                         6.67 kB │ gzip:   2.93 kB
+dist/assets/rewritten-CkZ1Y-pd.mp3         16.10 kB
+dist/assets/out-DVOosGge.mp3               26.69 kB
+dist/assets/few-8w_4R9a9.mp3               29.82 kB
+dist/assets/C05-DSHjVPU4.mp3               30.05 kB
+dist/assets/C06-02zj_OUY.mp3               30.77 kB
+dist/assets/intro-3-3TnBKTAx.mp3           30.77 kB
+dist/assets/brief-2-DASI4e6G.mp3           37.49 kB
+dist/assets/tent-Mq-nNxTR.mp3              39.41 kB
+dist/assets/lucAfter-B8dxv70M.mp3          40.48 kB
+dist/assets/emileAfter-CpNDhzQw.mp3        40.80 kB
+dist/assets/paper-ByhR7r_W.mp3             41.74 kB
+dist/assets/intro-2-BDrkv_9T.mp3           42.05 kB
+dist/assets/stick-C6wFtVF7.mp3             42.36 kB
+dist/assets/jeanneAfter-C4ymM6cU.mp3       42.68 kB
+dist/assets/C02-DkRr7Vuj.mp3               43.01 kB
+dist/assets/ribbon-C6hNCG-i.mp3            43.93 kB
+dist/assets/C04-0lq5xly-.mp3               44.93 kB
+dist/assets/C01-6H-lCIJ4.mp3               45.89 kB
+dist/assets/oates-dqU-Ey3T.mp3             47.33 kB
+dist/assets/C03-DyL9VNIx.mp3               47.57 kB
+dist/assets/N02-DzEYA0qd.mp3               49.97 kB
+dist/assets/brief-1-CWz98WII.mp3           49.97 kB
+dist/assets/wax-BqasH85G.mp3               51.45 kB
+dist/assets/poster-XlVJ9C5h.mp3            52.39 kB
+dist/assets/emile-C6mvYepa.mp3             53.33 kB
+dist/assets/all-BWh4UjkY.mp3               54.90 kB
+dist/assets/notEnough-BVFtp4CS.mp3         58.85 kB
+dist/assets/baptisteAfter-CIWqceXT.mp3     60.86 kB
+dist/assets/photo-2-OdcjbG2y.mp3           62.21 kB
+dist/assets/watch-BvgXj7po.mp3             64.13 kB
+dist/assets/adeleAfter-WJRcNv_e.mp3        64.31 kB
+dist/assets/adele-DKwGjh_p.mp3             64.93 kB
+dist/assets/inscription-BtScgt0J.mp3       65.81 kB
+dist/assets/singing-9CewOcKM.mp3           66.19 kB
+dist/assets/N03-BAiauv32.mp3               67.01 kB
+dist/assets/secondChance-ZbCsYiN2.mp3      68.93 kB
+dist/assets/luc-CC0ySb1d.mp3               69.01 kB
+dist/assets/intro-1-BECisSAq.mp3           76.13 kB
+dist/assets/jeanne-DKa1k_xA.mp3            83.74 kB
+dist/assets/photo-1-eQT1Zioi.mp3           94.61 kB
+dist/assets/baptiste-BBc74jrZ.mp3          95.97 kB
+dist/assets/N01-7_ppVZxx.mp3              107.09 kB
+dist/assets/intro-CMUondr_.mp3            110.07 kB
+dist/assets/minette.glb-BOePRtkW.gz       126.59 kB
+dist/assets/tooLate-JiKJaOlG.mp3          136.37 kB
+dist/assets/history-D1O0i90Y.mp3          179.09 kB
+dist/assets/corner.glb-jjvlacUu.gz        226.00 kB
+dist/assets/camp.glb-Ld46W9sX.gz          543.67 kB
+dist/assets/marseillaise-RKrRqB2N.mp3   1,269.39 kB
+dist/assets/index-Denjih_j.css              6.26 kB │ gzip:   2.24 kB
+dist/assets/clouds-DGg530Rh.css            11.40 kB │ gzip:   3.06 kB
+dist/assets/index-0B0CD4sV.css             13.20 kB │ gzip:   4.28 kB
+dist/assets/index-Y_h8Tr3f.css             18.53 kB │ gzip:   5.50 kB
+dist/assets/index--m5s6uCC.css             19.14 kB │ gzip:   5.39 kB
+dist/assets/index-BKs4rjoZ.css             31.59 kB │ gzip:   8.64 kB
+dist/assets/painted-meshes-B129vAz3.js      0.52 kB │ gzip:   0.37 kB
+dist/assets/language-wpPBoiQe.js            0.96 kB │ gzip:   0.53 kB
+dist/assets/playback-IqUyL-o2.js            1.24 kB │ gzip:   0.71 kB
+dist/assets/city-BYkD5MWZ.js                3.02 kB │ gzip:   1.42 kB
+dist/assets/sledge-wreck-Cacq1bFs.js        5.81 kB │ gzip:   2.68 kB
+dist/assets/index-D2RXUR1u.js               9.56 kB │ gzip:   4.88 kB
+dist/assets/clouds-tiunAUp7.js             13.78 kB │ gzip:   5.65 kB
+dist/assets/people-RpLh0kxF.js             21.45 kB │ gzip:   9.32 kB
+dist/assets/recording-Bm4jLIID.js          24.33 kB │ gzip:   8.06 kB
+dist/assets/index-Db4IQeCd.js              98.12 kB │ gzip:  43.29 kB
+dist/assets/index-Bmzi7T5w.js             134.97 kB │ gzip:  60.11 kB
+dist/assets/index-hgzTT-eT.js             230.48 kB │ gzip:  87.88 kB
+dist/assets/index-Cn95Zohu.js             352.91 kB │ gzip: 253.26 kB
+dist/assets/GLTFLoader-WW-89ytf.js        678.29 kB │ gzip: 169.69 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 717ms
+Checked HTML, entry links, scripts, chapter frames, audio and models.
+Verified static chapter directory, metadata, sitemap and 404 policy.
+
+> time-traveler@1.0.0 test
+> npm run test:language && npm run test:motion && npm run test:rescue && npm run test:route && npm run test:pardon && node scripts/check-expedition.mjs && npm run test:cat && node scripts/check-craft.mjs && npm run test:shanhai
+
+
+> time-traveler@1.0.0 test:language
+> node scripts/check-language.mjs
+
+en 335 localised prompts and story strings checked
+zh 335 localised prompts and story strings checked
+en 335 localised prompts and story strings checked
+
+> time-traveler@1.0.0 test:motion
+> node scripts/check-motion.mjs
+
+Passed walker at 4 m/s after 9.45 s
+Passed walker at 14 m/s after 2.40 s
+Rescue vs no rescue, restart, collision clearance, fall cost and recovery passed.
+Dog paw contact, walker overtake and parallel ski checks passed.
+
+> time-traveler@1.0.0 test:rescue
+> node scripts/check-rescue.mjs
+
+{ push: false, seconds: '190.0', average: '30.3', peak: '45.0' }
+{ push: true, seconds: '160.0', average: '36.0', peak: '45.0' }
+Timer, warmth, supplies, tent, sprint and six combo landings passed.
+
+> time-traveler@1.0.0 test:route
+> node scripts/check-route.mjs
+
+Route clear and continuous. Reached the tent at 30, 60 and 120 FPS.
+Checked 6 ramps and 9 ice patches. Idle and fixed steering fail.
+
+> time-traveler@1.0.0 test:pardon
+> node scripts/check-pardon.mjs
+
+Pass: courier costume, handoff joint, crowd poses, composer and drummer.
+30 grey ice witness 1200 110.53333333332985 0 8 3
+30 black ice witness 1200 110.46666666666319 0 8 3
+60 grey ice witness 1200 110.49999999999524 0 8 3
+60 black ice witness 1200 110.44999999999524 0 8 3
+90 grey ice witness 1200 110.49999999998435 0 8 3
+90 black ice witness 1200 110.45555555553993 0 8 3
+30 grey ice witness 1200 110.53333333332962 0 6 3
+30 black ice witness 1200 110.46666666666296 0 6 3
+60 grey ice witness 1200 110.51666666666168 0 6 3
+60 black ice witness 1200 110.44999999999501 0 6 3
+90 grey ice witness 1200 110.51111111109608 0 6 3
+90 black ice witness 1200 110.45555555554056 0 6 3
+30 grey bank witness 1200 110.53333333332965 0 8 3
+30 black bank witness 1200 110.46666666666299 0 8 3
+60 grey bank witness 1200 110.49999999999547 0 8 3
+60 black bank witness 1200 110.44999999999547 0 8 3
+90 grey bank witness 1200 110.49999999998373 0 8 3
+90 black bank witness 1200 110.4555555555393 0 8 3
+30 grey bank witness 1200 110.53333333332942 0 6 3
+30 black bank witness 1200 110.46666666666276 0 6 3
+60 grey bank witness 1200 110.5166666666619 0 6 3
+60 black bank witness 1200 110.44999999999524 0 6 3
+90 grey bank witness 1200 110.51111111109546 0 6 3
+90 black bank witness 1200 110.45555555553993 0 6 3
+Pass: books in all four endings, both languages.
+Pass: timing, choices, restore, watch, two horse types, score.
+(node:14032) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Loaded all 14 painted polar camp meshes, including separate animated heads and sleeves.
+Passed six aerial inputs on each ramp, stamina, terrain, both routes with and without a clue, and resets.
+
+> time-traveler@1.0.0 test:cat
+> node scripts/check-cat.mjs
+
+Gold trail 60 run 87.64 s plus conversations 0 kittens
+Gold trail 60 run 90.03 s plus conversations 3 kittens
+Gold trail 60 sprint 63.44 s plus conversations 0 kittens
+Gold trail 60 sprint 64.20 s plus conversations 3 kittens
+Rooftops: 120 hop trials, 16 complete runs (8 with all kittens) following the live guide, five pickups, breath, patrol, timer, climb, bypass. Heights [ '1.04', '2.05' ]
+Matched 44 walkable surfaces to collision profiles and verified lantern contact at 60 poses.
+
+> time-traveler@1.0.0 test:shanhai
+> node scripts/check-shanhai.mjs
+
+Fast 6000 296.9 18:06 1 best combo 18 penalties 
+Regular 6000 358.0 18:16 2 best combo 1 penalties shoe
+Ride: 8 gears, load/release, 50 contacts, controls, lane discipline, 2 full routes, idle and unattended deadline OK
+
+> time-traveler@1.0.0 test:shanhai
+> node scripts/check-shanhai.mjs
+
+Fast 6000 296.9 18:06 1 best combo 18 penalties 
+Regular 6000 358.0 18:16 2 best combo 1 penalties shoe
+Ride: 8 gears, load/release, 50 contacts, controls, lane discipline, 2 full routes, idle and unattended deadline OK
