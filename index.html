@@ -3,13 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>时间旅人 · Time Traveler</title>
-<meta name="description" content="一场穿越时光的历史冒险。滑过南极冰原，策马穿行圣彼得堡。从一张画面出发，走进历史的另一种可能。">
+<title>时间旅人 · Time Traveler｜历史冒险游戏</title>
 <meta name="theme-color" content="#f4e6cc">
 <link rel="icon" href="/mark.svg">
 <link rel="stylesheet" href="/src/gallery.css">
 </head>
-<body>
+<body data-chapter="ski">
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
   <h1><img src="/mark.svg" alt="" width="48" height="48"><span>时间旅人<small>TIME TRAVELER</small></span></h1>
@@ -25,7 +24,7 @@
     <div id="globe" aria-hidden="true"></div>
     <div class="legend">
       <svg viewBox="0 0 32 18"><path d="M6 4l-4 5 4 5m20-10 4 5-4 5M2 9h10m8 0h10"/><circle cx="16" cy="9" r="4"/></svg>
-      <span id="tip">拖动旋转 · 点击画面选章</span>
+      <span id="tip">转动时间球，预览章节</span>
     </div>
   </div>
   <article aria-live="polite">
@@ -37,9 +36,9 @@
   </article>
 </main>
 <footer>
-  <nav aria-label="章节"><!--chapters--></nav>
+  <nav aria-label="直接进入章节"><!--chapters--></nav>
   <div class="step"><button id="prev" aria-label="上一章"><svg viewBox="0 0 24 24"><path d="M16 5l-8 7 8 7"/></svg></button>
-  <span id="count">01</span><i></i><span id="total">02</span>
+  <span id="count">01</span><i></i><span id="total"><!--count--></span>
   <button id="next" aria-label="下一章"><svg viewBox="0 0 24 24"><path d="M8 5l8 7-8 7"/></svg></button></div>
 </footer>
 <script type="module" src="/src/gallery.ts"></script>

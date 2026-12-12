@@ -47,3 +47,30 @@ if(chapters.some(c=>c.id==='cat')){
 }
 assert(read('404.html').includes('noindex'))
 console.log('Checked HTML, entry links, scripts, chapter frames, audio and models.')
+
+// Every directory in the published sitemap has an actual, independently
+// addressable HTML entry. Language is a player preference on the same URL.
+const routes=['/',...chapters.map(c=>'/'+c.id+'/')]
+const {default:site}=await import('../cloudflare.config.ts')
+const base='https://'+site.worker.domains[0]
+const urls=[...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1])
+assert.deepEqual(urls,routes.map(path=>base+path))
+assert.equal(site.worker.assets.notFoundHandling,'404-page')
+for(const path of routes){
+ const html=read(path.slice(1)+'index.html')
+ assert.match(html,/<h1[ >]/)
+ assert.match(html,/<a [^>]*href="\//)
+ assert.match(html,/<p[ >][^<]{12,}/)
+ assert(!html.includes('noindex'))
+ assert.equal((html.match(/rel="canonical"/g)??[]).length,1)
+ assert(html.includes('rel="canonical" href="'+base+path+'"'))
+ assert.equal((html.match(/name="description"/g)??[]).length,1)
+}
+const summary=home.match(/name="description" content="([^"]+)"/)[1]
+assert(home.includes('id="total">'+String(chapters.length).padStart(2,'0')+'<'))
+for(const [i,c] of chapters.entries()){
+ assert(summary.includes(c.title[0])&&summary.includes(c.place[0]))
+ assert(home.includes('href="/'+c.id+'/" data-index="'+i+'"'))
+ assert(home.includes('src="/stills/'+c.id+'-0.webp"'))
+}
+console.log('Verified static chapter directory, metadata, sitemap and 404 policy.')

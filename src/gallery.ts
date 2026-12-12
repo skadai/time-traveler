@@ -1,3 +1,4 @@
+import { picture } from './core/picture'
 import {mediaPlayback} from './audio/playback'
 import chapters from '../chapters.json'
 import {language,restoreLanguage,selectLanguage} from './core/language'
@@ -107,7 +108,7 @@ function draw(){
    if(depth>best){best=depth;near=tile}
    node.hidden=false
    const image=node.firstElementChild as HTMLImageElement
-   if(!image.hasAttribute('src'))image.src=image.dataset.src!
+   if(!image.hasAttribute('src'))image.src=picture(image.dataset.src!)
    const f=clamp((depth-.956)/.044,0,1),grow=f*f
    const k=radius*zoom*(1+grow*.17)
    const theta=Math.atan2(x,depth),phi=Math.asin(-top)
@@ -139,6 +140,7 @@ function layout(){
 function describe(){
  const c=chapters[current],en=language==='en',lang=Number(en)
  document.body.dataset.chapter=c.id
+ document.body.style.setProperty('--scene','url('+picture('/stills/'+(c.id==='ski'?'polar':c.id+'-0')+'.webp')+')')
  document.documentElement.lang=en?'en':'zh-CN'
  el('lang').innerText=en?'中':'EN';el('lang').title=en?'中文':'English'
  el('order').textContent=en?'CHAPTER '+pad(current+1):'第'+(new Intl.NumberFormat('zh-CN-u-nu-hanidec').format(current+1))+'章'
@@ -148,12 +150,17 @@ function describe(){
  el('enter').setAttribute('href','/'+c.id+'/')
  el('enter').querySelector('span')!.textContent=en?'Enter chapter':'进入章节'
  el('count').textContent=pad(current+1);el('total').textContent=pad(chapters.length)
- el('tip').textContent=en?'Drag to rotate · Tap a scene':'拖动旋转 · 点击画面选章'
+ el('tip').textContent=en?'Turn the globe to preview a chapter':'转动时间球，预览章节'
+ hub.setAttribute('aria-label',el('tip').textContent!)
+ document.querySelector('nav')!.setAttribute('aria-label',en?'Play a chapter':'直接进入章节')
  for(const [id,zh,us] of [['prev','上一章','Previous chapter'],['next','下一章','Next chapter'],['sound','切换选章音效','Chapter sounds'],['full','切换全屏','Toggle fullscreen']]){
    const item=el(id);if(item){item.title=en?us:zh;item.setAttribute('aria-label',item.title)}
  }
  links.forEach((a,i)=>{
-   a.querySelector('strong')!.textContent=chapters[i].title[lang]
+   const chapter=chapters[i]
+   a.querySelector('strong')!.textContent=chapter.title[lang]
+   a.querySelector('.town')!.textContent=' · '+chapter.place[lang]
+   a.setAttribute('aria-label',(en?'Play ':'进入')+chapter.title[lang]+' · '+chapter.year+' '+chapter.place[lang])
    a.setAttribute('aria-current',String(i===current))
  })
 }
@@ -166,17 +173,17 @@ function choose(t:Tile,first=false){
    article.classList.remove('switch');void article.offsetWidth;article.classList.add('switch')
    if(!first){
      chime(current);history.replaceState(null,'','#'+chapters[current].id)
-     links[current]?.scrollIntoView({inline:'nearest',block:'nearest'})
+     if(links.length>3)links[current]?.scrollIntoView({inline:'nearest',block:'nearest'})
    }
  }
  if(first){yaw=-t.lon+(reduce.matches?0:.56);pitch=reduce.matches?0:.14;layout()}
  wake()
 }
 function change(step:number){choose(homes[(current+step+chapters.length)%chapters.length])}
-links.forEach((a,i)=>a.onclick=e=>{
- if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
- e.preventDefault()
- if(i===current)location.assign(a.href);else choose(homes[i])
+// The strip always enters a chapter in a single tap. Use the globe or arrows for previews.
+window.addEventListener('hashchange',()=>{
+ const next=chapters.findIndex(c=>c.id===location.hash.slice(1))
+ if(next>=0&&next!==current)choose(homes[next])
 })
 el('next').onclick=()=>change(1);el('prev').onclick=()=>change(-1)
 el('lang').onclick=()=>{selectLanguage(language==='en'?'zh':'en');describe()}

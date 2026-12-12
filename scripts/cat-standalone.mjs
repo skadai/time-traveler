@@ -16,6 +16,7 @@ const { outputFiles } = await build({
   minify: true,
   define: {
     'import.meta.env.DEV': 'false',
+    'import.meta.env.VITE_PLAYTEST_IMAGES': 'undefined',
     'import.meta.env.VITE_CAT_OFFLINE': '"true"',
     'import.meta.env.VITE_CAT_PLATES': JSON.stringify(JSON.stringify(plates)),
   },

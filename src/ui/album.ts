@@ -1,3 +1,4 @@
+import { picture } from '../core/picture'
 import {t} from '../core/language'
 import './album.css'
 
@@ -19,7 +20,7 @@ const slides=[
 ]
 
 const two = (n:number) => String(n).padStart(2,'0')
-const file = (key:string,size='') => '/scott/'+size+key+'.webp'
+const file = (key:string,size='') => picture('/scott/'+size+key+'.webp')
 const icon = (path:string) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>'
 export function openAlbum(){
   const modal=document.createElement('dialog')
@@ -29,7 +30,7 @@ export function openAlbum(){
   const items=slides.map(([key,,zh,en],i)=>
     '<button aria-label="'+two(i+1)+' '+t(en,zh)+'"><img src="'+file(key,'thumb/')+'" alt="" decoding="async" fetchpriority="low"></button>').join('')
   modal.innerHTML=`<div class="folio">
-    <div class="mast"><img src="/mark.svg" alt=""><strong id="archive-name">${t('Antarctic archive','南极远征档案')}</strong>
+    <div class="mast"><img src="${picture('/mark.svg')}" alt=""><strong id="archive-name">${t('Antarctic archive','南极远征档案')}</strong>
       <small>TERRA NOVA　/　1910–1913</small>
       <button class="close">${back} ${icon('M5 5l14 14M19 5L5 19')}</button>
     </div>

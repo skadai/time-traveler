@@ -1,3 +1,4 @@
+import { picture } from '../core/picture'
 import * as T from 'three'
 import { createScene } from '../core/scene'
 import { language, restoreLanguage, selectLanguage, t } from '../core/language'
@@ -523,7 +524,7 @@ function panel() {
     const [title, body, label] = lore[slide]
     return (
       '<article><img src="' +
-      (plates[slide] || '/rouget/' + slide + '.webp') +
+      (plates[slide] || picture('/rouget/' + slide + '.webp')) +
       '" alt="' +
       t(...label) +
       '"><div><small>' +
