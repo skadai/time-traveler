@@ -63,6 +63,7 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
  const legs=[-1,1].map(s=>{
    const thigh=make(root,'Shorts',k),shin=make(root,'Shin',k)
    const shoe=make(root,'Shoe',kid?.59:1),palm=make(root,'Hand',k),oil=make(root,'Oil',k)
+   const sock=kid?make(root,'Sock',k):null
    const sleeve=make(root,kid?'ArmKid':'Arm',k),arm=make(root,'Skin',k)
    function pose(hip:T.Vector3,foot:T.Vector3,hand:T.Vector3,walking:boolean,bare:boolean,grease:boolean){
      const start=hip.clone().add(V(s*.093*k,0,0))
@@ -70,6 +71,7 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
      const knee=joint(start,ankle,V(.36*s,0,-1),kid?.191:.439,kid?.195:.437)
      link(thigh,start,knee);link(shin,knee,ankle)
      shoe.position.copy(foot);shoe.visible=!bare
+     if(sock){sock.visible=bare;sock.position.copy(foot)}
      oil.position.copy(hand);oil.visible=grease
      palm.position.copy(hand)
      const shoulder=V(s*.174,.423,0).multiplyScalar(k).applyQuaternion(torso.quaternion).add(hip)

@@ -162,3 +162,19 @@ const late=run(new Adventure(),false,r=>{
 console.log('Story: alternate runs',asleep.ending,asleep.happy,late.ending,late.elapsed)
 assert.equal(late.ending,3)
 console.log('Story: 80 lines, 11 wishes, deadlines, 15 consequences, 6 recalls, 3 ending conditions OK')
+
+// Loader contract. Validate the actual exported scene, including names referenced by rig variants.
+import {gunzipSync} from 'node:zlib'
+import {readFileSync} from 'node:fs'
+const raw=gunzipSync(readFileSync('src/shanhai/ride.glb.gz'))
+assert.equal(raw.toString('ascii',0,4),'glTF')
+const glb=JSON.parse(raw.toString('utf8',20,20+raw.readUInt32LE(12)))
+const names=new Set(glb.nodes.map(x=>x.name))
+const parts='Frame Wheel Crank Pedal Arm ArmKid Skin Shorts Shin Hand Oil Bite Shoe Sock Dino Paw Ball Corgi Span Rail Bump Hedge Banyan Palm Post Climb Slide Ping Hoop Lounge Sails Cone Barrier Signal Lens Plane Boat Egret Feather Marina Pier Truss Lights Cabin Gondola Dress Veil Fringe Bouquet Bench'.split(' ')
+for(const size of ['Little','Big'])for(const part of ['Body','Head','Cap','Vents'])parts.push(size+part)
+for(const n of parts){
+ assert(names.has(n),'Missing model '+n)
+ const node=glb.nodes.find(x=>x.name===n)
+ assert(glb.meshes[node.mesh].primitives.every(x=>x.attributes.COLOR_0!=null),n+' lost baked colours')
+}
+console.log('Stage:',parts.length,'painted parts including both rigs and the wheel')
