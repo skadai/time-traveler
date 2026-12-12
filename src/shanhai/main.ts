@@ -83,6 +83,7 @@ function hud(){
  $('dial').style.setProperty('--needle',({red:61,blue:-63,green:0}[r.zone]+clamp((r.cadence-65)/2,-14,14))+'deg')
  let prompt=''
  if(r.hold>0)prompt=r.message[zh?0:1]+' · '+Math.ceil(r.hold)+'s'
+ else if(r.oneHand>r.time&&r.bump-r.m<40)prompt=t('One hand · slow for the bump','前方有坎 · 单手请减速')
  else if(r.time<r.messageUntil)prompt=r.message[zh?0:1]
  else if(r.bump-r.m<34)prompt=t('Lift before the stripe · W','接近黄线时提车 · W')
  else if(hills.some(x=>x-r.m>0&&x-r.m<44))prompt=t('Climb · shift down now','坡前减挡 · 换到 1–3 挡')

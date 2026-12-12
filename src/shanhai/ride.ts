@@ -38,6 +38,8 @@ export const penalties:Record<string,[string,string]>={
 }
 export type Request={id:string,left:number,step:number,started:number,choice:string,score:number}
 export class Ride {
+ climbClean=false; perfectAscent=false
+ visitors=traffic.map(a=>({...a,at:a.m,met:false,walked:0}))
  m=0; x=0; vx=0; speed=0; gear=5; stamina=100; happy=70; civility=80
  elapsed=0; time=0; hold=0; ending=0; automatic=false; auto=false; stopped=false
  cadence=0; rhythm=0; foot=0; last=-5; pedalPhase=0; wheel=0
@@ -123,7 +125,7 @@ export class Ride {
     case 'flat':this.pushing=300;this.breakCombo();break
     case 'redlight':this.wait(15);this.civil(-30);this.breakCombo();this.say('X46');break
     case 'whistle':this.wait(8);this.breakCombo();break
-    case 'chain':this.wait(8);this.oily=true;this.breakCombo();this.say('B16');break
+    case 'chain':this.climbClean=false;this.wait(8);this.oily=true;this.breakCombo();this.say('B16');break
     case 'stamina':this.stamina=0;this.flags.add('tired');this.say('X42');break
     case 'shoe':this.barefoot=true;this.say('X43');break
     case 'snack':this.bag.biscuit=0;this.mood(-5);break
@@ -148,7 +150,8 @@ export class Ride {
    this.breakCombo();this.hit=this.time;this.sound('bump')
    if(this.oneHand>this.time){
      if(this.flags.has('eating'))this.penalize('snack')
-     this.penalize('crash');return
+     if(this.flags.has('eating')||this.speed>23){this.penalize('crash');return}
+     this.tip('单手过坎 · 车把晃了','One hand · unsteady');this.speed*=.62;this.mood(-5);return
    }
    if(this.sleeping){this.sleeping=false;this.mood(-10);this.tip('敦敦醒了','Dundun woke up');return}
    this.mood(-4);this.tip('颠了一下 · 过坎前提车','Lift just before a bump')
@@ -168,7 +171,10 @@ export class Ride {
      this.events(dt,old);return
    }
    const descending=glide(this.m), walking=this.walking
+   const up=uphill(old)
+   if(up&&this.once('climbing'+hills.find(h=>old>=h&&old<h+178)))this.climbClean=true
    if(this.automatic)this.gear=preferred(this.m)
+   if(up&&(this.zone!=='green'||walking||this.hard))this.climbClean=false
    const age=this.time-this.last
    this.pedalling=age<1.08&&!this.brake&&!walking
    if(age>1.35){this.rhythm=0;this.cadence=0}
@@ -176,7 +182,7 @@ export class Ride {
    const target=this.zone==='red'?9:this.zone==='blue'?12:normal
    let wanted=this.pedalling?target*(this.cruise?1.15:1)*(this.combo>=3?1.1:1):0
    if(this.auto)wanted=10.7
-   if(descending)wanted=this.pedalling?30:23.4
+   if(descending&&this.speed>0)wanted=this.pedalling?30:28
    if(walking)wanted=6
    if(this.brake){
      this.pressed+=dt;wanted=0
@@ -184,7 +190,7 @@ export class Ride {
        this.hard=true;this.tilt=this.time+.72;this.breakCombo();this.mood(descending?-8:-5);this.tip('急刹 · 敦敦往前一扑','Sharp braking');this.sound('brake')
      }
    }else {this.pressed=0;this.hard=false}
-   this.speed+=clamp(wanted-this.speed,-dt*(this.brake?19:walking?16:3.6),dt*(descending?3.6:7.8))
+   this.speed+=clamp(wanted-this.speed,-dt*(this.brake?19:walking?16:3.6),dt*(descending?1.9:7.8))
    if(this.speed>25&&descending&&this.once('fast'+drops.filter(d=>d<=this.m).length)){this.say('X41');this.mood(-10)}
    const drift=this.wobbly>this.time?.88*Math.sin(this.time*1.8):this.oneHand>this.time?.3:0
    const steering=this.side*(this.sleeping?1.75:2.85)+drift
@@ -226,8 +232,19 @@ export class Ride {
      if(this.once('unhappy'+Math.floor(this.time/2)))this.mood(-1)
    }
    for(const b of bumps)if(b>old&&this.m>=b&&!walking)this.seam()
-   for(const a of traffic)if(old<a.m&&a.m<=this.m&&Math.abs(this.x-a.x)<(a.type==='puddle'?.72:.58))this.contact(a.type)
-   for(const h of hills)if(old<h+178&&this.m>=h+178&&this.zone==='green'&&this.speed>=15&&this.gear<=3)this.trick('完美上坡','Perfect ascent')
+   for(const a of this.visitors){
+     if(a.m-this.m>100||a.at<old-12)continue
+     const v=a.type==='bike'?3.82:a.type==='person'?1.05:a.type==='dog'?1.27:0
+     const prev=a.at
+     a.walked+=dt*v; a.at-=dt*v*SCALE
+     if(!a.met&&prev>=old&&a.at<=this.m+.58*SCALE){
+       a.met=true
+       if(Math.abs(this.x-a.x)<(a.type==='puddle'?.72:.58))this.contact(a.type)
+     }
+   }
+   if(up&&!uphill(this.m)&&this.climbClean&&this.speed>=15){
+     this.perfectAscent=true;this.trick('完美上坡','Perfect ascent')
+   }
    for(const d of drops){
      if(old<d&&this.m>=d&&!this.buckled)this.penalize('helmet')
      if(old<d+185&&this.m>=d+185&&!this.flags.has('fast'+(drops.indexOf(d)+1))&&this.speed>=14){this.mood(5);this.say('X40')}
