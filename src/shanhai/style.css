@@ -121,3 +121,18 @@ button.item{display:flex;width:100%;margin:8px auto;text-align:left;justify-cont
 .diary figure{display:inline-block;width:44%;margin:4px 2%;background:#fffaf2;padding:6px;box-shadow:0 1px 6px #52311c44;transform:rotate(-3deg)}
 .diary figure:nth-child(even){transform:rotate(3deg)}
 .diary img{width:100%}.diary figcaption{font-size:12px;text-align:center}
+.opening h1{visibility:hidden}.opening .eyebrow{visibility:hidden}
+.gearCheck .eyebrow{font-size:16px}
+.gearCheck p{font-size:13px;margin:8px auto}
+.swatches button{color:#352a38;border-color:#69514b;background:#ffa1ab}
+.swatches button:nth-child(2){background:#8dd4fa}
+.swatches button:nth-child(3){background:#ffcf59}
+.swatches button:nth-child(4){background:#72d482}
+.swatches .chosen{box-shadow:0 0 0 3px #fff7d8}
+button[data-act=tyre]:active{background:linear-gradient(90deg,#ffce67 50%,#fff3d6 50%);background-size:200% 100%;animation:pressTyre 1s linear}
+@keyframes pressTyre{from{background-position:100%}to{background-position:0}}
+#clock{display:inline-block;transform:translateY(calc(var(--drop)*.24))}
+@media(max-height:510px) and (orientation:landscape){
+ section.gearCheck{left:0;right:auto;width:43%;padding:22px 8px;background:linear-gradient(90deg,#1c3448df,#1c3448ad);border-top-right-radius:32px}
+ .gearCheck button{font-size:12px;padding:0 9px}
+}

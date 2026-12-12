@@ -92,6 +92,13 @@ for(const key of 'pee play plane bird thirst hungry bell steer why sleep sing'.s
    r.resolve('point');assert.equal(r.task,key);r.resolve('point');assert(r.finds.includes(key))
  }
 }
+for(const buckled of [false,true]){
+ const r=new Adventure()
+ Object.assign(r,{m:1278,buckled,speed:16})
+ r.advance(.3)
+ assert.equal(r.penalties.includes('helmet'),!buckled)
+ assert(r.buckled)
+}
 const pact=new Adventure();pact.ask('play');pact.resolve('later');assert.equal(pact.delta,25)
 pact.advance(25.1);assert.equal(pact.happy,50);assert(pact.banned>pact.time+59)
 const tears=new Adventure();tears.happy=0;tears.advance(.1);assert.equal(tears.task,'comfort')
