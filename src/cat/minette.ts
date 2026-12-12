@@ -1,3 +1,4 @@
+import { modelBytes } from '../core/model'
 // Minette, the tabby: Blender-built (scripts/sculpt-cat.py), skinned, five NLA clips.
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -11,14 +12,7 @@ import { meshOf } from './town'
 export type Clip = 'run' | 'idle' | 'crouch' | 'jump' | 'climb'
 
 export async function loadMinette() {
-  const data = await fetch(file)
-  if (!data.ok) throw Error('Cat model ' + data.status)
-  const bytes = new Uint8Array(await data.arrayBuffer())
-  // A dev server may already have applied Content-Encoding: gzip.
-  const raw =
-    bytes[0] === 31 && bytes[1] === 139
-      ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-      : bytes.buffer
+  const raw = await modelBytes(file)
   const gltf = await new GLTFLoader().parseAsync(raw, '')
   const root = new T.Group(),
     model = gltf.scene

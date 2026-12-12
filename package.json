@@ -8,11 +8,11 @@
     "test:rescue": "node scripts/check-rescue.mjs",
     "test:motion": "node scripts/check-motion.mjs",
     "test:route": "node scripts/check-route.mjs",
-    "build": "tsc --noEmit && vite build && node scripts/verify.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/quick.mjs && node scripts/verify.mjs",
     "preview": "vite preview",
     "test:pardon": "node scripts/check-pardon.mjs",
     "deploy": "npm run build && node scripts/package.mjs && cf deploy --prebuilt",
-    "test": "npm run test:language && npm run test:motion && npm run test:rescue && npm run test:route && npm run test:pardon && node scripts/check-expedition.mjs && npm run test:cat && node scripts/check-craft.mjs",
+    "test": "node scripts/check-boot.mjs && npm run test:language && npm run test:motion && npm run test:rescue && npm run test:route && npm run test:pardon && node scripts/check-expedition.mjs && npm run test:cat && node scripts/check-craft.mjs",
     "test:cat": "node scripts/check-cat.mjs"
   },
   "dependencies": {

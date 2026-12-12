@@ -21,12 +21,7 @@ import '../winter/interface.css'
 const $=(id:string)=>document.getElementById(id)!
 const canvas=$('city') as HTMLCanvasElement
 const {renderer,scene,camera}=createScene(canvas)
-const asset=await loadModels().catch(err=>{
-  document.querySelector('#arrival')?.remove()
-  $('interface').inert=false
-  $('panel').textContent='Unable to open the winter models. Please use a recent browser. / 无法打开冬晨模型，请用新版浏览器。'
-  throw err
-})
+const asset = await loadModels()
 const pipeline=light(scene,renderer)
 const city=makeCity(scene,district(asset))
 const audio=new Sound()

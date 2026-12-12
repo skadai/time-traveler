@@ -13,7 +13,7 @@ import { showPrologue } from './ui/prologue'
 import { createDelivery } from './world/delivery'
 import { DIALOGUE, survivorCountFor } from './story/script'
 import { Vector3 } from 'three'
-import { createScene } from './core/scene'
+import { createScene, quick } from './core/scene'
 import { setupTouch } from './player/touch'
 import { setupSettings } from './ui/settings'
 import { actionHint, advance, startRun } from './player/motion'
@@ -33,7 +33,7 @@ const byId = (id: string) => document.getElementById(id)!
 function launch() {
   const canvas = byId('world') as HTMLCanvasElement
   const { scene, camera, renderer } = createScene(canvas)
-  const pipeline = createRenderPipeline(renderer)
+  const pipeline = createRenderPipeline(renderer, quick ? { quality: 'low' } : undefined)
   const skiTips = addCourse(scene, camera)
   const updateFlags = addNavigation(scene)
   const skier = createSkier()
@@ -433,12 +433,8 @@ function launch() {
 
 restoreLanguage()
 translatePage()
-try { launch() } catch (error) {
-  byId('world').hidden = true
-  byId('interface').hidden = true
-  byId('error').hidden = false
-  console.error(error)
-}
+// Let the inline boot guard handle startup failures before dismissing it.
+launch()
 
 document.querySelector('#arrival')?.remove()
 byId('interface').inert=false

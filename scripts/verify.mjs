@@ -79,3 +79,28 @@ for(const [i,c] of chapters.entries()){
  assert(home.includes('src="/stills/'+c.id+'-0.webp"'))
 }
 console.log('Verified static chapter directory, metadata, sitemap and 404 policy.')
+
+// A broken import or missing graphics context must leave a usable exit. The
+// recovery copy must work even when the CDN cannot serve any /assets/ path.
+for (const { id } of chapters) {
+  const normal = read(id + '/index.html')
+  const quick = read(id + '/quick/index.html')
+  assert(normal.includes('<html data-rescue-route '))
+  assert(normal.indexOf('chapter:graphics-error') > 0 && normal.indexOf('chapter:graphics-error') < normal.indexOf('type="module"'))
+  for (const html of [normal, quick]) {
+    assert(html.includes('id="chapter-retry"') && html.includes('id="arrival"'))
+    assert(!/<link [^>]*rel="stylesheet"/.test(html))
+  }
+  assert(quick.includes('<html data-quick ') && !quick.includes('<html data-rescue-route '))
+  assert(quick.includes('<meta name="robots" content="noindex">'))
+  assert(quick.includes('rel="canonical" href="' + base + '/' + id + '/"'))
+  assert(!/<script [^>]*src=|<link [^>]*rel="modulepreload"/.test(quick))
+  assert(quick.includes('<script type="module">(async()=>{'))
+  assert(quick.includes('WebGLRenderer') && !quick.includes('import.meta.glob'))
+  if (id !== 'ski') {
+    assert(!quick.match(/\/assets\/[\w.-]+\.gz/))
+    const model = id === 'pardon' ? 'src/winter/corner.glb.gz' : 'src/cat/minette.glb.gz'
+    assert(quick.includes(readFileSync(model).toString('base64')))
+  }
+}
+console.log('Verified independent chapter rescue entries and inlined startup meshes.')

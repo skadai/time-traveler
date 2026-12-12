@@ -53,6 +53,7 @@ for (const id of [...chapters.map(c=>c.id),'gallery']) {
   const mesh = {ski:'src/world/camp.glb.gz',pardon:'src/winter/corner.glb.gz',cat:'src/cat/minette.glb.gz'}[id]
   if(mesh && !js.includes(readFileSync(mesh).toString('base64'))) throw Error('Missing offline model '+mesh)
   let html=read('dist/'+(gallery?'':id+'/')+'index.html')
+    .replace('<html data-rescue-route ', '<html ')
     .replace(/<script type="module"[^>]*src="\/assets\/[^>]+><\/script>/g,'')
     .replace(/<link rel="(?:modulepreload|canonical)"[^>]+>/g,'')
     .replace(/<link rel="stylesheet"[^>]*href="(\/assets\/[^"]+)"[^>]*>/g,(_,file)=>'<style>'+read('dist'+file)+'</style>')
