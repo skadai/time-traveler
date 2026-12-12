@@ -2,7 +2,7 @@ import { light } from '../winter/light'
 import { loadModels } from '../winter/assets'
 import { district } from '../winter/district'
 import { courier } from '../winter/courier'
-import { contact, paper } from './finish'
+import { contact } from './finish'
 import { Group, Vector3 } from 'three'
 import { createScene } from '../core/scene'
 import { language, selectLanguage, restoreLanguage, t } from '../core/language'
@@ -28,7 +28,6 @@ const asset=await loadModels().catch(err=>{
 })
 const pipeline=light(scene,renderer)
 const city=makeCity(scene,district(asset))
-paper()
 const audio=new Sound()
 const climax=new ClimaxController()
 let lastBeatKey='',lastCinemaKey=''

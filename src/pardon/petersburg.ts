@@ -1,3 +1,4 @@
+import { CITY_CLOUDS } from '../render/clouds'
 import { BackSide, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, type PerspectiveCamera } from 'three'
 import { model, gold, snow, flare } from './paint'
 
@@ -19,29 +20,21 @@ export function december(scene:Scene){
   const sky=new Mesh(new SphereGeometry(430,40,24),new ShaderMaterial({
     side:BackSide,depthWrite:false,uniforms:{time},
     vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:noise+`
+    fragmentShader:CITY_CLOUDS+`
     varying vec3 ray;uniform float time;
     void main(){
       vec3 n=normalize(ray);
       float h=max(n.y,0.);
-      vec2 p=n.xz/(.09+h);
+
       float sun=distance(n,normalize(vec3(-.48,.335,-1.)));
       float rim=exp(-sun*3.65);
       vec3 c=mix(vec3(1.,.62,.382),vec3(.257,.455,.703),smoothstep(.005,.55,h));
       c=mix(c,vec3(.154,.262,.44),smoothstep(.29,.99,h));
-      vec2 drift=vec2(.015*time,0.);
-      float plume=layered(p*vec2(.88,2.45)+drift);
-      float veil=layered(p*vec2(1.3,5.1)+plume*.82+drift*1.2);
-      float threads=layered(p*vec2(2.2,11.)+drift*2.+plume);
-      float tint=.55*plume+.29*veil+.16*threads;
-      float thickness=smoothstep(.316,.671,tint)*smoothstep(.03,.22,h);
-      vec3 vapor=mix(vec3(1.,.698,.523),vec3(.375,.359,.49),smoothstep(.362,.742,tint+.061*h));
-      c=mix(c,vapor,thickness*.92);
-      c+=vec3(.15,.083,.047)*smoothstep(.52,.81,threads)*veil;
-      c+=vec3(.51,.241,.106)*rim+vec3(.78,.564,.301)*exp(-sun*17.);
+      c=cityClouds(c,n,time,1.,sun);
+      c+=vec3(.22,.114,.058)*rim+vec3(.54,.398,.223)*exp(-sun*17.);
       c=mix(c,vec3(1.52,1.33,.882),1.-smoothstep(.033,.037,sun));
       c=mix(c,vec3(.856,.714,.657),1.-smoothstep(-.021,.096,n.y));
-      c+=vec3(1.,.56,.23)*exp(-sun*8.);
+      c+=vec3(.35,.215,.128)*exp(-sun*8.);
       c+=vec3(1.2,.91,.62)*(1.-smoothstep(.027,.031,sun));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>

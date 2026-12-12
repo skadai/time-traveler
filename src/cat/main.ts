@@ -2,7 +2,7 @@ import * as T from 'three'
 import { createScene } from '../core/scene'
 import { language, restoreLanguage, selectLanguage, t } from '../core/language'
 import { thumbControls } from '../core/thumb'
-import { paper } from '../pardon/finish'
+import { cityRenderer } from '../render/city'
 import { A, FINISH, floorAt, height, kittens, returns } from './course'
 import { Run, RULES, SPB, type Event, type Input } from './run'
 import { buildTown } from './town'
@@ -41,7 +41,7 @@ scene.add(ambient, moon, moon.target)
 const town = buildTown(scene),
   street = night(scene),
   audio = new Sound()
-paper()
+const ink = cityRenderer(renderer, 'cat')
 let cat: Minette
 try {
   cat = await loadMinette()
@@ -1003,7 +1003,7 @@ function frame(tick: number) {
   before = tick
   if (mode !== 'pause' && mode !== 'map' && !document.hidden) {
     update(dt)
-    renderer.render(scene, camera)
+    ink.render(scene, camera)
   }
   requestAnimationFrame(frame)
 }
@@ -1018,7 +1018,7 @@ addEventListener('resize', () => {
 })
 screen()
 update(0)
-renderer.render(scene, camera)
+ink.render(scene, camera)
 $('arrival')?.remove()
 $('interface').inert = false
 requestAnimationFrame(frame)

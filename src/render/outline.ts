@@ -1,3 +1,4 @@
+import { PRINT_GLSL } from './print'
 import {
   BufferGeometry,
   Color,
@@ -34,6 +35,7 @@ const COMPOSITE_VERTEX_SHADER = /* glsl */ `
 `
 
 const COMPOSITE_FRAGMENT_SHADER = /* glsl */ `
+  ${PRINT_GLSL}
   uniform sampler2D tColor;
   uniform sampler2D tNormal;
   uniform sampler2D tDepth;
@@ -213,7 +215,7 @@ const COMPOSITE_FRAGMENT_SHADER = /* glsl */ `
 
     // Composite razor-sharp anti-aliased comic ink lines LAST so glare/haze NEVER blurs or softens them
     vec3 inkCol = mix(uInkColor, uInkWhiteoutColor, uWhiteout * 0.45);
-    col = mix(col, inkCol, clamp(outlineMask * (1.0 - localBeacon * 0.8), 0.0, 0.94));
+    col = inkContour(col, inkCol, outlineMask * (1.0 - localBeacon * 0.8));
 
     // Add radiant warm glow halo strictly from HDR beacons (Act 6 tent lantern)
     col += warmHalo * (1.0 + uWhiteout * 0.65);
@@ -226,7 +228,7 @@ const COMPOSITE_FRAGMENT_SHADER = /* glsl */ `
     // Gentle shoulder rolloff for HDR beacon highlights without dulling normal snow (#F4F1EC)
     col = col / (1.0 + max(col - 1.0, 0.0) * 0.62);
 
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(paperFinish(col), 1.0);
     #include <colorspace_fragment>
   }
 `

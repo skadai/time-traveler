@@ -1,3 +1,4 @@
+import { CITY_CLOUDS } from '../render/clouds'
 // Petite France, Strasbourg, at night. Every house is baked into a few vertex-coloured meshes
 // with the same pigment shader as the winter chapters. Collision lives in course.ts.
 import * as T from 'three'
@@ -323,7 +324,7 @@ export function buildTown(scene: T.Scene) {
   const sky = new T.Mesh(new T.SphereGeometry(500, 40, 24), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false, uniforms: { time: { value: 0 } },
     vertexShader: 'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: wash + `varying vec3 ray;uniform float time;
+    fragmentShader: CITY_CLOUDS + wash + `varying vec3 ray;uniform float time;
     void main(){
       vec3 n=normalize(ray);float h=max(n.y,0.);
       vec3 c=mix(vec3(.16,.14,.28),vec3(.028,.044,.14),smoothstep(0.,.5,h));
@@ -332,12 +333,10 @@ export function buildTown(scene: T.Scene) {
       c+=vec3(.35,.38,.55)*exp(-d*6.)+vec3(.2,.2,.3)*exp(-d*22.);
       c=mix(c,vec3(1.,.96,.84),1.-smoothstep(.034,.038,d));
       c=mix(c,c*.55+vec3(.08),(1.-smoothstep(.03,.034,distance(n,m+vec3(.018,.012,0.))))*(1.-smoothstep(.034,.038,d)));
-      vec2 p=n.xz/(.12+h);
-      float cloud=noiseAt(p*vec2(1.2,3.6)+vec2(time*.01,0.))*.6+.4*noiseAt(p*vec2(3.,8.)+vec2(time*.02,0.));
-      float veil=smoothstep(.55,.85,cloud)*smoothstep(.05,.3,h);
-      vec2 g=floor(n.xy*420.+n.z*170.);float star=step(.9965,hash(g))*smoothstep(.05,.3,h)*(1.-veil);
+      vec2 g=floor(n.xy*390.+n.z*170.);
+      float star=step(.998,hash(g))*smoothstep(.05,.3,h);
       c+=vec3(1.,.95,.85)*star*(.6+.4*sin(time*3.+hash(g+7.)*40.));
-      c=mix(c,vec3(.32,.33,.5)+vec3(.2,.18,.15)*exp(-d*4.),veil*.75);
+      c=cityClouds(c,n,time,0.,d);
       c=mix(c,vec3(.24,.144,.25),1.-smoothstep(-.02,.12,n.y));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>

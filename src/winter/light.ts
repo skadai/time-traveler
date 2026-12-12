@@ -1,3 +1,4 @@
+import { cityRenderer } from '../render/city'
 import * as T from 'three'
 import { december } from '../pardon/petersburg'
 import { road } from '../pardon/ride'
@@ -29,6 +30,7 @@ function iceSheet(){
 }
 export function light(scene:T.Scene,renderer:T.WebGLRenderer){
  scene.fog=new T.FogExp2(0xfad5b3,.0182)
+ const ink=cityRenderer(renderer,'pardon')
  const sky=december(scene)
  const hemi=new T.HemisphereLight(0xaccdff,0xe5ac9a,1.85)
  const sun=new T.DirectionalLight(0xffd599,5.5)
@@ -79,7 +81,7 @@ export function light(scene:T.Scene,renderer:T.WebGLRenderer){
      particles[i+2]=((i*.437+d+8)%84)-76
    }
    geometry.attributes.position.needsUpdate=true
-   renderer.render(scene,camera)
+   ink.render(scene,camera,quality==='low')
  }
  return {render,setQuality,getQuality:()=>quality}
 }
