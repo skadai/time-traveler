@@ -25,12 +25,16 @@ function place(o:T.Object3D,m:number,x:number,y=0,turn=0){
 }
 export function coast(scene:T.Scene,make:Studio){
  const verge=group(scene)
+ // Three shared geometry pairs. Pooled plants only swap the buffer at the distance boundary.
+ const source=new T.Group()
+ const foliage=(type:string)=>[make(source,type).geometry,make(source,type+'Far').geometry]
+ const hedge=foliage('Hedge'),palmTree=foliage('Palm'),crown=foliage('Banyan')
  const patches=Array.from({length:13},()=>make(verge,'Hedge'))
  const plants=Array.from({length:15},(_,i)=>{
    const a=make(scene,'Hedge'),b=make(scene,'Hedge')
    const tree=make(scene,i%3?'Banyan':'Palm')
    const palm=make(scene,'Palm')
-   return {a,b,tree,palm}
+   return {a,b,tree,palm,treePair:i%3?crown:palmTree}
  })
  const landmarks=group(scene)
  const entry=board(scene,'山海连城','',3.43,2.93,true)
@@ -139,8 +143,13 @@ export function coast(scene:T.Scene,make:Studio){
    const x=child?.214:-.15
    const hip=V(-x,child?.529:.548,child?.112:.18)
    actor.posture(hip,-.02,child?-.19:-.31,child&&Math.abs(lean)>.28?-.36:.07)
-   actor.head.rotation.z=child?lean:0
-   actor.head.position.x-=child?-lean*.24:0
+   if(child){
+     // Pivot at the hips, keeping the neck attached as she leans against Dad.
+     actor.eyes(lean>.28)
+     actor.torso.rotation.z=-lean*.52
+     actor.head.position.copy(V(0,.708*.61,0).applyQuaternion(actor.torso.quaternion)).add(hip)
+     actor.head.rotation.z=-lean*.82
+   }
    const k=child?.61:1
    for(const {s,pose} of actor.legs){
      const hand=!child&&s<0?V(-.414,.78,.182):V(-x+s*.155*k,.694,-.04)
@@ -152,7 +161,7 @@ export function coast(scene:T.Scene,make:Studio){
    climb.visible=photo==='climb'||r.task==='climb'
    if(climb.visible)onWall(r,photo==='climb'?5:r.request?.step??0)
    const family=!!r.ending&&r.ending<3
-   landmarks.visible=back.visible=!family
+   landmarks.visible=back.visible=!family&&r.ending!==3
    verge.visible=!family
    if(photo==='photo'){
      wedding.position.set(bend(m)+r.x-.93,height(m),-m/SCALE-.64)
@@ -163,12 +172,14 @@ export function coast(scene:T.Scene,make:Studio){
    const index=Math.floor(m/SCALE/9)-2
    patches.forEach((o,i)=>{
      const d=(index+i)*9*SCALE
+     o.geometry=hedge[Number(d-m>101)]
      o.visible=d<1480||(d>2480&&d<4400)
      place(o,d,-5.82,-.14,.035);o.scale.set(2.45,1.2,1.85)
    })
    plants.forEach((_,i)=>{
-     const {a,b,tree,palm}=plants[(index+i+30)%plants.length]
-     const n=index+i,d=n*9*SCALE
+     const {a,b,tree,palm,treePair}=plants[(index+i+30)%plants.length]
+     const n=index+i,d=n*9*SCALE,level=Number(d-m>101)
+     a.geometry=b.geometry=hedge[level];tree.geometry=treePair[level];palm.geometry=palmTree[level]
      const open=d>=1480&&d<2510||d>=4440||d>2680&&d<3130
      a.visible=b.visible=tree.visible=palm.visible=!family
      if(family)return
@@ -214,7 +225,7 @@ export function coast(scene:T.Scene,make:Studio){
    if(family){
      const up=clamp(endingTime/70)
      gondola.position.set(-17+62*Math.sin(up*Math.PI),4+122*(.5-.5*Math.cos(up*Math.PI)),-6000/SCALE-125)
-     sit(father,false,0,r);sit(daughter,true,r.ending===2||endingTime>=47?.6:.04*Math.sin(t*1.4),r)
+     sit(father,false,0,r);sit(daughter,true,r.ending===2?.68:.68*clamp((endingTime-43)/5)+.029*Math.sin(t*1.4),r)
      daughter.marks(r)
      return gondola.position
    }

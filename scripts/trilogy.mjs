@@ -2,7 +2,7 @@ import {embed} from './lampkeeper/embed.mjs'
 // Run after npm run build. Only the menu runs until a chapter is opened.
 // Each game gets its own document, audio context, event handlers and WebGL canvas.
 import { build } from 'esbuild'
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import chapters from '../chapters.json' with { type: 'json' }
@@ -10,17 +10,18 @@ import chapters from '../chapters.json' with { type: 'json' }
 const output = process.argv[2] || 'standalone/Time-Traveler.html'
 const read = path => readFileSync(path,'utf8')
 const uri = path => 'data:'+(path.endsWith('.svg')?'image/svg+xml':'image/webp')+';base64,'+readFileSync('public'+path).toString('base64')
-const entries = { lampkeeper:'src/lampkeeper/main.ts', ski:'src/main.ts', pardon:'src/pardon/main.ts', cat:'src/cat/main.ts', gallery:'src/gallery.ts' }
-const photos = { lampkeeper:[], gallery:['frames','stills'], ski:['scott'], pardon:['books'], cat:['rouget'] }
+const entries = { lampkeeper:'src/lampkeeper/main.ts', ski:'src/main.ts', pardon:'src/pardon/main.ts', cat:'src/cat/main.ts', shanhai:'src/shanhai/main.ts', gallery:'src/gallery.ts' }
+const photos = { lampkeeper:[], gallery:['frames','stills'], ski:['scott'], pardon:['books'], cat:['rouget'], shanhai:[] }
 // Match the two eager voice glob imports used by Vite in I and II.
 const narration = {
   name: 'voice-takes',
   setup(builder) {
-    builder.onLoad({filter:/\/(audio\/mixer|pardon\/sound)\.ts$/}, ({path})=>{
+    builder.onLoad({filter:/\/(audio\/mixer|pardon\/sound|shanhai\/music)\.ts$/}, ({path})=>{
       const contents=read(path).replace(/import\.meta\.glob(?:<string>)?\('([^']+)\*\.mp3',\s*\{[^}]+\}\)/g, (_,dir)=>{
         const base=dirname(path)+'/'+dir
+        if(dir==='./mandarin/'&&!existsSync(base))return '{}'
         const takes=readdirSync(base).filter(f=>f.endsWith('.mp3'))
-        if (!takes.length) throw Error('No voice takes in '+base)
+        if (!takes.length&&dir!=='./mandarin/') throw Error('No voice takes in '+base)
         return JSON.stringify(Object.fromEntries(takes.map(f=>[dir+f,'data:audio/mpeg;base64,'+readFileSync(base+f).toString('base64')])))
       })
       return {contents,loader:'ts'}
@@ -51,7 +52,7 @@ for (const id of [...chapters.map(c=>c.id),'gallery']) {
   })
   const js=outputFiles.find(f=>f.path.endsWith('.js')).text.replaceAll('</script','<\\/script')
   if (js.includes('import.meta.glob')) throw Error('Unresolved offline media in '+id)
-  const mesh = {ski:'src/world/camp.glb.gz',pardon:'src/winter/corner.glb.gz',cat:'src/cat/minette.glb.gz'}[id]
+  const mesh = {ski:'src/world/camp.glb.gz',pardon:'src/winter/corner.glb.gz',cat:'src/cat/minette.glb.gz',shanhai:'src/shanhai/ride.glb.gz'}[id]
   if(mesh && !js.includes(readFileSync(mesh).toString('base64'))) throw Error('Missing offline model '+mesh)
   let html=read('dist/'+(gallery?'':id+'/')+'index.html')
     .replace('<html data-rescue-route ', '<html ')
@@ -61,6 +62,12 @@ for (const id of [...chapters.map(c=>c.id),'gallery']) {
     .replace(/\/(?:stills\/[\w-]+\.webp|mark\.svg)/g,uri)
     .replace('</body>',()=>'<script type="module">'+js+'</script></body>')
   if (id==='lampkeeper') html=embed(html)
+  if(id==='shanhai'&&process.argv[3]){
+    const solo=html.replace('</head>','<style>a[href^="/"]{display:none!important}</style></head>')
+    mkdirSync(dirname(process.argv[3]),{recursive:true})
+    writeFileSync(process.argv[3],solo)
+    console.log('Playable finale',process.argv[3],Buffer.byteLength(solo),'bytes')
+  }
   if (!gallery) {
     pack[id]=gzipSync(Buffer.from(html),{level:9}).toString('base64')
     continue

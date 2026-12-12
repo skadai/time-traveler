@@ -91,7 +91,7 @@ panel(0x23324b,0,-.04,0,.092,.02,.118,.015)
 panel(0xf6a630,0,-.04,.058,.066,.012,.005)
 finish('Pedal')
 
-def head(child):
+def head(child,sleeping=False):
     prefix='Little' if child else 'Big'
     r=1 if child else .9
     cut(flesh,[(-.14,.046,.054,0,-.023),(-.106,.102,.106,0,-.024),
@@ -100,8 +100,11 @@ def head(child):
         oval(flesh,.13*s,-.042,0,.026,.039,.024)
         oval(0xee845f,.134*s,-.043,-.009,.018,.018,.02)
         oval(0xff8061,.085*s,-.068,-.103,.024,.012,.009)
-        oval(hair,.053*s,-.033,-.125,.011,.019 if child else .012,.009)
-        oval(0xffffff,.053*s,-.026,-.133,.004,.005,.002)
+        if sleeping:
+            sweep(hair,[(s*.034,-.03,-.133),(s*.051,-.038,-.127),(s*.072,-.031,-.116)],.004)
+        else:
+            oval(hair,.053*s,-.033,-.125,.011,.019 if child else .012,.009)
+            oval(0xffffff,.053*s,-.026,-.133,.004,.005,.002)
         sweep(hair,[(s*.034,0,-.129),(s*.056,.005,-.129),(s*.074,.003,-.112)],.004)
         for i in range(3):
             oval(hair,.109*s,.008,-.064+.079*i,.041,.063,.054)
@@ -119,6 +122,9 @@ def head(child):
         a=(i-3)*.37
         oval(hair,.101*sin(a),-.006,.11*cos(a),.048,.064,.043)
     cut(dark,[(.013,.154,.16,0,0),(.033,.164,.17,0,0),(.075,.149,.161,0,0)],24)
+    if sleeping:
+        finish('Sleeping')
+        return
     finish(prefix+'Head')
     cut(0xffffff,[(.031,.165,.173,0,0),(.075,.161,.172,0,.004),(.133,.137,.15,0,.009),
                   (.173,.088,.101,0,.009),(.188,.033,.047,0,.009)],24)
@@ -133,6 +139,7 @@ def head(child):
     finish(prefix+'Vents')
 head(False)
 head(True)
+head(True,True)
 
 # Jersey fits from the pelvis to shoulder, with shaped collar, pocket and jersey seams.
 for child,prefix,coat in [(False,'Big',blue),(True,'Little',red)]:
@@ -171,6 +178,18 @@ for i in range(3):
 finish('Shoe')
 
 import span, bay
+
+# Preserve the vertex palette while reducing distant foliage to a painted silhouette.
+for name,ratio in [('Palm',.255),('Hedge',.194),('Banyan',.222)]:
+    source=bpy.data.objects[name]
+    obj=source.copy()
+    obj.data=source.data.copy()
+    obj.name=obj.data.name=name+'Far'
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active=obj
+    modifier=obj.modifiers.new(name='Background foliage',type='DECIMATE')
+    modifier.ratio=ratio
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
 
 path=Path(__file__).resolve().parents[2]/'src/shanhai/ride.glb'
 bpy.ops.export_scene.gltf(filepath=os.fspath(path), export_format='GLB', export_materials='NONE',

@@ -14,13 +14,14 @@ export function follow(o:T.Object3D,m:number,x=0,y=0){
 }
 function road(scene:T.Scene){
  // Continuous ribbon strips follow the same elevation and bend function as the controls.
- const pos:number[]=[],rgb:number[]=[]
+ const pos:number[]=[],rgb:number[]=[],metres:number[]=[]
  function strip(x:number,w:number,m:number,n:number,paint:string,dy=0){
    const c=new T.Color(paint)
    for(let a=m;a<n;a+=5){
      const b=Math.min(n,a+5)
      const l=surface(a,x,dy),r=surface(a,x+w,dy),u=surface(b,x,dy),v=surface(b,x+w,dy)
      const side=a%66,lit=side<11?.80:1
+     metres.push(a,a,a,b,b,b)
      for(const p of [l,r,u,u,r,v]){pos.push(p.x,p.y,p.z);rgb.push(c.r*lit,c.g*lit,c.b*lit)}
    }
  }
@@ -29,6 +30,9 @@ function road(scene:T.Scene){
  for(let m=28;m<6100;m+=14)strip(-.034,.068,m,m+6,'#e5e9d9',.011)
  strip(-.67,1.45,5391,5399,'#335774',.018)
  const g=new T.BufferGeometry()
+ // Sort each triangle by route distance so a contiguous draw range covers the visible road.
+ const index=Array.from({length:pos.length/9},(_,i)=>i).sort((a,b)=>metres[3*a]-metres[3*b])
+ g.setIndex(index.flatMap(i=>[i*3,i*3+1,i*3+2]))
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
  g.computeVertexNormals()
  const path=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -52,6 +56,8 @@ function road(scene:T.Scene){
    `)
  }
  scene.add(new T.Mesh(g,path))
+ function first(m:number){let lo=0,hi=index.length;while(lo<hi){const mid=(lo+hi)>>1;if(metres[index[mid]*3]<m)lo=mid+1;else hi=mid}return lo*3}
+ return (m:number)=>{const a=first(m-480);g.setDrawRange(a,first(m+925)-a)}
 }
 export async function world(canvas:HTMLCanvasElement){
  const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
@@ -64,7 +70,7 @@ export async function world(canvas:HTMLCanvasElement){
  sun.position.set(-7,9,5);scene.add(sun,ambient)
  const make=await atelier()
  const seasideDraw=seaside(scene),coastDraw=coast(scene,make)
- road(scene)
+ const ribbon=road(scene)
  const hero=bicycle(scene,make,true),rider=bicycle(scene,make,false)
  const shadow=groundShadow(scene)
  const artwork=[mural(0),mural(1),mural(2)]
@@ -95,6 +101,7 @@ export async function world(canvas:HTMLCanvasElement){
  resize();addEventListener('resize',resize)
  const eye=V(),aim=V()
  function draw(r:Adventure,t:number,intro=false,angle=0,endTime=0,check=false,photo=''){
+   ribbon(r.m)
    const cabin=coastDraw(r,t,endTime,intro,photo)
    const covered=r.m<1500||r.m>=2500&&r.m<5480
    const warmth=clamp((r.elapsed-300)/140)
@@ -174,7 +181,7 @@ export async function world(canvas:HTMLCanvasElement){
      eye.copy(cabin).add(V(.39*Math.sin(t*.28),1.17,portrait?2.55:2.79))
      aim.copy(cabin).add(V(0,portrait?.719:.53,-.21))
    }else if(r.ending===3){
-     eye.set(x+3.58,h+1.32,-m/SCALE+3.46);aim.set(x-1.55,h+.95,-m/SCALE-.06)
+     eye.set(x+3.58,h+1.18,-m/SCALE+3.46);aim.set(x-1.55,h+1.09,-m/SCALE-.06)
    }
    if(!view&&portrait&&!intro&&m<5450){
      eye.x=x+1.55
@@ -192,7 +199,7 @@ export async function world(canvas:HTMLCanvasElement){
    }
    if(cabin&&photo==='wheel'){
      // Frame the family and cabin first, independently of the gameplay camera.
-     eye.copy(cabin).add(V(-.23,.88,portrait?2.6:camera.aspect>1.95?1.92:1.76))
+     eye.copy(cabin).add(V(-.23,.88,portrait?3.26:camera.aspect>1.95?2.14:1.91))
      aim.copy(cabin).add(V(0,.72,-.11))
    }else if(photo==='climb'||r.task==='climb'){
      const base=surface(2915,9,.04)

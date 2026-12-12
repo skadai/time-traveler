@@ -9,10 +9,10 @@ const loading = readFileSync('src/arrival.html','utf8')
 const pad = i => String(i).padStart(2,'0')
 const escape = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const pages = ['/', ...chapters.map(c => '/' + c.id + '/')]
-const nav = chapters.map(({id, title, year, place}, i) => `
+const nav = chapters.map(({id, title, year, place, finale}, i) => `
   <a href="/${id}/" data-index="${i}" ${i===0?'aria-current="true"':''}>
     <span class="print"><img src="/stills/${id}-0.webp" alt="" width="160" height="96"></span>
-    <span class="entry"><small>${year}<span class="town"> · ${escape(place[0])}</span></small><strong>${escape(title[0])}</strong></span>
+    <span class="entry"><small>${finale?'<span class="finale">终章 · </span>':''}${year}<span class="town"> · ${escape(place[0])}</span></small><strong>${escape(title[0])}</strong></span>
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17 16 4M5 4h11v11"/></svg>
   </a>`).join('')
 const homeDescription = '《时间旅人》历史冒险游戏。' + chapters.map(c =>
@@ -44,5 +44,5 @@ export default defineConfig({
   appType:'mpa',
   define:{'import.meta.env.VITE_PREVIEWS':JSON.stringify(readdirSync('public/frames').join(','))},
   plugins:[gallery],
-  build:{target:['safari15','chrome89','firefox89','edge89'],assetsInlineLimit:0,rollupOptions:{input:['index.html','shanhai/index.html',...chapters.map(c=>c.id+'/index.html')]}}
+  build:{target:['safari15','chrome89','firefox89','edge89'],assetsInlineLimit:0,rollupOptions:{input:['index.html',...chapters.map(c=>c.id+'/index.html')]}}
 })

@@ -1,0 +1,161 @@
+import {mediaPlayback,recoverAudio,resumeAudio} from '../audio/playback'
+import type {Adventure} from './story'
+
+// Only recorded takes physically present at build time may be played. No synthesis service.
+const voices=import.meta.glob<string>('./mandarin/*.mp3',{eager:true,query:'?url',import:'default'})
+export const samples=['X01','X08','X17','X37','X38']
+const note=(key:number)=>440*2**((key-69)/12)
+const chords=[[38,45,50,54,57,62],[35,42,47,50,54,59],[31,38,43,47,50,55],[33,40,45,49,52,57]]
+const tune=[69,71,74,0,73,69,66,0,67,69,71,74,69,0,64,0,66,69,74,76,78,76,74,71,67,71,69,0,64,66,62,0]
+const span=(m:number)=>m<1500||m>=2500&&m<5480
+export class Soundtrack {
+ private ctx?:AudioContext
+ private bus!:GainNode
+ private echo!:GainNode
+ private noise!:AudioBuffer
+ private step=0
+ private next=0
+ private wind=0
+ private pause=false
+ private quiet=false
+ private cabin=false
+ private bridge=false
+ private voice?:AudioBufferSourceNode
+ private serial=0
+ private decoded=new Map<string,AudioBuffer>()
+ readonly events:Record<string,number>={}
+ get status(){return {state:this.ctx?.state||'locked',muted:this.quiet,paused:this.pause,echo:this.bridge,instrument:this.cabin?'piano':'guitar',beats:this.step,takes:Object.keys(voices).length}}
+ unlock(){
+   if(this.quiet||typeof AudioContext==='undefined')return
+   if(!this.ctx){
+     mediaPlayback()
+     const ctx=this.ctx=new AudioContext()
+     this.bus=ctx.createGain();this.bus.gain.value=.72
+     this.bus.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
+     this.echo=ctx.createGain();this.echo.gain.value=0
+     const delay=ctx.createDelay(),filter=ctx.createBiquadFilter(),bounce=ctx.createGain()
+     delay.delayTime.value=.159;filter.frequency.value=2100;bounce.gain.value=.31
+     this.echo.connect(delay).connect(filter).connect(this.bus)
+     filter.connect(bounce).connect(delay)
+     this.noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
+     const a=this.noise.getChannelData(0)
+     for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1
+     recoverAudio(ctx,()=>this.quiet||this.pause)
+   }
+   resumeAudio(this.ctx)
+ }
+ damp(quiet:boolean,paused:boolean){
+   this.quiet=quiet;this.pause=paused
+   if(this.ctx)this.bus.gain.setTargetAtTime(quiet||paused?0:.72,this.ctx.currentTime,.012)
+ }
+ private env(a:AudioScheduledSourceNode,at:number,level:number,duration:number,attack=.003,filter?:BiquadFilterNode){
+   const ctx=this.ctx!,v=ctx.createGain()
+   v.gain.setValueAtTime(0,at);v.gain.linearRampToValueAtTime(level,at+attack)
+   v.gain.exponentialRampToValueAtTime(.00001,at+duration)
+   if(filter)a.connect(filter).connect(v);else a.connect(v)
+   v.connect(this.bus);v.connect(this.echo)
+   a.start(at);a.stop(at+duration+.02)
+ }
+ private tone(hz:number,at:number,level:number,seconds:number,to=hz,type:OscillatorType='sine',attack=.004){
+   const o=this.ctx!.createOscillator()
+   o.type=type;o.frequency.setValueAtTime(hz,at);o.frequency.exponentialRampToValueAtTime(to,at+seconds*.72)
+   this.env(o,at,level,seconds,attack)
+ }
+ private air(hz:number,at:number,level:number,duration:number,attack=.01){
+   const ctx=this.ctx!,a=ctx.createBufferSource(),f=ctx.createBiquadFilter()
+   a.buffer=this.noise;a.loop=true;f.type='bandpass';f.frequency.value=hz;f.Q.value=.85
+   this.env(a,at,level,duration,attack,f)
+ }
+ play(id:string){
+   if(!this.ctx||this.quiet||this.pause)return
+   const t=this.ctx.currentTime
+   this.events[id]=(this.events[id]||0)+1
+   switch(id){
+    case 'pedal':this.air(960,t,.023,.066);break
+    case 'bell':
+     for(const dt of [0,.115])for(const [k,hz] of [1244,1702,3103,4921].entries())this.tone(hz,t+dt,.087/(k+1),1.68/(1+k*.7))
+     break
+    case 'chain':case 'shift':
+     for(let i=0;i<(id==='shift'?2:11);i++){
+       const at=t+i*.051;this.air(3800,at,.16,.071);this.tone(i%2?580:840,at,.047,.058,240,'triangle')
+     }
+     break
+    case 'plane':
+     this.air(310,t,.52,5,.91);this.air(1275,t,.26,4,1.1)
+     for(const hz of [108,164,306])this.tone(hz,t,.037,4,hz*.54,'triangle',.91)
+     break
+    case 'ping':case 'ball':
+     for(let i=0;i<5;i++){
+       const ball=id==='ball',at=t+i*(ball?.395:.263),f=ball?159:i%2?1272:1660
+       this.tone(f,at,.123-i*.014,ball?.243:.115,f*(ball?.37:.87));this.air(ball?516:4200,at,.14,.076)
+     }
+     break
+    case 'drum':this.tone(156,t,.162,.241,39);this.air(6123,t+.15,.039,.084);break
+    case 'brake':case 'flat':case 'splash':case 'wet':
+     this.air(id==='brake'?2200:760,t,.23,.69);break
+    case 'crash':case 'bump':
+     this.tone(124,t,.15,.27,32);this.air(610,t,.19,.22);break
+    case 'whistle':this.tone(1710,t,.084,.52,1970);break
+    case 'bark':for(const d of [0,.28])this.tone(380,t+d,.081,.192,127,'triangle');break
+    case 'rare':case 'bird':case 'laugh':
+     for(const d of [0,.17,.283])this.tone(id==='laugh'?585:1600,t+d,.036,.166,id==='laugh'?792:2520,'sine',.038)
+     break
+    case 'boat':this.tone(97,t,.082,1.66,95,'triangle',.25);break
+    case 'bonus':for(const [i,n] of [74,78,81].entries())this.tone(note(n),t+i*.071,.049,.49);break
+    case 'sing':this.tone(note([62,64,66,69,71,69][this.events[id]%6]),t,.113,.56);break
+    default:this.tone(392,t,.04,.22,id==='lift'?788:311,'triangle')
+   }
+ }
+ tick(r:Adventure){
+   const ctx=this.ctx
+   if(!ctx||this.quiet||this.pause||ctx.state!=='running')return
+   const now=ctx.currentTime
+   const end=r.ending>0&&r.ending<3
+   if(this.cabin!==end){this.next=now;this.step=0;this.cabin=end}
+   if(this.bridge!==(!end&&span(r.m))){
+     this.bridge=!this.bridge;this.echo.gain.setTargetAtTime(this.bridge?.24:0,now,.15)
+   }
+   if(now>this.wind&&!end){
+     this.wind=now+.94
+     this.air(340+r.speed*11,now,(r.section===1?.124:.022)+.002*r.speed,2.8,.83)
+   }
+   if(now+.09<this.next)return
+   const at=Math.max(this.next,now+.006),i=this.step++,bar=(i>>3)%4
+   const duration=end?.478:.337
+   this.next=at+duration
+   const chord=chords[bar],s=chord[[0,2,3,4,1,3,5,4][i%8]]
+   const hz=note(s+(end?12:0))
+   const vol=(r.sleeping||r.ending===3?.48:1)*(this.voice?.42:1)
+   // Pluck and decaying upper partials. In the cabin let paired strings ring.
+   if(!end||i%2===0){
+     this.tone(hz,at,.071*vol,end?3.5:1.38,hz,'sine',.008)
+     this.tone(hz*2.006,at,.025*vol,end?1.9:.58)
+     this.tone(hz*3.018,at,.013*vol,end?.89:.27)
+     if(end)this.tone(hz*.998,at,.029*vol,3.51)
+     else this.air(2100,at,.018*vol,.081)
+   }
+   if(!end&&i%2===0&&i%128>=32&&i%128<96&&!r.sleeping){
+     const lead=tune[Math.floor((i%128-32)/2)]
+     if(lead)for(const d of [1,1.005])this.tone(note(lead)*d,at,.023*vol,.774,note(lead)*d*1.003,'triangle',.118)
+   }
+   if(!end&&r.m>5420&&i%2===0){
+     this.tone(note([74,71,69,67,69,71,74,78][i/2%8]),at,.023,.43)
+     this.tone(112,at,.057,.24,49)
+   }
+ }
+ async speak(id:string){
+   const turn=++this.serial
+   this.voice?.stop();this.voice=undefined
+   const url=voices['./mandarin/'+id+'.mp3'],ctx=this.ctx
+   if(!url||!ctx||this.quiet||this.pause)return
+   try{
+     if(!this.decoded.has(id)){
+       const bytes=await (await fetch(url)).arrayBuffer()
+       this.decoded.set(id,await ctx.decodeAudioData(bytes))
+     }
+     if(turn!==this.serial||this.quiet||this.pause)return
+     const o=this.voice=ctx.createBufferSource();o.buffer=this.decoded.get(id)!
+     o.connect(this.bus);o.onended=()=>{if(o===this.voice)this.voice=undefined};o.start()
+   }catch{ /* Missing or unreadable optional take. Subtitles remain available. */ }
+ }
+}

@@ -148,3 +148,9 @@ button[data-act=tyre]:active{background:linear-gradient(90deg,#ffce67 50%,#fff3d
 .onWall :is(#actions,#feet,#shifts,#meters,#pack,#pad,#mini,#speech){display:none}
 .onWall .activity{left:3vw;width:min(415px,44vw);transform:translateY(-50%);top:55%}
 @media(orientation:portrait){.onWall .activity{top:auto;bottom:6vh;left:4vw;width:92vw;transform:none}}
+.question,.audition{font:16px/1.5 'Songti SC',serif}
+.question small,.audition small{display:block;font:italic 14px Georgia}
+.audition{position:absolute;top:105px;left:50%;transform:translateX(-50%);width:min(490px,95vw);text-align:center;background:var(--paper);padding:8px;border-radius:20px}
+.audition button{margin:6px 2px 0}
+#resume-audio[hidden]{display:none}
+@media(max-height:510px){.question{font-size:14px}.question small{font-size:12px}}

@@ -143,7 +143,7 @@ function describe(){
  document.body.style.setProperty('--scene','url('+picture('/stills/'+(c.id==='ski'?'polar':c.id+'-0')+'.webp')+')')
  document.documentElement.lang=en?'en':'zh-CN'
  el('lang').innerText=en?'中':'EN';el('lang').title=en?'中文':'English'
- el('order').textContent=en?'CHAPTER '+pad(current+1):'第'+(new Intl.NumberFormat('zh-CN-u-nu-hanidec').format(current+1))+'章'
+ el('order').textContent=c.finale?(en?'FINALE':'终章'):en?'CHAPTER '+pad(current+1):'第'+(new Intl.NumberFormat('zh-CN-u-nu-hanidec').format(current+1))+'章'
  el('title').textContent=c.title[lang]
  el('story').textContent=c.story[lang]
  el('place').textContent=c.place[lang];el('year').textContent=c.year
@@ -158,6 +158,8 @@ function describe(){
  }
  links.forEach((a,i)=>{
    const chapter=chapters[i]
+   const end=a.querySelector('.finale')
+   if(end)end.textContent=en?'Finale · ':'终章 · '
    a.querySelector('strong')!.textContent=chapter.title[lang]
    a.querySelector('.town')!.textContent=' · '+chapter.place[lang]
    a.setAttribute('aria-label',(en?'Play ':'进入')+chapter.title[lang]+' · '+chapter.year+' '+chapter.place[lang])

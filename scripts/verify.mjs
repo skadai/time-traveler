@@ -51,6 +51,11 @@ for(const id of ['notes','crime','demons','idiot','brothers']){
  assert(scan.length<120000)
 }
 assert(read('404.html').includes('noindex'))
+assert.equal(chapters.filter(c=>c.finale).length,1)
+assert(home.includes('class="finale">终章 · </span>2026') && home.includes('href="/shanhai/"'))
+assert(read('shanhai/index.html').includes('山海连城</h1>'))
+assert(read('shanhai/index.html').includes('敦敦'))
+assert(js.includes(readFileSync('src/shanhai/ride.glb.gz').toString('base64')))
 console.log('Checked HTML, entry links, scripts, chapter frames, audio and models.')
 
 // Every directory in the published sitemap has an actual, independently

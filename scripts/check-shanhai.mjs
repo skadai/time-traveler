@@ -170,7 +170,7 @@ const raw=gunzipSync(readFileSync('src/shanhai/ride.glb.gz'))
 assert.equal(raw.toString('ascii',0,4),'glTF')
 const glb=JSON.parse(raw.toString('utf8',20,20+raw.readUInt32LE(12)))
 const names=new Set(glb.nodes.map(x=>x.name))
-const parts='Frame Wheel Crank Pedal Arm ArmKid Skin Shorts Shin Hand Oil Bite Shoe Sock Dino Paw Ball Corgi Span Rail Bump Hedge Banyan Palm Post Climb Slide Ping Hoop Lounge Sails Cone Barrier Signal Lens Plane Boat Egret Feather Marina Pier Truss Lights Cabin Gondola Dress Veil Fringe Bouquet Bench'.split(' ')
+const parts='Frame Wheel Crank Pedal Arm ArmKid Skin Shorts Shin Hand Oil Bite Shoe Sock Dino Paw Ball Corgi Span Rail Bump Hedge Banyan Palm Post Climb Slide Ping Hoop Lounge Sails Cone Barrier Signal Lens Plane Boat Egret Feather Marina Pier Truss Lights Cabin Gondola Dress Veil Fringe Bouquet Bench PalmFar BanyanFar HedgeFar Sleeping'.split(' ')
 for(const size of ['Little','Big'])for(const part of ['Body','Head','Cap','Vents'])parts.push(size+part)
 for(const n of parts){
  assert(names.has(n),'Missing model '+n)

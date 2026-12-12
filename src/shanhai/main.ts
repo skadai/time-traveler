@@ -1,3 +1,4 @@
+import {Soundtrack,samples} from './music'
 import {Adventure} from './story'
 import {bag,map,prompt,subtitles,diary} from './notebook'
 import {Ride,clamp,glide,hills,uphill,wind,LIMIT} from './ride'
@@ -8,20 +9,18 @@ restoreLanguage()
 const $=(id:string)=>document.getElementById(id)!
 const ui=$('ui'), overlay=$('overlay'),canvas=$('bay') as HTMLCanvasElement
 const q=new URLSearchParams(location.search),debug=q.has('play')||q.has('ending')
-const r=new Adventure()
+let r=new Adventure()
 const view=await world(canvas)
 let mode=debug?'ride':'intro',angle=Number(q.get('view'))||0
 let start=performance.now(),previous=start,painted='',paused=false,mute=false
-let ac:AudioContext|undefined
-function unlock(){if(mute)return;ac??=new AudioContext();if(ac.state==='suspended')void ac.resume()}
-function sound(id:string){
- if(!ac||mute||id==='pedal')return
- const osc=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime
- osc.frequency.value=id==='bell'?1380:id==='bonus'?740:id==='drum'?83:200
- gain.gain.setValueAtTime(.083,now);gain.gain.exponentialRampToValueAtTime(.0001,now+(id==='bell'?.75:.16))
- osc.connect(gain).connect(ac.destination);osc.start();osc.stop(now+.8)
+const score=new Soundtrack()
+const unlock=()=>score.unlock()
+const sound=(id:string)=>score.play(id)
+function connect(){
+ r.sound=sound;r.onSpeak=id=>{void score.speak(id)}
 }
-r.sound=sound
+connect()
+function damp(){score.damp(mute,paused||!!panel||document.hidden)}
 function setup(){
  if(!debug)return
  const param=(key:string,defaultValue:number)=>q.has(key)&&Number.isFinite(Number(q.get(key)))?Number(q.get(key)):defaultValue
@@ -41,7 +40,7 @@ function setup(){
    r.m=e===3?5110:6000;r.elapsed=e===3?540:470
    r.finish(e)
  }
- Object.defineProperty(window,'__shanhai',{value:{state:r,view,ride:r,get mode(){return mode},get paused(){return paused}}})
+ Object.defineProperty(window,'__shanhai',{value:{get state(){return r},view,get ride(){return r},score,get mode(){return mode},get paused(){return paused}}})
 }
 setup()
 const btn=(id:string,text:string,cls='')=>'<button type="button" data-act="'+id+'" class="'+cls+'">'+text+'</button>'
@@ -52,19 +51,20 @@ function drawUI(){
  document.documentElement.lang=language==='zh'?'zh-CN':'en'
  ui.className=mode;overlay.innerHTML=''
  if(paused){
-   ui.innerHTML='<div class="veil"><section class="page"><small>SHENZHEN &nbsp; / &nbsp; 2026</small><h2>'+t('A quiet moment','歇一会儿')+'</h2><p>'+t('Alternate ← → to pedal. Steer A D, change gears Q E. Brake S, lift W, bell Space, point F. Switch view V.','左右方向键交替踩踏，A D 转向，Q E 变速。S 刹车，W 提车，空格按铃，F 指给她看，V 切换视角。')+'</p>'+btn('pause',t('Continue','继续骑行'),'primary')+btn('restart',t('Restart','重新出发'))+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></section></div>';return
+   ui.innerHTML='<div class="veil"><section class="page"><small>SHENZHEN &nbsp; / &nbsp; 2026</small><h2>'+t('A quiet moment','歇一会儿')+'</h2><p>'+t('Alternate ← → to pedal. Steer A D, change gears Q E. Brake S, lift W, bell Space, point F. Switch view V. Tap the gear number to toggle auto shift.','左右方向键交替踩踏，A D 转向，Q E 变速。S 刹车，W 提车，空格按铃，F 指给她看，V 切换视角。按挡位数字可切换自动变速。')+'</p>'+btn('pause',t('Continue','继续骑行'),'primary')+btn('restart',t('Restart','重新出发'))+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></section></div>';return
  }
  if(mode==='check'){
    ui.innerHTML=top()+'<section class="intro gearCheck"><div class="eyebrow">'+t('01 · CHOOSE A HELMET','01　给敦敦挑顶头盔')+'</div>'+
-    '<div class="swatches">'+[t('Pink','桃粉'),t('Blue','海蓝'),t('Gold','蛋黄'),t('Dino','恐龙')].map((item,i)=>btn('cap:'+i,item,i===r.helmet?'chosen':'')).join('')+'</div>'+
+    '<div class="question">'+subtitles(r.checked?'B01':'X01')+'</div><div class="swatches">'+[t('Pink','桃粉'),t('Blue','海蓝'),t('Gold','蛋黄'),t('Dino','恐龙')].map((item,i)=>btn('cap:'+i,item,i===r.helmet?'chosen':'')).join('')+'</div>'+
     '<div>'+btn('buckle',r.buckled?t('Buckled ✓','已扣紧 ✓'):t('Buckle helmet','扣紧头盔'))+btn('tyre',r.checked?t('Tyres checked ✓','胎压正常 ✓'):t('Hold 1 s · tyres','按住 1 秒捏车胎'))+'</div>'+
     '<p>'+t('Alternate the pedals. Brake before bumps, lift at the stripe.','交替点按左右踏板，进坡前先减挡，过黄线时提车。')+'</p>'+
-    btn('ride',r.checked?t('Ride out →','出发 →'):t('Skip checks','跳过未完成检查'),'primary')+'</section>';return
+    btn('ride',r.checked&&r.buckled?t('Ride out →','出发 →'):t('Skip checks','跳过未完成检查'),'primary')+'</section>';return
  }
  if(mode==='intro'){
-   ui.innerHTML=top()+'<section class="intro"><div class="eyebrow">'+t('FINALE · SHENZHEN','终章 · 深圳')+'　2026</div><h1>'+t('By the Bay','山海连城')+'</h1><p>'+t('Six kilometres. One little passenger. Reach the wheel before the lights come on at 18:45.','带敦敦骑过六公里，赶在 18:45 摩天轮亮灯之前。')+'</p>'+btn('go',t('Ride together →','一起出发 →'),'primary')+btn('auto',gearText())+'</section>';return
+   const test=q.has('audition')?'<section class="audition"><div id="sample">'+(score.status.takes?t('Voice samples','童声试音'):t('Subtitles only · no clips installed','仅有字幕，尚未载入试音'))+'</div>'+samples.map(id=>btn('take:'+id,id)).join('')+'</section>':''
+   ui.innerHTML=top()+test+'<section class="intro"><div class="eyebrow">'+t('FINALE · SHENZHEN','终章 · 深圳')+'　2026</div><h1>'+t('By the Bay','山海连城')+'</h1><p>'+t('Six kilometres. One little passenger. Reach the wheel before the lights come on at 18:45.','带敦敦骑过六公里，赶在 18:45 摩天轮亮灯之前。')+'</p>'+btn('go',t('Ride together →','一起出发 →'),'primary')+btn('auto',gearText())+'</section>';return
  }
- if(mode==='end'){ui.innerHTML='<section id="final" class="intro"></section>';finishView();return}
+ if(mode==='end'){ui.innerHTML='<div class="tools">'+btn('lang',language==='zh'?'EN':'中文')+btn('audio',mute?'♪ ×':'♪')+'</div><section id="final" class="intro"></section>';finishView();return}
  if(mode==='diary'){ui.innerHTML=diary(r,album);return}
  ui.innerHTML=top()+
  '<section id="route"><b id="clock"></b>　<span id="place"></span><div class="track"><i id="trail"></i></div><small id="distance"></small></section>'+
@@ -114,7 +114,16 @@ function hud(){
 }
 function act(id:string){
  unlock()
- if(id==='restart'){location.replace(location.href.split('#')[0].split('?')[0]);if(location.protocol==='file:'||window!==window.parent)location.reload();return}
+ if(id==='restart'){
+   resetKeys();r=new Adventure();connect();void score.speak('')
+   mode='intro';angle=drum=squeeze=finalTime=0;paused=reply=false
+   start=previous=performance.now();album.clear();panelView('');painted=lastLine='';return
+ }
+ if(id?.startsWith('take:')){
+   const take=id.slice(5)
+   $('sample').innerHTML=subtitles(take)
+   void score.speak(take);return
+ }
  if(id==='diary'){mode='diary';return}
  if(id==='reply'){reply=true;finalTime=43;return}
  if(id==='close'||panel&&id==='pause'){panelView('');return}
@@ -127,9 +136,9 @@ function act(id:string){
  if(id==='bag'||id==='map'){if(!paused&&mode==='ride')panelView(id);return}
  if(id?.startsWith('a:')){r.resolve(id.slice(2));return}
  if(id==='lang'){selectLanguage(language==='en'?'zh':'en');return}
- if(id==='audio'){mute=!mute;if(!mute){unlock();sound('bell')}return}
- if(id==='pause'){paused=!paused;resetKeys();return}
- if(id==='go'){mode='check';r.buckled=false;angle=1;sound('bell');return}
+ if(id==='audio'){mute=!mute;damp();if(!mute){unlock();sound('bell')}return}
+ if(id==='pause'){paused=!paused;resetKeys();damp();return}
+ if(id==='go'){mode='check';r.buckled=false;angle=1;sound('bell');void score.speak('X01');return}
  if(id?.startsWith('cap:')){r.helmet=Number(id.slice(4));painted='';return}
  if(id==='buckle'){r.buckled=true;painted='';sound('shift');return}
  if(id==='tyre'){squeeze=performance.now();return}
@@ -159,7 +168,7 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>{keys.delete(e.code);steer();if(e.code==='KeyS')r.brake=false})
 addEventListener('blur',resetKeys)
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='ride'&&!debug){paused=true;resetKeys()}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='ride'&&!debug){paused=true;resetKeys()}damp()})
 function drag(e:PointerEvent){
  if(heldStick!==e.pointerId||!$('stick'))return
  const b=$('stick').getBoundingClientRect()
@@ -179,6 +188,7 @@ document.addEventListener('pointerdown',e=>{
  if(el.closest('#stick')){heldStick=e.pointerId;drag(e)}
  if(a==='brake')braking=e.pointerId
  if(a)act(a)
+ else if(!mute&&!paused)unlock()
  if(mode==='ride')swipes.set(e.pointerId,e.clientY)
 })
 addEventListener('pointermove',drag)
@@ -194,7 +204,7 @@ const album=new Map<string,string>()
 let drum=0,panel='',storyKey='',finalTime=0,reply=false
 function panelView(name:string){
  panel=name
- resetKeys()
+ damp();resetKeys()
  overlay.innerHTML=name?'<div class="veil"><section class="page">'+(name==='bag'?bag(r):
    '<h2>'+t('Ride map','山海连城 · 路线图')+'</h2>'+map(r,true)+'<p>'+t('Blue dots · restrooms   Gold · next marker','蓝点 · 洗手间　金点 · 下个公里牌')+'</p>'+btn('close',t('Back','收起')))+'</section></div>':''
 }
@@ -218,31 +228,42 @@ function narrative(){
    route.dataset.tick=tick;route.innerHTML=map(r)+'<small>'+(Math.min(6,Math.floor(r.m/500)*.5+.5)).toFixed(1)+'</small>'
  }
 }
+let lastLine=''
 function finishView(){
  const e=r.ending
  const title=[t('Tomorrow, Daddy','爸爸，明天还来'),t('Fast asleep','她睡着了'),t('The lights are on','摩天轮已经亮了')][e-1]
  const at=finalTime,mem=r.memory
- const said=at<5?(e===3?'B14':'P08'):at<15&&mem.length?mem[Math.floor((at-5)/3)%mem.length]:e===3?'':e===2?'':at<28?'X36':at<43?'X37':reply?'B13':'X38'
+ const said=at<5?(e===3?'B14':'P08'):at<15&&mem.length?mem[Math.floor((at-5)/3)%mem.length]:e===3?'':e===2?'':at<15?'X32':at<28?'X36':at<43?'X37':reply&&at<47?'B13':'X38'
+ if(said!==lastLine){lastLine=said;void score.speak(said)}
  const detail=said?subtitles(said):e===3?t('It’s all right, we saw it.','没关系，我们看到了呀。'):t('She slept through the lights.','她一上轿厢就睡着了。')
- const html='<div class="eyebrow">'+r.clock+' · '+(e===3?t('By the bridge','桥下'):t('Bay Glory','湾区之光'))+'</div><h2>'+title+'</h2><p>'+detail+'</p>'+
+ const html='<div class="eyebrow">'+(at>=15?'18:45':r.clock)+' · '+(e===3?t('By the bridge','桥下'):t('Bay Glory','湾区之光'))+'</div><h2>'+title+'</h2><p>'+detail+'</p>'+
  (e===1&&at>=28&&at<43?btn('reply',t('Show her home','指给她看家里的灯')):'')+btn('diary',t('Open diary','翻开骑行日记'),'primary')
  if($('final').innerHTML!==html)$('final').innerHTML=html
 }
 
+let samplesTaken=0,frameTime=0
 function loop(now:number){
  const dt=clamp((now-previous)/1000,0,.25);previous=now
- if(squeeze&&mode==='check'&&now-squeeze>965){r.checked=true;squeeze=0;painted='';sound('bonus')}
- if(mode==='end'&&!paused){
+ if(!paused&&!document.hidden&&mode==='ride'&&dt>0){
+   frameTime+=dt
+   if(++samplesTaken===90){
+     if(frameTime>3.15)view.reduce()
+     samplesTaken=frameTime=0
+   }
+ }
+ if(squeeze&&mode==='check'&&now-squeeze>965){r.checked=true;squeeze=0;painted='';sound('bonus');void score.speak('B01')}
+ if(mode==='end'&&!paused&&!document.hidden){
    finalTime+=dt;finishView()
    if(finalTime>82)mode='diary'
  }
- if(!paused&&!panel&&mode==='ride'){
+ if(!paused&&!panel&&mode==='ride'&&!document.hidden){
    r.advance(dt)
    if(r.combo>=3&&r.time>drum){drum=r.time+.42;sound('drum')}
    if(r.ending){mode='end';resetKeys()}
  }
  if(painted!==mode+language+paused+mute)drawUI()
- if(mode==='ride'&&!paused)hud()
+ score.tick(r)
+ if(mode==='ride'&&!paused&&!panel)hud()
  const seconds=(now-start)/1000
  if(mode==='intro')ui.classList.toggle('opening',now-start<4650)
  for(const tag of r.photos)if(!album.has(tag)){

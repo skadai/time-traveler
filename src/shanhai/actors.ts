@@ -59,6 +59,8 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
  armMark.visible=wound.visible=false
  const face=head.children[0] as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
  face.material=face.material.clone()
+ const normal=face.geometry,resting=kid?make(new T.Group(),'Sleeping').geometry:normal
+ function eyes(sleeping:boolean){face.geometry=sleeping?resting:normal}
  const cap=head.children[1] as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
  const legs=[-1,1].map(s=>{
    const thigh=make(root,'Shorts',k),shin=make(root,'Shin',k)
@@ -103,7 +105,7 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
        V(s*.24,.746,-q*.225).multiplyScalar(k),true,false,false)
    }
  }
- return {root,head,cap,torso,legs,posture,walk,marks}
+ return {root,head,cap,torso,legs,posture,walk,marks,eyes}
 }
 export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
  const root=group(parent),frame=group(root)
@@ -136,6 +138,7 @@ export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
    child.marks(r)
    const seat=V(0,.994,-.21)
    const asleep=r.sleeping, pointing=['bird','plane'].includes(r.request?.id||'')
+   child.eyes(asleep)
    child.posture(seat,asleep?-.34:brake?-.4:-.095,asleep?.49:pointing?-.9:.34*Math.sin(r.time*.85),asleep?-.55:pointing?.55:.05*Math.sin(1.5*r.time))
    child.head.rotation.z=asleep?.48:.04*Math.sin(r.time)+(!r.buckled?.16:0)
    for(const {s,pose} of child.legs){

@@ -1,6 +1,6 @@
 # 时间旅人 · Time Traveler
 
-浏览器历史冒险游戏合集。目录是一个可拖动的场景球。鼠标滚轮或双指缩放，点击画面选择章节，再点中央画面或「进入章节」开始。底部的四张剧照可直接进入相应章节。键盘用左右键和 Enter。音效默认关闭。游戏需要 WebGL2。
+浏览器历史冒险游戏合集。目录是一个可拖动的场景球。鼠标滚轮或双指缩放，点击画面选择章节，再点中央画面或「进入章节」开始。底部的五张剧照可直接进入相应章节。键盘用左右键和 Enter。选章音效默认关闭。游戏需要 WebGL2。
 
 | 路径 | 内容 | 来源 |
 | --- | --- | --- |
@@ -9,6 +9,7 @@
 | /pardon/ | 赦免令 | 7c4e34d 与双拇指触控版，过岗说明随结算语言更新 |
 | /cat/ | 屋顶上的猫（第三章） | src/cat，小猫模型由 scripts/sculpt-cat.py 在 Blender 4.2 中生成 |
 | /lampkeeper/ | 守灯人（第四章） | src/lampkeeper，场景与制作说明见 scripts/lampkeeper/README.md |
+| /shanhai/ | 山海连城（终章） | src/shanhai，模型由 scripts/shanhai/sculpt.py 在 Blender 5.2 中生成 |
 
 各章入口使用独立的 Vite 页面，共用 Three.js、触控和语言设置。目录素材取自项目的概念画和游戏截图。默认中文，可切换英文。桌面端用 WASD 或方向键及空格，骑马时 E 伸手。移动端用左侧摇杆和右侧动作键。暂停后可返回选章页。目录不会提前加载游戏引擎和全部录音。
 
@@ -66,11 +67,19 @@ npm run preview
 
 运行 `npm run build` 后可直接用浏览器打开 `standalone/Time-Traveler-IV.html`。第四章单文件不需要启动服务。
 
-## 四章离线试玩
+## 终章 · 2026 · 深圳
 
-在仓库根目录运行 `npm run build`，再运行 `node scripts/trilogy.mjs`。浏览器直接打开 `standalone/Time-Traveler.html`。目录、四章、录音和游戏内图册均打包在同一个文件中。外部史料链接仍需联网。需要支持 WebGL2 和 DecompressionStream 的浏览器。
+《山海连城》从西乡出发，带敦敦骑到欢乐港湾。全程 6 公里，约 7–8 分钟。进入 /shanhai/ 直接游玩。左右方向键交替踩踏，A、D 转向，Q、E 换挡，S 刹车，W 提车，空格按铃，F 连按两次指给她看，V 切换视角。触屏有对应按钮。点挡位数字可切换自动变速，仍需交替踩踏。点击暂停可查看操作。
 
-前三章共用 `src/render/clouds.ts` 的云形与 `src/render/print.ts` 的纸纹、描边。第一章保留雪雾和法线描边。城市使用已有颜色和深度缓冲，冰面和运河无需为描边重复渲染。第二章低画质直接渲染。第三章的表面坐标由 `src/cat/course.ts` 提供，修改屋面、桥和钟廊时同步检查角色脚底、阴影和落点。
+开发和验收见 [终章说明](scripts/shanhai/README.md)。`npm run test:shanhai` 已接入 `npm test`。终章为双语字幕、器乐和环境音，Seed 普通话录音等待单独确认。
+
+## 五章离线试玩
+
+在仓库根目录运行 `npm run build`，再运行 `node scripts/trilogy.mjs`。浏览器直接打开 `standalone/Time-Traveler.html`。目录、五章、已录制的台词和游戏内图册均打包在同一个文件中。外部史料链接仍需联网。需要支持 WebGL2 和 DecompressionStream 的浏览器。
+
+如需同时导出独立终章，用 `node scripts/trilogy.mjs standalone/Time-Traveler.html standalone/Shanhai.html`。
+
+前三章和终章共用 `src/render/clouds.ts` 的云形与 `src/render/print.ts` 的纸纹、描边。第一章保留雪雾和法线描边。城市使用已有颜色和深度缓冲，冰面和运河无需为描边重复渲染。第二章低画质直接渲染。第三章的表面坐标由 `src/cat/course.ts` 提供，修改屋面、桥和钟廊时同步检查角色脚底、阴影和落点。
 
 ## 发布
 

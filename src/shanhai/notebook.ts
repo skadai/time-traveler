@@ -86,11 +86,17 @@ export function prompt(r:Adventure){
 }
 export function diary(r:Adventure,album:Map<string,string>){
  const graph=r.history.map(([x,y])=>(12+x*276/Math.max(1,r.elapsed))+','+(62-y*.52)).join(' ')
+ const marks=r.history.map(([x,y],i)=>{
+   const change=i?y-r.history[i-1][1]:0
+   if(Math.abs(change)<10)return ''
+   const dx=12+x*276/Math.max(1,r.elapsed),dy=62-y*.52
+   return '<g transform="translate('+dx+' '+dy+')"><circle r="4.6" fill="'+(change>0?'#2a7b71':'#ad452c')+'"/><path d="M-2 -1h.9M1 -1h.9M-2 1Q0 '+(change>0?4:-1)+' 2 1" stroke="#fff9ee" stroke-width=".9" fill="none"/></g>'
+ }).join('')
  const name=(id:string)=>labels[id]?pick(labels[id]):id
  const list=(v:string[])=>v.map(id=>'<i>'+name(id)+'</i>').join(' ')||'—'
  const score=Math.round((r.happy*.56+r.civility*.28+Math.min(16,r.best*2))*(r.ending===3?.8:1))
- return '<div class="veil"><article class="page diary"><small>SHENZHEN · 2026　 /　'+r.clock+'</small><h2>'+t('Our ride','敦敦的骑行日记')+'</h2><p>'+t('Dad gets ','爸爸今天 ')+score+t(' out of 100.',' 分。')+t('  Courtesy ','　文明 ')+r.civility+t('　Combo ','　连击 ')+r.best+'</p>'+
- '<svg viewBox="0 0 300 70"><path d="M12 10V63H288" stroke="#ab8759" fill="none"/><polyline fill="none" stroke="#ae4d2e" stroke-width="2" points="'+graph+'"/></svg>'+
+ return '<div class="veil"><article class="page diary"><small>SHENZHEN · 2026　 /　'+r.clock+'</small><h2>'+t('Our ride','敦敦的骑行日记')+'</h2><p>'+t('Dundun gives Dad ','敦敦给爸爸打了 ')+score+t(' out of 100.',' 分。')+t('  Courtesy ','　文明 ')+r.civility+t('　Combo ','　连击 ')+r.best+'</p>'+
+ '<svg viewBox="0 0 300 70"><path d="M12 10V63H288" stroke="#ab8759" fill="none"/><polyline fill="none" stroke="#ae4d2e" stroke-width="2" points="'+graph+'"/>'+marks+'</svg>'+
  '<small>'+t('Dundun’s joy · ','开心曲线 · ')+Math.round(r.happy)+'/100</small>'+
  '<h3>'+t('Stickers','今天的贴纸')+'</h3>'+list(r.stickers)+
  '<h3>'+t('Sightings','路上遇见')+'</h3>'+list(r.finds)+

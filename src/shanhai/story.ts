@@ -32,7 +32,7 @@ export class Adventure extends Ride {
    this.say=(s:string)=>{
      if(!lines[s]||this.sleeping&&s!=='X34'&&s!=='X35')return
      if(s==='X39'&&!this.once('cheer'))return
-     this.line=s;this.lineUntil=this.time+3;this.onSpeak(s)
+     this.lineQueue=[];this.line=s;this.lineUntil=this.time+2.45;this.onSpeak(s)
    }
  }
  get task(){return this.request?.id||''}
@@ -81,6 +81,7 @@ export class Adventure extends Ride {
    if(id==='pee'||id==='pants')id='wet'
    super.penalize(id)
    if(id==='chain')this.ask('repair',true)
+   if(id==='stamina')this.lineQueue=['B17']
    if(id==='shoe'&&!this.request){this.flags.add('collectShoe');this.ask('shoe')}
    if(id==='sun')this.flags.add('sunburn')
    if(id==='crash'){this.sleeping=false;this.clear()}
@@ -115,13 +116,14 @@ export class Adventure extends Ride {
    const id=a.id
    if(key==='skip'){this.refuse();return}
    if(key==='later'&&id==='play'&&this.banned<=this.time&&!this.promises){
-     a.left+=10;this.promises=this.time+10;this.say('X19');return
+     a.left+=10;this.promises=this.time+10;this.say('B02');this.lineQueue=['X19'];return
    }
    if(key==='point'&&pointables.includes(id)){
      if(a.step===0){a.step=1;this.oneHand=this.time+.74;this.sound('focus');return}
      if(this.time>this.oneHand){a.step=0;return}
      if(id!=='ping'&&!this.finds.includes(id))this.finds.push(id)
      this.reward(id,5);this.say(id==='ping'?'P06':id==='plane'?'X05':id==='rare'?'X10':'X39')
+     if(id==='plane')this.lineQueue=['B04']
      this.clear();return
    }
    if(id==='bell'||id==='steer'){
@@ -132,7 +134,7 @@ export class Adventure extends Ride {
      return
    }
    if(id==='dog'){
-     if(key==='ask'){a.step=1;this.say('P01');this.wait(1.8);return}
+     if(key==='ask'){a.step=1;this.say('B05');this.lineQueue=['P01'];this.wait(1.8);return}
      if(key==='pet'&&a.step){this.say('X12');this.reward(id,12);this.finds.push('dog');this.addTime(14)}
      else {this.say('X13');this.mood(-10);this.sound('bark')}
      this.clear();return
@@ -198,7 +200,7 @@ export class Adventure extends Ride {
      const bar=Math.floor(this.session/3)
      if(bar<6&&a.choice!==String(bar)){
        a.choice=String(bar)
-       if(Math.abs(this.cue-.56)<.21){a.score++;this.sound('bonus')}
+       if(Math.abs(this.cue-.56)<.21){a.score++;this.sound('sing')}
        else this.sound('bump')
      }
      return
@@ -249,6 +251,7 @@ export class Adventure extends Ride {
  }
  override events(dt:number,old:number){
    if(this.ending)return
+   if(this.lineQueue.length&&this.time>=this.lineUntil)this.say(this.lineQueue.shift()!)
    if(this.m>1500&&this.m<2500&&this.speed<1){
      this.sunTime+=dt
      if(this.sunTime>10&&this.once('sun'))this.penalize('sun')
@@ -282,7 +285,7 @@ export class Adventure extends Ride {
        if(this.sleeping)this.reward('sleep',20)
        this.sleeping=false;this.say('X35')
      }else if(action==='P02'){
-       if(this.thanks){this.bag.candy++;this.say(action);this.mood(8)}
+       if(this.thanks){this.bag.candy++;this.say(action);this.lineQueue=['X31'];this.mood(8)}
      }else if(action==='photo'&&this.sleeping){
        this.sleeping=false;this.ask('photo');this.sleeping=true
      }else if(action==='X23?')this.ask('why')
