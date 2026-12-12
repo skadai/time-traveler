@@ -1,5 +1,6 @@
 // Minette, the tabby: Blender-built (scripts/sculpt-cat.py), skinned, five NLA clips.
 import * as T from 'three'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import file from './minette.glb.gz?url'
 import { pigment } from '../winter/pigment'
@@ -62,7 +63,31 @@ export async function loadMinette() {
   stick.rotation.z = Math.PI / 2
   stick.position.set(0, 0.3, -0.36)
   stick.visible = false
-  root.add(stick)
+  // Small mouth-sized keepsakes distinguish a delivery from an uncollected item.
+  const carry = [stick]
+  for (let k = 1; k <= 4; k++) {
+    const piece = new Paint()
+    if (k === 3) {
+      for (const side of [-1, 1])
+        piece.b(side === 1 ? 0x265799 : 0xba2e22, side * 0.041, -0.083, 0, 0.056, 0.18, 0.015, 0, 0, side * 0.31)
+      ;[0x255394, 0xfff4d5, 0xc03d22].forEach((c, i) =>
+        piece.o(c, 0, 0, -i * 0.018, 0.18 - 0.045 * i, 0.18 - 0.045 * i, 0.035),
+      )
+    } else {
+      piece.pole(0xffe1b2, 0, 0, 0, 0.07, k === 4 ? 0.21 : 0.31)
+      if (k === 4) piece.pole(0x281c24, 0, 0.12, 0, 0.014, 0.039)
+      else {
+        piece.pole(k === 1 ? 0xb63626 : 0x283b5d, 0, 0.065, 0, 0.077, 0.035)
+        piece.pole(0x7c502a, 0, -0.157, 0, 0.044, 0.006)
+      }
+    }
+    const parcel = meshOf(piece, pigment('detail'))
+    parcel.position.set(0, 0.3, -0.38)
+    if (k !== 3) parcel.rotation.z = Math.PI / 2
+    parcel.visible = false
+    carry.push(parcel)
+  }
+  root.add(...carry)
 
   const mixer = new T.AnimationMixer(model),
     actions = new Map<string, T.AnimationAction>()
@@ -78,6 +103,12 @@ export async function loadMinette() {
     current = name
   }
   play('idle')
-  return { root, stick, shadow, mixer, play, clips: [...actions.keys()] }
+  function kitten() {
+    const skin = clone(model)
+    const animate = new T.AnimationMixer(skin)
+    animate.clipAction(gltf.animations.find((a) => a.name === 'idle')!).play()
+    return { skin, animate }
+  }
+  return { root, carry, shadow, mixer, play, kitten, clips: [...actions.keys()] }
 }
 export type Minette = Awaited<ReturnType<typeof loadMinette>>

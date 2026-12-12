@@ -33,6 +33,9 @@ for(const name of readdirSync('dist/scott').filter(s=>s.endsWith('.webp'))){
 }
 if(chapters.some(c=>c.id==='cat')){
  assert(read('cat/index.html').includes('/stills/cat-0.webp'))
+ assert(read('cat/index.html').includes('id="chart"'))
+ const march=readFileSync('src/cat/marseillaise.mp3')
+ assert(sounds.some(clip=>clip.equals(march)), 'Missing La Marseillaise in chapter III')
  for(let i=0;i<3;i++)assert(readFileSync('dist/rouget/'+i+'.webp').length>1000)
  assert(readdirSync('dist/assets').some(s=>s.startsWith('minette.glb-')))
 }

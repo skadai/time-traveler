@@ -11,4 +11,7 @@ https://www.elysee.fr/images/default/0001/09/8061cacd668ecf3a169d6103d0a350afde0
 
 The three plates are local WebP conversions of the Élysée gallery reproductions.
 The night journey, characters encountered by Minette, dialogue and rooftop layout are fictional.
-The music is a short Web Audio arrangement of the opening, not a recording of an historic performance.
+La Marseillaise — Claude Joseph Rouget de Lisle (1792), performed by the United States Navy Band.
+Public domain recording, transcoded from Ogg Vorbis to MP3 for offline and mobile playback.
+https://commons.wikimedia.org/wiki/File:La_Marseillaise.ogg
+Original Web Audio cues, percussion, effects and violin arrangement for the night journey.

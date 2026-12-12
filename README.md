@@ -25,7 +25,9 @@
 
 WASD 或方向键移动，A/D 直接横移，Shift 冲刺，空格按下即小跳、按住延长跳程。触屏用左侧摇杆和右侧跳跃键。V 切换猫眼，Esc 暂停。到达金色屋檐时松开方向也能向前跳。长缺口可走左边木架。可绕行取鼓槌、告示、谱纸、三色花结和烛头，沿途音乐与终曲随收集结果改变。落地踩拍恢复体力，摔落扣 7 秒，巡夜人的灯光扣 5 秒，烛头最多补 20 秒。错过道具仍可到达终点。
 
-第三章用 Web Audio 合成音乐，用浏览器可用的英语语音朗读对白。无英语语音包的设备可能只有字幕。运行 `node scripts/cat-standalone.mjs` 可另存独立的 `standalone/rooftops.html`，只含本章，无需本地服务器。需要支持 WebGL2 和 DecompressionStream 的浏览器。运行 `npm run test:cat` 检查跨屋面、变高跳、连续通关和五件全收集。
+第三章沿斯特拉斯堡两岸展开。跟随金色路线取回五件信物，完成鼓手、印刷学徒、琴师、母亲、守钟人的委托，再去两岸召集四组合唱。右下角小地图标出任务点和可选的三只幼猫。按 M 或点地图可以停表、查看全部任务，错过路口后可返回当前路口。对话用数字键或点击选择，演奏可以重试。
+
+《马赛曲》使用 [United States Navy Band 的公版录音](https://commons.wikimedia.org/wiki/File:La_Marseillaise.ogg)，片头可试听，结局可播放全曲。Web Audio 另行合成鼓点、琴声、远处炮声、枪声和犬吠，浏览器可用的英语语音朗读对白。无英语语音包的设备可能只有字幕。运行 `node scripts/cat-standalone.mjs` 可另存独立的 `standalone/rooftops.html`，只含本章，无需本地服务器。需要支持 WebGL2 和 DecompressionStream 的浏览器。运行 `npm run test:cat` 检查跨屋面、变高跳、不同帧率的引导路线通关、互动、计时和幼猫支线。
 
 ## 本地运行
 

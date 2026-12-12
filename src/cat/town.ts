@@ -170,7 +170,7 @@ export function buildTown(scene: T.Scene) {
       p.b(0xffc37a,x+side*2,e+2*pitch+.036,z0+.09,4/Math.cos(a),.022,.1,0,0,-side*a)
     }
   }
-  for (let z = 6, k = 0; z > -290; z -= 9, k++) {
+  for (let z = 6, k = 0; z > -430; z -= 9, k++) {
     for (const [x, w, j] of [[-19, 9, 0], [17, 9, 1], [B, 8, 2]] as const) {
       if (x === B && WALKABLE.some(h=>h[0]===B && z-8<h[2] && z-.6>h[1])) continue
       if (x === B && z > 0) continue
@@ -178,22 +178,22 @@ export function buildTown(scene: T.Scene) {
       house(x, z - 8, z - .6, e, { w, n: k * 3 + j, walk: false, chimney: hash(k + j) < .6, dormer: hash(k * 5 + j) < .5, stork: hash(k * 3 + j) < .06 })
     }
   }
-  for (let z = -292, k = 0; z > -330; z -= 10, k++) house(A, z - 9, z - .8, 7 + (Math.abs(z) % 3), { n: k + 5, walk: false, dormer: true })
-  for (let z = 4, k = 0; z > -290; z -= 11, k++) for (const x of [-27, 27]) house(x, z - 9, z - .8, 7 + k % 4, { w: 11, n: k + (x > 0 ? 2 : 0), walk: false, chimney: k % 2 === 0 })
+  for (let z = -432, k = 0; z > -470; z -= 10, k++) house(A, z - 9, z - .8, 7 + (Math.abs(z) % 3), { n: k + 5, walk: false, dormer: true })
+  for (let z = 4, k = 0; z > -430; z -= 11, k++) for (const x of [-27, 27]) house(x, z - 9, z - .8, 7 + k % 4, { w: 11, n: k + (x > 0 ? 2 : 0), walk: false, chimney: k % 2 === 0 })
 
   // Canal, quays and lanterns.
   for (const side of [-1,1]) {
-  const ground = new T.Mesh(new T.PlaneGeometry(68, 360), pigment('plaster', 0x575566, false))
-  ground.rotation.x = -Math.PI / 2; ground.position.set(37*side, 0, -140); ground.receiveShadow = true; scene.add(ground)
+  const ground = new T.Mesh(new T.PlaneGeometry(68, 500), pigment('plaster', 0x575566, false))
+  ground.rotation.x = -Math.PI / 2; ground.position.set(37*side, 0, -210); ground.receiveShadow = true; scene.add(ground)
   }
-  for (let z = 10; z > -300; z -= 12) {
+  for (let z = 10; z > -440; z -= 12) {
     const p = at(z - 6)
     for (const s of [-1, 1]) {
       slab(p, 0x8f7a74, s * 3 - .3, s * 3 + .3, z - 12, z, -1.2, .12)
       for (let j = 0; j < 6; j++) p.b(0x6f625f, s * 3, -.3, z - 1 - j * 2, .62, .04, .06)
     }
   }
-  for (let z = 4; z > -290; z -= 14) {
+  for (let z = 4; z > -430; z -= 14) {
     const p = at(z)
     for (const s of [-1, 1]) {
       const x = s * 3.4
@@ -203,8 +203,8 @@ export function buildTown(scene: T.Scene) {
       p.part(pyramid, 0x2a2a31, x, 3.75, z, .46, .22, .46)
     }
   }
-  const water = new Reflector(new T.PlaneGeometry(5.4, 320), { textureWidth: 512, textureHeight: 512, clipBias: .003, multisample: 0 })
-  water.rotation.x = -Math.PI / 2; water.position.set(0, -.55, -150)
+  const water = new Reflector(new T.PlaneGeometry(5.4, 460), { textureWidth: 512, textureHeight: 512, clipBias: .003, multisample: 0 })
+  water.rotation.x = -Math.PI / 2; water.position.set(0, -.55, -220)
   {
     const mat = water.material as T.ShaderMaterial
     mat.transparent = true
@@ -221,8 +221,8 @@ export function buildTown(scene: T.Scene) {
     animated.push(t => { mat.uniforms.time.value = t })
   }
   scene.add(water)
-  const deep = new T.Mesh(new T.PlaneGeometry(6, 320), new T.MeshBasicMaterial({ color: 0x070b18 }))
-  deep.rotation.x = -Math.PI / 2; deep.position.set(0, -.6, -150); scene.add(deep)
+  const deep = new T.Mesh(new T.PlaneGeometry(6, 460), new T.MeshBasicMaterial({ color: 0x070b18 }))
+  deep.rotation.x = -Math.PI / 2; deep.position.set(0, -.6, -220); scene.add(deep)
 
   const glows:T.Mesh[]=[]
   const glowMat=new T.MeshBasicMaterial({color:0xffbc59,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false})
@@ -280,16 +280,16 @@ export function buildTown(scene: T.Scene) {
     attic.userData.light = light
   }
   // A steep slate gable at the end of the run, framing the composer's window.
-  const gable=at(-285)
-  gable.b(0xefce97,A,14.25,-287,7.7,2.8,4.8)
-  gable.part(prism,0xd4ad76,A,15.65,-287,7.7,3.6,4.8)
+  const gable=at(-425)
+  gable.b(0xefce97,A,14.25,-427,7.7,2.8,4.8)
+  gable.part(prism,0xd4ad76,A,15.65,-427,7.7,3.6,4.8)
   for(const side of [-1,1]){
-    gable.b(0x4f3029,A+side*1.35,15.05,-284.53,.19,4.27,.18)
-    gable.b(0x4f3029,A+side*2.52,14.45,-284.53,.15,2.46,.18,0,0,side*.85)
-    gable.b(0x664148,A+side*2,17.39,-287,5.8,.25,5.6,0,0,-side*.755)
-    gable.b(0xffa64b,A+side*2.8,14.3,-284.48,.7,1.07,.12)
+    gable.b(0x4f3029,A+side*1.35,15.05,-424.53,.19,4.27,.18)
+    gable.b(0x4f3029,A+side*2.52,14.45,-424.53,.15,2.46,.18,0,0,side*.85)
+    gable.b(0x664148,A+side*2,17.39,-427,5.8,.25,5.6,0,0,-side*.755)
+    gable.b(0xffa64b,A+side*2.8,14.3,-424.48,.7,1.07,.12)
   }
-  gable.b(0x502e24,A,15.64,-284.51,7.7,.18,.18)
+  gable.b(0x502e24,A,15.64,-424.51,7.7,.18,.18)
   // Landmarks: the covered-bridge towers down the canal and the cathedral's single spire.
   for (const [x, z] of [[-14, -159], [14, -189], [-15, -214]]) {
     const p = at(z)

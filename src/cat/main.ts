@@ -3,13 +3,14 @@ import { createScene } from '../core/scene'
 import { language, restoreLanguage, selectLanguage, t } from '../core/language'
 import { thumbControls } from '../core/thumb'
 import { paper } from '../pardon/finish'
-import { A, FINISH, floorAt, height } from './course'
+import { A, FINISH, floorAt, height, kittens, returns } from './course'
 import { Run, RULES, SPB, type Event, type Input } from './run'
 import { buildTown } from './town'
 import { loadMinette, type Minette } from './minette'
 import { night } from './night'
 import { Sound } from './sound'
-import { controls, lines, lore, notes, objective, pickup, stages, tokens, type Pair } from './text'
+import { destination, drawMap } from './guide'
+import { controls, encounters, errands, lines, lore, notes, objective, pickup, stages, tokens, type Pair } from './text'
 import './style.css'
 
 const $ = (id: string) => document.getElementById(id)!
@@ -50,13 +51,25 @@ try {
   throw err
 }
 scene.add(cat.root, cat.shadow)
+const litter = kittens.map((p, i) => {
+  const { skin, animate } = cat.kitten()
+  const halo = new T.Mesh(
+    new T.RingGeometry(0.48, 0.54, 32),
+    new T.MeshBasicMaterial({ color: 0x89f7db, side: T.DoubleSide }),
+  )
+  halo.rotation.x = -Math.PI / 2
+  halo.position.set(p.x, p.y + 0.08, p.z)
+  skin.scale.setScalar(0.79)
+  scene.add(halo, skin)
+  return { skin, animate, halo, p, i }
+})
 const landing = new T.Mesh(
   new T.RingGeometry(0.29, 0.32, 40),
   new T.MeshBasicMaterial({ color: 0xffd689, transparent: true, depthWrite: false, side: T.DoubleSide }),
 )
 landing.rotation.x = -Math.PI / 2
 scene.add(landing)
-type Mode = 'title' | 'play' | 'pause' | 'attic' | 'end' | 'archive'
+type Mode = 'title' | 'play' | 'pause' | 'talk' | 'map' | 'attic' | 'end' | 'archive'
 let mode: Mode = 'title',
   run = new Run(),
   first = false,
@@ -111,6 +124,18 @@ function input(): Input {
 }
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLElement && e.target.closest('dialog')) return
+  if (
+    !e.repeat &&
+    (e.code === 'KeyM' || (mode === 'map' && e.code === 'Escape')) &&
+    (mode === 'map' || mode === 'play')
+  ) {
+    openMap()
+    return
+  }
+  if (mode === 'talk' && !e.repeat && /^Digit[123]$/.test(e.code)) {
+    play(+e.code.slice(-1) - 1)
+    return
+  }
   if (e.code === 'Escape' && !e.repeat) {
     if (mode === 'archive') {
       mode = 'end'
@@ -143,16 +168,19 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code))
 function away() {
   if (mode === 'play') pause()
-  else if (mode === 'attic') audio.suspend(true)
+  else if (mode === 'attic' || mode === 'talk' || mode === 'title' || mode === 'end' || mode === 'archive')
+    audio.suspend(true)
   clear()
 }
 addEventListener('blur', away)
 addEventListener('focus', () => {
-  if (mode === 'attic') audio.suspend(false)
+  if (mode === 'attic' || mode === 'talk' || mode === 'title' || mode === 'end' || mode === 'archive')
+    audio.suspend(false)
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) away()
-  else if (mode === 'attic') audio.suspend(false)
+  else if (mode === 'attic' || mode === 'talk' || mode === 'title' || mode === 'end' || mode === 'archive')
+    audio.suspend(false)
 })
 function say(pair: Pair, secs = 3.5) {
   lastLine = pair
@@ -169,30 +197,154 @@ function hud() {
   const sec = Math.ceil(run.clock),
     stage = Math.max(0, run.stage),
     hint = objective(run)
-  const k = [sec, stage, hint, run.count, run.hits, run.landings, language].join()
+  drawMap($('chart') as HTMLCanvasElement, run)
+  const distance = Math.round(Math.hypot(run.target.x - run.x, run.target.z - run.z))
+  const k = [sec, stage, hint, distance, run.quest, run.count, run.family, run.hits, run.landings, language].join()
   $('breath').style.setProperty('--amount', run.breath * 100 + '%')
   $('trail').style.setProperty('--amount', Math.min(100, (run.z / FINISH) * 100) + '%')
   if (lastHud === k) return
   lastHud = k
+  $('map').querySelector('strong')!.textContent = '◆ ' + destination(run) + ' · ' + distance + ' m'
+  $('map').querySelector('span')!.textContent = touch()
+    ? t('Tap for errands', '点击查看任务')
+    : t('M  /  Errands', 'M  /  任务地图')
   $('clock').classList.toggle('low', sec <= 30)
   $('clock').querySelector('strong')!.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
   $('clock').querySelector('span')!.textContent = t(...stages[stage])
   $('breath').title = t('Stamina', '体力')
   $('items').innerHTML = tokens
     .map(
-      (pair, i) => '<span class="' + (run.bag[i] ? 'got' : i === stage ? 'next' : '') + '">' + t(...pair) + '</span>',
+      (pair, i) =>
+        '<span class="' +
+        (i < run.quest ? 'sent' : run.bag[i] ? 'got' : i === run.quest ? 'next' : '') +
+        '">' +
+        t(...pair) +
+        '</span>',
     )
     .join('')
   $('help').textContent = hint
-  $('beats').textContent = run.landings ? t('On beat ', '踩拍 ') + run.hits + '/' + run.landings : ''
+  $('beats').textContent =
+    t('Kittens ', '幼猫 ') +
+    run.family +
+    '/3' +
+    (run.landings ? '　' + t('On beat ', '踩拍 ') + run.hits + '/' + run.landings : '')
 }
 const btn = (id: string, name: string, cls = '') =>
   '<button type="button" class="' + cls + '" data-do="' + id + '">' + name + '</button>'
 const lang = () => btn('lang', t('中文', 'English'), 'link')
 const chapters = () => (offline ? '' : '<a href="/#cat">‹ ' + t('Chapters', '选章') + '</a>')
 const sound = () => btn('sound', audio.muted ? t('Sound off', '已静音') : t('Sound on', '有声'), 'link')
+let retry = false
+function openMap() {
+  if (mode !== 'play' && mode !== 'map') return
+  clear()
+  mode = mode === 'play' ? 'map' : 'play'
+  audio.suspend(mode === 'map')
+  screen()
+}
+function play(k: number) {
+  const q = run.quest
+  const result = run.playNote(k)
+  if (result === 'idle') return
+  audio.note(q, k)
+  retry = result === 'retry'
+  if (result === 'done') {
+    mode = 'play'
+    audio.conversation(false)
+    audio.setDrums(run.rhythm)
+    if (q === 2) audio.music(21, 17, 0.74)
+    if (q === 4) audio.music(0, 80, 0.72)
+    clear()
+    snap = true
+    say(encounters[q].after, 4)
+    toast(t(...tokens[q]) + t(' delivered', ' 已送达') + '  ·  ' + (q + 1) + '/5')
+  }
+  screen()
+}
 function panel() {
   const row = (s: string) => '<div class="row">' + s + '</div>'
+  if (mode === 'talk') {
+    const q = run.quest,
+      e = encounters[q],
+      musical = q !== 1 && q !== 3
+    const notes = run.pattern
+      .map(
+        (n, i) =>
+          '<b class="' +
+          (run.phrase.length > i ? 'struck' : run.phrase.length === i ? 'current' : '') +
+          '">' +
+          t(...e.keys[n]) +
+          '</b>',
+      )
+      .join('')
+    return (
+      '<article><small>' +
+      t(...stages[q]) +
+      '　/　' +
+      t(...tokens[q]) +
+      '</small><h2>' +
+      t(...e.title) +
+      '</h2><p>' +
+      t(...e.line) +
+      '</p>' +
+      (musical ? '<div class="phrase">' + notes + '</div>' : '') +
+      '<div class="instruction">' +
+      (retry
+        ? q === 1
+          ? t('Luc said the Rhine. Try printing again.', '鼓手提到的是莱茵河，再印一次吧。')
+          : t('Try again from the first note.', '差一点，从第一拍再来。')
+        : musical
+          ? t('Play the highlighted notes in order.', '照上方顺序，点按下方的音。')
+          : t('Choose a reply.', '选择你的回应。')) +
+      '</div>' +
+      row(e.keys.map((k, i) => btn('key' + i, (touch() ? '' : i + 1 + '　') + t(...k), 'note')).join('')) +
+      row((musical ? btn('demo', t('▶ Listen', '▶ 示范'), 'link') : '') + sound() + lang()) +
+      '</article>'
+    )
+  }
+  if (mode === 'map') {
+    const list = errands
+      .map(
+        (a, i) =>
+          '<li class="' +
+          (i === Math.min(5, run.quest) ? 'active' : i < run.quest ? 'finished' : '') +
+          '"><strong>' +
+          (i < Math.min(5, run.quest) ? '✓ ' : i === Math.min(5, run.quest) ? '◆ ' : '◇ ') +
+          t(...stages[i]) +
+          '</strong><span>' +
+          t(...a) +
+          '</span></li>',
+      )
+      .join('')
+    return (
+      '<article><div><small>STRASBOURG　 /　 ' +
+      t('PAUSED', '已停表') +
+      '</small><h2>' +
+      t('The night route', '夜行地图') +
+      '</h2><canvas id="large" width="540" height="522"></canvas><p class="credit">' +
+      t('● You　◆ Goal　● Red patrol', '白点是你　◆ 目标　红点是巡夜人') +
+      '</p></div><div><small>' +
+      t('NEXT', '下一站') +
+      '　/　' +
+      destination(run) +
+      '</small><ol>' +
+      list +
+      '</ol><div class="credit">' +
+      t(
+        'Optional · Follow the turquoise markers to bring three kittens home. +15s each.',
+        '支线 · 循着猫叫找地图上的青色猫头。每送一只幼猫回家，加 15 秒。',
+      ) +
+      ' (' +
+      run.family +
+      '/3)</div>' +
+      row(
+        btn('map', t('Resume', '继续'), 'main') +
+          (run.z <= returns[run.quest].z ? btn('return', t('Back to crossing', '回到当前路口')) : '') +
+          lang(),
+      ) +
+      '</div></article>'
+    )
+  }
   if (mode === 'title')
     return (
       '<div class="top">' +
@@ -206,7 +358,10 @@ function panel() {
       '</p></article><footer><p>' +
       t(...lines.opening) +
       '</p>' +
-      row(btn('start', t('Take to the roofs', '跃上屋顶'), 'main') + btn('test', t('Test audio', '试听'))) +
+      row(
+        btn('start', t('Take to the roofs', '跃上屋顶'), 'main') +
+          btn('test', t('▶ La Marseillaise', '▶ 试听《马赛曲》')),
+      ) +
       '<p class="keys">' +
       controls(touch()) +
       '</p></footer>'
@@ -237,9 +392,9 @@ function panel() {
       t('STRASBOURG　 /　 26 APRIL 1792', '斯特拉斯堡　 /　 1792 年 4 月 26 日') +
       '</small><h2>' +
       (run.won
-        ? run.count === 5
-          ? t('A city in chorus', '全城的合奏')
-          : t('The first refrain', '战歌初成')
+        ? run.family === 3
+          ? t('A family in chorus', '阁楼里的小小合唱团')
+          : t('A city in chorus', '全城的合奏')
         : t('The candle went out', '烛火熄灭了')) +
       '</h2><p>' +
       (run.won
@@ -252,9 +407,12 @@ function panel() {
             '笔尖停在谱纸上。再试一次，试试从长缺口左侧的木架绕行。',
           )) +
       '</p><p class="stat">' +
-      t('Finds ', '收集 ') +
-      run.count +
+      t('Errands ', '送达 ') +
+      Math.min(5, run.quest) +
       '/5　 ·　' +
+      t('Kittens ', '幼猫 ') +
+      run.family +
+      '/3　 ·　' +
       t('On beat ', '踩拍 ') +
       run.hits +
       '/' +
@@ -266,9 +424,10 @@ function panel() {
       row(
         btn('restart', t('Run again', '再跑一次'), 'main') +
           btn('history', t('Behind the story', '幕后故事')) +
-          (run.won ? btn('replay', t('Play again', '重听序曲')) : ''),
+          (run.won ? btn('replay', t('Full recording', '播放全曲')) : ''),
       ) +
       row(lang() + sound() + chapters()) +
+      '<div class="credit">La Marseillaise · United States Navy Band</div>' +
       '</article>'
     )
   if (mode === 'archive') {
@@ -306,6 +465,7 @@ function screen() {
   document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
   $('interface').dataset.mode = mode
   $('panel').innerHTML = panel()
+  if (mode === 'map') drawMap($('large') as HTMLCanvasElement, run)
   $('panel').hidden = !$('panel').innerHTML
   $('tools').innerHTML =
     mode === 'play'
@@ -369,6 +529,25 @@ document.addEventListener('click', (e) => {
     case 'restart':
       start()
       return
+    case 'map':
+      openMap()
+      return
+    case 'return':
+      if (mode === 'map' && run.z <= returns[run.quest].z) {
+        run.retrace()
+        snap = true
+        openMap()
+      }
+      return
+    case 'demo':
+      audio.silence()
+      audio.demo(run.quest, run.pattern)
+      return
+    case 'key0':
+    case 'key1':
+    case 'key2':
+      play(Number(b.dataset.do.slice(-1)))
+      return
     case 'view':
       view()
       return
@@ -378,7 +557,9 @@ document.addEventListener('click', (e) => {
       return
     case 'replay':
       audio.init()
-      audio.opening(run.rhythm)
+      audio.mute(false)
+      audio.music()
+      screen()
       return
     case 'sound':
       audio.mute(!audio.muted)
@@ -386,8 +567,7 @@ document.addEventListener('click', (e) => {
     case 'test':
       audio.init()
       audio.mute(false)
-      audio.chime()
-      audio.speak(lines.opening[0])
+      audio.music(0, 21)
       break
     case 'history':
       mode = 'archive'
@@ -447,9 +627,30 @@ function react(e: Event) {
     case 'caught':
       toast(t('Spotted  −5s', '被巡夜人发现  −5 秒'))
       break
-    case 'drum':
-      audio.setDrums(run.rhythm)
-      say(run.rhythm === 'full' ? lines.full : lines.single)
+    case 'talk':
+      mode = 'talk'
+      subLeft = toastLeft = 0
+      snap = true
+      retry = false
+      clear()
+      audio.conversation(true)
+      audio.speak(encounters[run.quest].line[0])
+      screen()
+      break
+    case 'mew':
+      audio.meow()
+      toast(t('Mew! A turquoise kitten mark nearby', '喵！附近有幼猫 · 看地图上的青色猫头'), 2.8)
+      break
+    case 'rescue':
+      audio.chime()
+      toast(t('Kitten home ', '幼猫回家 ') + run.family + '/3  ·  +15s', 2.1)
+      break
+    case 'dog':
+      audio.bark()
+      break
+    case 'voice':
+      audio.note(4, [0, 1, 2, 1][run.quest - 6])
+      toast(t('Voices joined  ', '合唱汇入  ') + (run.quest - 5) + '/4')
       break
     case 'attic':
       mode = 'attic'
@@ -457,7 +658,7 @@ function react(e: Event) {
       finale = 0
       first = false
       toastLeft = 0
-      cinema = audio.opening(run.rhythm)
+      cinema = audio.opening()
       say(lines.singing, 4)
       snap = true
       screen()
@@ -490,8 +691,25 @@ function pose(dt: number) {
     title = mode === 'title',
     inside = finale >= 0
   const jumping = !r.onGround && !r.climbing
-  cat.root.visible = title || inside || !first
-  cat.stick.visible = r.bag[0] && !r.rhythm && !inside
+  for (const { skin, animate, halo, p, i } of litter) {
+    halo.visible = !inside && !title && !r.rescued[i] && Math.abs(r.z - p.z) < 30
+    skin.visible = inside ? r.rescued[i] : halo.visible
+    if (!skin.visible) continue
+    if (inside) {
+      skin.position.set(78.39 + i * 0.32, 20.944, 0.9 + (i % 2) * 0.2)
+      skin.rotation.set(0, -2.15 + 0.47 * (i - 1), 0)
+      skin.scale.setScalar(0.53)
+    } else {
+      skin.scale.setScalar(0.79)
+      skin.position.set(p.x, p.y + 0.02, p.z)
+      skin.rotation.set(0, Math.atan2(p.x - r.x, p.z - r.z), 0)
+      halo.rotation.set(-Math.PI / 2, 0, angle(p.x, p.z), 'ZXY')
+      halo.scale.setScalar(1 + 0.13 * Math.sin(now * 5))
+    }
+    animate.update(dt * (1 + i * 0.17))
+  }
+  cat.root.visible = title || inside || !first || mode === 'talk'
+  cat.carry.forEach((g, k) => (g.visible = r.bag[k] && r.quest === k && !inside))
   cat.root.scale.setScalar(inside ? 1 : 1.21)
   if (title || inside) cat.play('idle')
   else if (r.climbing) cat.play('climb', 1.65)
@@ -569,16 +787,26 @@ function cameraStep(dt: number) {
     target.set(A - (narrow ? 0.48 : 1.55), r.y + 0.26, -4.04)
   } else if (inside) {
     const shift = mode === 'end' && !narrow ? -0.75 : 0
-    eye.set(80.77, 21.77, narrow ? 5 : 3.46 + Math.min(1, finale * 0.11) * 0.45)
+    const pan = Math.min(1, finale / 11)
+    eye.set(80.77 - 0.88 * pan, 21.77 + pan * 0.29, narrow ? 5 + pan : 3.46 + pan * 0.75)
     target.set(80.18 + shift, 21.23, 0.31)
+  } else if (mode === 'talk') {
+    const p = r.target
+    const a = Math.atan2(r.x - p.x, r.z - p.z) + 0.85,
+      back = narrow ? 5.35 : 3.36
+    eye.set(p.x + Math.sin(a) * back, p.y + 1.52, p.z + Math.cos(a) * back)
+    const side = narrow ? -0.89 : -1.42
+    target.set(p.x + Math.cos(a) * side, p.y + (narrow ? -0.76 : 0.9), p.z - Math.sin(a) * side)
   } else if (first) {
     eye.set(r.x, Math.max(r.y + 0.52, baseY + 0.61), r.z - 0.24)
     target.set(r.x + r.vx * 0.095, eye.y - 0.76, r.z - 6)
   } else {
-    const back = narrow ? 4.42 : 3.07
-    const rise = narrow ? 2.94 : 1.94
+    const reverse = r.vz > 0.3 || r.z < r.target.z - 1.6
+    const side = Math.abs(r.vx) > 1.8
+    const back = (narrow ? 4.42 : 3.07) + (reverse ? 3 : side ? 1.3 : 0)
+    const rise = (narrow ? 2.94 : 1.94) + (reverse ? 3 : side ? 1.75 : 0)
     eye.set(r.x - r.vx * 0.062, baseY + rise + Math.max(0, r.y - baseY) * 0.44, r.z + back)
-    target.set(r.x + r.vx * 0.18, baseY + 0.05, r.z - (narrow ? 2.25 : 2.7))
+    target.set(r.x + r.vx * 0.18, baseY + 0.05, r.z - (reverse ? -1.5 : narrow ? 2.25 : 2.7))
     // Keep the sightline above a roof just cleared.
     for (let j = 1; j <= 8; j++) {
       const f = j / 8
@@ -607,7 +835,17 @@ function update(dt: number) {
   if (mode === 'play') for (const e of run.step(dt, input(), beat)) react(e)
   if (mode === 'attic') {
     finale += dt
-    if (finale > cinema + 0.6) {
+    if (finale >= 5 && finale - dt < 5 && run.family) {
+      audio.meow()
+      say(
+        [
+          run.family === 3 ? 'Three small voices join the band.' : 'Even the kittens know the tune.',
+          run.family === 3 ? '三只小猫都到家了。听，它们也在唱。' : '连阁楼里的小猫也跟着哼了起来。',
+        ],
+        4,
+      )
+    }
+    if (finale > Math.min(13, cinema) + 0.6) {
       mode = 'end'
       screen()
     }
@@ -615,15 +853,15 @@ function update(dt: number) {
   const display = mode === 'play' || mode === 'attic'
   $('sub').classList.toggle('on', display && subLeft > 0)
   $('toast').classList.toggle('on', mode === 'play' && toastLeft > 0)
-  const dawn = Math.min(1, Math.max(0, (-run.z - 152) / 130))
+  const dawn = Math.min(1, Math.max(0, (-run.z - 190) / 232))
   ambient.intensity = finale >= 0 ? 1.55 : 1.28 + dawn * 0.48
   moon.color.set(0xc6ccff).lerp(sunrise, finale >= 0 ? 1 : dawn)
   moon.intensity = finale >= 0 ? 1.8 : 1.53 + dawn * 0.43
   fog.color.setRGB(0.085 + dawn * 0.15, 0.084 + dawn * 0.051, 0.17 + dawn * 0.014)
-  town.attic.userData.light.intensity = 4 + run.clock * 0.085 + Math.sin(now * 11)
+  town.attic.userData.light.intensity = 4 + run.clock * 0.041 + Math.sin(now * 11)
   if (town.glows.length)
     (town.glows[0].material as T.MeshBasicMaterial).opacity = 0.22 + 0.62 * Math.exp(-(beat % 1) * 6)
-  street.update(run, now, beat, finale)
+  street.update(run, now, beat, finale, mode === 'title')
   pose(dt)
   cameraStep(dt)
   town.update(now, beat, camera)
@@ -633,7 +871,7 @@ let before = performance.now()
 function frame(tick: number) {
   const dt = Math.max(0, Math.min(0.1, (tick - before) / 1000))
   before = tick
-  if (mode !== 'pause' && !document.hidden) {
+  if (mode !== 'pause' && mode !== 'map' && !document.hidden) {
     update(dt)
     renderer.render(scene, camera)
   }
@@ -646,7 +884,7 @@ limitResolution()
 addEventListener('resize', () => {
   limitResolution()
   snap = true
-  if (mode === 'title') screen()
+  if (mode === 'title' || mode === 'map' || mode === 'talk') screen()
 })
 screen()
 update(0)

@@ -4,7 +4,22 @@ import { Paint, gold, wood, ball } from '../pardon/paint'
 import { npc } from '../pardon/people'
 import { pigment } from '../winter/pigment'
 import { meshOf } from './town'
-import { A, WALKABLE, chimneyOf, finds, patrol, people, type Surface } from './course'
+import { restingHusky } from '../world/sledge-wreck'
+import { path } from './guide'
+import {
+  A,
+  WALKABLE,
+  chorus,
+  dog,
+  height,
+  ropes,
+  floors,
+  chimneyOf,
+  finds,
+  patrol,
+  people,
+  type Surface,
+} from './course'
 import type { Run } from './run'
 
 const ivory = 0xffeaca,
@@ -75,6 +90,53 @@ export function night(scene: T.Scene) {
     street.add(actor)
     return actor
   })
+  const hound = restingHusky()
+  place(hound, dog)
+  hound.rotation.y = -2.1
+  hound.scale.setScalar(1.16)
+  street.add(hound)
+  const ribbon = token(3)
+  ribbon.scale.setScalar(0.54)
+  street.add(ribbon)
+  const singers = chorus.flatMap((p, i) =>
+    [-1, 0, 1].map((s) => {
+      const g = npc(2 + i + s, ['woman', 'student', 'groom', 'tambour'][i])
+      const x = p.x + Math.sign(p.x) * (2.35 + 0.43 * (1 - Math.abs(s))),
+        z = p.z + s * 1.25
+      g.position.set(x, height(x, z), z)
+      g.rotation.y = -Math.sign(p.x) * 1.14
+      street.add(g)
+      return { i, g }
+    }),
+  )
+  const barriers = ropes.map((d) => {
+    const p = new Paint()
+    for (const f of floors) {
+      if (f.z0 > -d || f.z1 < -d) continue
+      const cx = (f.x0 + f.x1) / 2,
+        w = f.x1 - f.x0,
+        y = f.top(cx)
+      for (const x of [f.x0 + 0.04, f.x1 - 0.04]) {
+        p.pole(oak, x, y + 0.36, -d, 0.09, 2.35)
+        p.o(gold, x, y + 1.55, -d, 0.17, 0.2, 0.17)
+      }
+      for (let k = 0; k < 12; k++) {
+        const x = cx + ((k - 5.5) * w) / 12
+        p.b([blue, ivory, red][k % 3], x, y + 0.86 + 0.25 * ((k - 5.5) / 6) ** 2, -d, w / 12 + 0.02, 0.2, 0.052)
+      }
+    }
+    const m = mesh(p)
+    street.add(m)
+    return m
+  })
+  const guides = Array.from({ length: 13 }, () => {
+    const g = new T.Mesh(new T.OctahedronGeometry(0.082), new T.MeshBasicMaterial({ color: 0xffdd87 }))
+    street.add(g)
+    return g
+  })
+  const beacon = new T.Mesh(new T.OctahedronGeometry(0.22), new T.MeshBasicMaterial({ color: 0xffdc79 }))
+  beacon.scale.set(1, 1.65, 1)
+  street.add(beacon)
   const watch = npc(4, 'guard')
   street.add(watch)
   const lamp = new T.PointLight(0xffa145, 7, 5)
@@ -113,7 +175,11 @@ export function night(scene: T.Scene) {
     [2.8, 9.9, -185],
     [-10.9, 10.2, -211],
     [-3.5, 13, -261],
-    [-11, 13, -280],
+    [10.9, 12.6, -280],
+    [-10.9, 12, -307],
+    [10.9, 12.4, -344],
+    [-10.9, 12.7, -381],
+    [-11, 13, -420],
   ].map(([x, y, z]) => {
     decor.pole(oak, x, y + 0.84, z, 0.07, 3.65)
     decor.o(gold, x, y + 2.76, z, 0.17, 0.2, 0.17)
@@ -122,11 +188,11 @@ export function night(scene: T.Scene) {
     return f
   })
   // Broadsides on the wall. The quay has a mast, rigging and coils of rope.
-  decor.b(oak, -10.94, 9.55, -94, 0.16, 2.64, 4.2)
+  decor.b(oak, 10.94, 9.55, -94, 0.16, 2.64, 4.2)
   for (let k = 0; k < 3; k++) {
     const z = -95.3 + k * 1.3
-    decor.b(ivory, -10.85, 9.64, z, 0.04, 1.46, 1.03, 0.05 * k)
-    for (let i = 0; i < 6; i++) decor.b(i === 0 ? red : oak, -10.82, 10.14 - 0.16 * i, z, 0.03, i ? 0.028 : 0.11, 0.76)
+    decor.b(ivory, 10.85, 9.64, z, 0.04, 1.46, 1.03, 0.05 * k)
+    for (let i = 0; i < 6; i++) decor.b(i === 0 ? red : oak, 10.82, 10.14 - 0.16 * i, z, 0.03, i ? 0.028 : 0.11, 0.76)
   }
   decor.pole(wood, 0.1, 11.8, -182, 0.21, 4.1)
   decor.b(oak, 0.1, 13.48, -182, 5, 0.13, 0.16)
@@ -144,7 +210,7 @@ export function night(scene: T.Scene) {
   decor.o(gold, -7.7, 15.91, -239, 1.36, 1.45, 1.36)
   decor.pole(0xb17b3f, -7.7, 15.4, -239, 1.68, 0.23)
   decor.o(oak, -7.7, 15.22, -239, 0.39, 0.38, 0.39)
-  // Shop lanterns on the eaves, with warm trim. No route marker floats above the cat.
+  // Shop lanterns on the eaves, with warm trim.
   for (const [x, z0, z1, e, o] of WALKABLE) {
     for (const s of [-1, 1]) {
       const xx = x + s * 3.98,
@@ -169,7 +235,7 @@ export function night(scene: T.Scene) {
   const lampKey = new T.PointLight(0xffc17a, 6, 6, 1.6)
   street.add(lampKey)
   const chamber = atticRoom(scene)
-  function update(r: Run, t: number, beat: number, finale: number) {
+  function update(r: Run, t: number, beat: number, finale: number, title: boolean) {
     const inside = finale >= 0
     chamber.group.visible = inside
     street.visible = !inside
@@ -177,6 +243,41 @@ export function night(scene: T.Scene) {
       chamber.play(r, finale)
       return
     }
+    hound.visible = Math.abs(dog.z - r.z) < 25
+    hound.rotation.y = -2.1 + 0.19 * Math.sin(t * (r.metDog ? 3 : 1))
+    ribbon.visible = r.quest > 3
+    if (r.keepsake) ribbon.position.set(0.12, 13.12, -181.84)
+    else ribbon.position.set(crowd[5].position.x - 0.08, crowd[5].position.y + 1.19, people[5].z + 0.26)
+    singers.forEach(({ i, g }) => {
+      g.visible = Math.abs(g.position.z - r.z) < 32
+      if (g.visible) g.userData.pose(t, 0, r.quest > 5 + i ? 0.64 + 0.23 * Math.sin(beat * Math.PI) : 0.11)
+    })
+    barriers.forEach((m, i) => (m.visible = r.quest <= i && Math.abs(r.z + ropes[i]) < 36))
+    const focus = r.target
+    const close = Math.hypot(focus.x - r.x, focus.z - r.z) < 32
+    beacon.visible = !r.talking && close && (r.bag[r.quest] || r.quest >= 5)
+    beacon.position.set(focus.x, focus.y + (r.quest >= 5 ? 1.4 : 2.5) + 0.15 * Math.sin(4 * t), focus.z)
+    beacon.rotation.y = t * 2
+    const route = [r, ...path(r)]
+    const seg = route.slice(1).map((p, i) => Math.hypot(route[i].x - p.x, route[i].z - p.z))
+    guides.forEach((g, i) => {
+      g.visible = false
+      if (r.talking || title) return
+      let d = 0.85 + i * 1.22 + (t % 1) * 1.22
+      let j = 0
+      while (j < seg.length && d >= seg[j]) d -= seg[j++]
+      if (j === seg.length) return
+      const a = route[j],
+        b = route[j + 1],
+        f = d / seg[j]
+      const x = a.x + (b.x - a.x) * f,
+        z = a.z + (b.z - a.z) * f
+      const y = height(x, z)
+      if (!y) return
+      g.visible = true
+      g.position.set(x, y + 0.145 + 0.06 * Math.sin(i + t * 3), z)
+      g.rotation.y = t
+    })
     for (const f of flags) if (Math.abs(f.flag.position.z - r.z) < 85) f.wave(t)
     for (let i = 0; i < smoke.count; i++) {
       const c = chimneys[i >> 3],
@@ -193,6 +294,12 @@ export function night(scene: T.Scene) {
     smoke.instanceMatrix.needsUpdate = true
     crowd.forEach((g, k) => {
       g.visible = Math.abs(g.position.z - r.z) < 26
+      // The crowd parts after the exchange so a departing cat cannot be trapped.
+      const left = r.quest > (k === 5 ? 3 : k)
+      const x = left ? [-3.45, -10, -3.55, -9.6, -3.85, -8.55][k] : people[k].x
+      g.position.x = x
+      g.position.y = height(x, g.position.z)
+      if (g.visible && k === r.quest) g.rotation.y = Math.atan2(r.x - g.position.x, r.z - g.position.z)
       if (g.visible) g.userData.pose(k ? t : (beat * Math.PI) / 14, 0, k === 0 ? 0 : 0.24 + 0.19 * Math.sin(t + k))
     })
     const guard = patrol(r.time)
@@ -203,7 +310,6 @@ export function night(scene: T.Scene) {
     lamp.position.set(guard.x, guard.y + 0.97, guard.z + 0.39)
     pool.position.set(guard.x, guard.y + 0.095, guard.z)
     pool.material.opacity = r.caught ? 0.09 : 0.3
-    let near = 0
     markers.forEach(({ item, hoop, gleam }, k) => {
       const p = finds[k]
       item.visible = hoop.visible = gleam.visible = !r.bag[k] && Math.abs(p.z - r.z) < 48
@@ -214,11 +320,9 @@ export function night(scene: T.Scene) {
       gleam.position.y += 0.75
       gleam.rotation.y = t * 2
       hoop.scale.setScalar(1.1 + 0.23 * Math.cos(beat * Math.PI * 2))
-      if (Math.abs(r.z - p.z) < Math.abs(r.z - finds[near].z)) near = k
     })
-    const p = finds[near]
-    lampKey.position.set(p.x, p.y + 1.5, p.z)
-    lampKey.intensity = r.bag[near] ? 0 : 6
+    lampKey.position.set(focus.x, focus.y + 1.75, focus.z + 0.95)
+    lampKey.intensity = close ? 8 : 0
   }
   return { update, chamber }
 }
@@ -244,7 +348,7 @@ function atticRoom(scene: T.Scene) {
   p.b(0x865233, 0, 0.85, 0.65, 4.7, 0.18, 1.24)
   for (let k = 0; k < 4; k++) p.b(0xac774d, 0, 0.945, 0.16 + k * 0.31, 4.7, 0.02, 0.3)
   for (let k = 0; k < 5; k++)
-    p.b([red, oak, blue, oak, red][k], -1.35, 0.99 + k * 0.095, 0.59, 0.56, 0.09, 0.4, 0, k * 0.2)
+    p.b([red, oak, blue, oak, red][k], -1.35, 0.99 + k * 0.095, 0.27, 0.56, 0.09, 0.4, 0, k * 0.2)
   for (const x of [-0.24, 0.28]) {
     p.b(ivory, x, 0.97, 0.66, 0.526, 0.018, 0.59)
     for (let j = 0; j < 15; j++)

@@ -124,3 +124,63 @@ article img{width:100%;height:75vh;object-fit:contain}
   footer{bottom:max(1vh,env(safe-area-inset-bottom))}
   footer button.main{min-height:44px}
 }
+
+/* A north-up river chart. Leave the right thumb free to jump. */
+#map{display:grid;position:absolute;bottom:max(3vh,env(safe-area-inset-bottom));right:max(2.6vw,env(safe-area-inset-right));width:clamp(140px,13vw,182px);padding:5px;gap:4px;border:1px solid #e2bc80;border-radius:9px;background:#16182bea;box-shadow:0 4px 20px #0d0e2055,inset 0 0 0 3px #fff2d00e;font-size:12px;line-height:1.45}
+#map strong{color:var(--gold);font-weight:600;white-space:nowrap}
+#map span{font-size:11px;letter-spacing:.09em}
+#chart,#large{width:100%;height:auto;border-radius:5px;outline:1px solid #ffdc932d;display:block}
+#items .sent::before{content:'✓';color:#99e0bc}
+#items .next{background:#502611af;outline:1px solid #ffd080b3;border-radius:3px;padding:0 5px}
+#items .sent{color:#ace8cc}
+#items span{padding:0 1px}
+#journey{padding:7px 14px;background:linear-gradient(90deg,transparent,#1c1529b8 12% 88%,transparent)}
+#help{color:#ffedd4;text-shadow:0 1px 3px #180e15}
+[data-mode=play] #sub{max-width:60%;padding:8px 1.8vw}
+[data-mode=map] #panel{justify-content:center;background:#120f20dc;backdrop-filter:blur(6px);padding:4vh 4vw}
+[data-mode=map] article{max-width:930px;display:grid;grid-template-columns:30% 1fr;align-items:center;gap:5vw}
+#panel ol{margin:8px 0;padding:0;list-style:none}
+#panel li{display:grid;grid-template-columns:28% 1fr;align-items:center;gap:6px;padding:10px;color:#efddc4be;border-bottom:1px solid #f3d48140;font:14px/1.6 system-ui,sans-serif}
+#panel li.active{background:#a84c2e59;box-shadow:inset 3px 0 #eeba74;color:var(--ivory)}
+#panel li strong{color:var(--gold)}
+#panel li.finished strong{color:#94d8bb}
+[data-mode=talk] #panel{background:linear-gradient(90deg,#160f21f5 5%,#191729df 29%,transparent 70%)}
+[data-mode=talk] article{max-width:min(41vw,540px)}
+[data-mode=talk] h2{font-size:clamp(23px,3.1vw,45px)}
+.phrase{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.phrase b{font:500 15px/2 system-ui,sans-serif;min-width:45px;border-bottom:2px solid #eec28d5c;padding:2px 6px;text-align:center}
+.phrase .current{color:#ffdf91;border-color:#ffc565}
+.phrase .struck{color:#91d8b3;border-color:#91d8b3}
+.instruction{color:var(--gold);font:14px/1.5 system-ui,sans-serif}
+.note{min-width:80px;min-height:49px;background:#873f29;color:#fff1cb;box-shadow:inset 0 -3px #4d2c27}
+.note:active{background:#ad5837;transform:translateY(2px)}
+.thumb-play #map{bottom:calc(max(22px,env(safe-area-inset-bottom)) + clamp(64px,min(19vw,21vh),82px) * 1.82 + 20px);width:125px}
+@media(max-aspect-ratio:9/10){
+  #map,.thumb-play #map{width:107px;gap:3px;padding:4px;font-size:10px;right:max(12px,env(safe-area-inset-right))}
+  #journey{width:98%;padding-inline:3vw}
+  [data-mode=play] #sub,.thumb-play [data-mode=play] #sub{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 151px);left:3%;transform:none;width:calc(94vw - 109px);max-width:none;font-size:14px}
+  [data-mode=map] article{display:block;width:93vw}
+  [data-mode=map] article>div:first-child{display:grid;grid-template-columns:1fr 39%;align-items:center;gap:4px}
+  #large{grid-column:2;grid-row:1/4;margin-bottom:10px}
+  #panel li{font-size:13px;padding:8px 6px}
+  [data-mode=talk] #panel{background:linear-gradient(0deg,#110e1ffd 20%,#1d1225dc 44%,transparent 73%);padding:4vh 5vw}
+  [data-mode=talk] article{max-width:none;width:100%;margin:auto 0 0}
+  [data-mode=talk] h2{margin:5px 0}
+  [data-mode=talk] p{margin:6px 0}
+  .phrase{margin:6px 0;gap:3px}
+  .phrase b{font-size:12px;padding:2px 4px;min-width:39px}
+  .note{padding:8px;min-width:70px}
+}
+@media(orientation:landscape) and (max-height:540px){
+  .thumb-play #map{width:99px;bottom:calc(max(22px,env(safe-area-inset-bottom)) + clamp(64px,min(19vw,21vh),82px) * 1.82 + 16px);padding:3px;gap:2px;font-size:10px}
+  .thumb-play #map span,.thumb-play #beats{display:none}
+  #map{width:117px}
+  [data-mode=talk] article{max-width:51vw}
+  [data-mode=talk] .row{margin-top:5px}
+  .phrase{margin-bottom:4px}
+  .phrase b{font-size:12px}
+  #panel li{font-size:11px;line-height:1.33;padding:5px}
+  #panel .note{min-height:42px}
+  [data-mode=map] #panel{padding:3vh 4vw}
+  .credit{font-size:11px}
+}

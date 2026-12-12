@@ -20,7 +20,7 @@ const { outputFiles } = await build({
     'import.meta.env.VITE_CAT_PLATES': JSON.stringify(JSON.stringify(plates)),
   },
   outdir: 'standalone',
-  loader: { '.gz': 'dataurl' },
+  loader: { '.gz': 'dataurl', '.mp3': 'dataurl' },
 })
 const css = outputFiles.find((f) => f.path.endsWith('.css')).text
 const js = outputFiles.find((f) => f.path.endsWith('.js')).text.replaceAll('</script', '<\\/script')
@@ -34,6 +34,9 @@ const html = read('cat/index.html')
   .replace('</head>', () => '<style>' + css + '</style></head>')
   .replace('<script type="module" src="/src/cat/main.ts"></script>', () => `<script type="module">${js}</script>`)
   .replace('<a href="/">‹ 返回目录 · Chapters</a>', '')
+if (!html.includes(readFileSync('src/cat/marseillaise.mp3').toString('base64'))) {
+  throw new Error('The offline edition is missing its soundtrack')
+}
 mkdirSync(dirname(target), { recursive: true })
 writeFileSync(target, html)
 console.log('Standalone chapter', target, Buffer.byteLength(html), 'bytes')

@@ -1,5 +1,12 @@
 import {
   A,
+  kittens,
+  chorus,
+  dog,
+  people,
+  returns,
+  ropes,
+  windowAt,
   START,
   FINISH,
   checkpoints,
@@ -14,7 +21,7 @@ import {
 } from './course'
 
 export const RULES = {
-  seconds: 180,
+  seconds: 360,
   fall: 7,
   caught: 5,
   run: 5.9,
@@ -30,7 +37,22 @@ export const RULES = {
 }
 export const SPB = 0.6
 export type Input = { side: number; ahead: number; sprint: boolean; jump: boolean }
-export type Event = 'hop' | 'leap' | 'climb' | 'land' | 'onBeat' | 'fall' | 'caught' | 'drum' | 'attic' | 'out' | number
+export type Event =
+  | 'hop'
+  | 'leap'
+  | 'climb'
+  | 'land'
+  | 'onBeat'
+  | 'fall'
+  | 'caught'
+  | 'talk'
+  | 'voice'
+  | 'dog'
+  | 'mew'
+  | 'rescue'
+  | 'attic'
+  | 'out'
+  | number
 export type Rhythm = null | 'single' | 'full'
 const approach = (v: number, w: number, d: number) => v + Math.max(-d, Math.min(d, w - v))
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -60,6 +82,58 @@ export class Run {
   caught = false
   rhythm: Rhythm = null
   bag = finds.map(() => false)
+  quest = 0
+  talking = false
+  metDog = false
+  rescued = kittens.map(() => false)
+  private heard = kittens.map(() => false)
+  get family() {
+    return this.rescued.filter(Boolean).length
+  }
+  // Each encounter leaves one piece of music. A wrong note never costs time.
+  phrase: number[] = []
+  mistakes = 0
+  keepsake = false
+  get target() {
+    return this.quest < finds.length
+      ? this.bag[this.quest]
+        ? people[this.quest]
+        : finds[this.quest]
+      : (chorus[this.quest - finds.length] ?? windowAt)
+  }
+  get limit() {
+    return -(ropes[this.quest] ?? Infinity)
+  }
+  get pattern() {
+    return [[0, 1, 0], [1], [0, 0, 1, 1, 2], [0], [1, 0, 2, 1]][this.quest] ?? []
+  }
+  playNote(key: number) {
+    if (!this.talking || key < 0 || key > (this.quest === 2 || this.quest === 4 ? 2 : 1)) return 'idle'
+    if (this.quest !== 3 && this.pattern[this.phrase.length] !== key) {
+      this.mistakes++
+      this.phrase = []
+      return 'retry'
+    }
+    this.phrase.push(key)
+    if (this.phrase.length < this.pattern.length) return 'more'
+    if (this.quest === 0) this.rhythm = 'full'
+    if (this.quest === 3) {
+      this.keepsake = key === 1
+      if (this.keepsake) this.boost = 18
+      else this.clock += 30
+    }
+    this.quest++
+    this.phrase = []
+    this.talking = false
+    return 'done'
+  }
+  // The map can recall a lost player to a safe approach on the current roof.
+  retrace() {
+    if (this.talking || this.done) return
+    this.place(returns[this.quest])
+    this.checkpoint = returns[this.quest]
+    this.savedZ = this.z
+  }
   jumpHeld = false
   buffer = 0
   flight = 0
@@ -75,7 +149,7 @@ export class Run {
     return this.bag.filter(Boolean).length
   }
   get stage() {
-    return regions.filter((d) => -this.z >= d).length - 1
+    return Math.max(0, regions.filter((d) => -this.z >= d).length - 1)
   }
   get atLip() {
     const f = floorAt(this.x, this.z)
@@ -105,10 +179,19 @@ export class Run {
   // A soft brake at a drop lets a player line up a jump. Leaving the tiles in the air
   // is deliberate. On the way down, a paw within reach can still hook the near lip.
   private move(dx: number, dz: number, held: boolean, ev: Event[]) {
+    if (dz < 0 && this.z + dz < this.limit) return false
     const x = this.x + dx,
       z = this.z + dz,
       y = height(x, z)
-    if (obstacles.some((o) => this.y < o.y + o.height && Math.abs(x - o.x) < o.radius && Math.abs(z - o.z) < o.radius))
+    if (
+      obstacles.some(
+        (o) =>
+          (o.clearsAfter === undefined || this.quest <= o.clearsAfter) &&
+          this.y < o.y + o.height &&
+          Math.abs(x - o.x) < o.radius &&
+          Math.abs(z - o.z) < o.radius,
+      )
+    )
       return false
     if (this.onGround) {
       if (!y || y < this.y - 0.85 || y > this.y + 0.55) {
@@ -236,7 +319,7 @@ export class Run {
           this.landings++
           if (Math.abs(beat - Math.round(beat)) * SPB <= R.beatWindow) {
             this.hits++
-            this.boost = 1.35
+            this.boost = Math.max(this.boost, 1.35)
             this.breath = Math.min(1, this.breath + 0.18)
             ev.push('onBeat')
           }
@@ -266,18 +349,45 @@ export class Run {
       }
     }
     if (this.clock <= 0) return this.expire(ev)
+    kittens.forEach((p, k) => {
+      if (this.rescued[k]) return
+      if (!this.heard[k] && distance(this, p) < 12) {
+        this.heard[k] = true
+        ev.push('mew')
+      }
+      if (distance(this, p) < 1.48 && this.onGround) {
+        this.rescued[k] = true
+        this.clock += 15
+        ev.push('rescue')
+      }
+    })
+    if (!this.metDog && distance(this, dog) < 4) {
+      this.metDog = true
+      ev.push('dog')
+    }
     finds.forEach((p, k) => {
+      if (k !== this.quest) return
       if (this.bag[k] || distance(this, p) > 1.42 || Math.abs(this.y - p.y) > (k === 3 ? 3 : 2.3)) return
       if (k === 3 && this.y - p.y < 0.54) return
       this.bag[k] = true
       ev.push(k)
-      if (k === 4) this.clock = Math.min(R.seconds, this.clock + 20)
+      if (k === 4) this.clock += 20
     })
-    if (this.z <= -56 && this.x <= -3 && this.rhythm !== (this.bag[0] ? 'full' : 'single')) {
-      this.rhythm = this.bag[0] ? 'full' : 'single'
-      ev.push('drum')
+    if (this.onGround && distance(this, this.target) < 2.05) {
+      if (this.quest < finds.length && this.bag[this.quest]) {
+        this.talking = true
+        this.vx = this.vz = 0
+        this.yaw = Math.atan2(this.x - this.target.x, this.z - this.target.z)
+        ev.push('talk')
+      } else if (this.quest >= finds.length && this.quest < finds.length + chorus.length) {
+        this.checkpoint = this.target
+        this.savedZ = this.target.z
+        this.quest++
+        this.breath = 1
+        ev.push('voice')
+      }
     }
-    if (this.z <= FINISH + 1.7) {
+    if (this.target === windowAt && this.z <= FINISH + 1.7) {
       if (Math.abs(this.x - A) < 1.8 && this.onGround) {
         this.won = this.done = true
         this.vx = this.vy = this.vz = 0
@@ -293,7 +403,8 @@ export class Run {
   step(dt: number, i: Input, beat: number) {
     const ev: Event[] = []
     const n = Math.ceil(dt * 120)
-    for (let j = 0; j < n && !this.done; j++) this.advance(dt / n, i, beat - ((n - 1 - j) * dt) / n / SPB, ev)
+    for (let j = 0; j < n && !this.done && !this.talking; j++)
+      this.advance(dt / n, i, beat - ((n - 1 - j) * dt) / n / SPB, ev)
     return ev
   }
 }

@@ -1,5 +1,6 @@
 // WebAudio score for the rooftops: night wind, Rouget's hesitant violin and the drum layer the cat brings back.
 // The melody of La Marseillaise (Rouget de Lisle, 1792) is in the public domain.
+import recording from './marseillaise.mp3?url'
 import { SPB, type Rhythm } from './run'
 import { mediaPlayback, recoverAudio, resumeAudio } from '../audio/playback'
 
@@ -30,31 +31,13 @@ const MOTIFS: [number, number, number][][] = [
     [N.B4, 3.5, 0.5],
   ],
 ]
-// "Allons enfants de la Patrie, le jour de gloire est arrivé" in eighth-note units, key of G.
-const OPENING: [number, number][] = [
-  [N.D4, 0.5],
-  [N.D4, 1.5],
-  [N.D4, 0.5],
-  [N.G4, 2],
-  [N.G4, 2],
-  [N.A4, 2],
-  [N.A4, 2],
-  [N.D5, 3],
-  [N.B4, 1],
-  [N.G4, 1.5],
-  [N.G4, 0.5],
-  [N.B4, 1.5],
-  [N.G4, 0.5],
-  [N.E4, 2],
-  [N.C5, 4],
-  [N.A4, 1.5],
-  [N.Fs4, 0.5],
-  [N.G4, 6],
-]
-
 export class Sound {
   ctx: AudioContext | null = null
   private master!: GainNode
+  private band?: Promise<AudioBuffer>
+  private bandSource?: AudioBufferSourceNode
+  private cue = 0
+  private dialog = false
   private verb!: ConvolverNode
   private noiseBuf!: AudioBuffer
   private wind: AudioBufferSourceNode | null = null
@@ -100,7 +83,12 @@ export class Sound {
     recoverAudio(ac, () => this.paused)
     this.master = ac.createGain()
     this.master.gain.value = this.muted ? 0 : 0.85
-    this.master.connect(ac.destination)
+    const limiter = ac.createDynamicsCompressor()
+    limiter.threshold.value = -9
+    limiter.ratio.value = 8
+    limiter.knee.value = 6
+    this.master.connect(limiter)
+    limiter.connect(ac.destination)
     this.verb = ac.createConvolver()
     const len = ac.sampleRate * 2,
       buf = ac.createBuffer(2, len, ac.sampleRate)
@@ -238,6 +226,13 @@ export class Sound {
     while (this.t0 + this.next * SPB < ahead) {
       const when = this.t0 + this.next * SPB,
         b = this.next
+      this.next++
+      if (this.dialog) continue
+      // Stagger the sounds across the banks and leave room for the melody.
+      if (b % 35 === 5) this.cannon(when)
+      if (b % 43 === 12) this.volley(when)
+      if (b % 37 === 18) this.bark(when, 0.55)
+      if (this.bandSource) continue
       if (b % 16 === 4)
         for (const [p, at, d] of MOTIFS[((b / 16) | 0) % MOTIFS.length]) this.violin(p, when + at * SPB, d * SPB, 0.09)
       if (b % 32 === 0) this.bell(50, when, 0.05)
@@ -247,7 +242,6 @@ export class Sound {
         if (b % 2 === 0) this.kick(when, 0.35)
       } else if (this.drums === 'single' && b % 2 === 0) this.snare(when, 0.14)
       this.accompany(b, when)
-      this.next++
     }
   }
   /** Night wind plus the 100 BPM score that the rooftop beats follow. */
@@ -275,7 +269,9 @@ export class Sound {
     g.connect(this.master)
     s.start()
     this.wind = s
+    this.dialog = false
     this.layers = []
+    this.music(0, 21, 0.74)
     this.drums = null
     this.t0 = ac.currentTime + 0.3
     this.next = 0
@@ -285,6 +281,7 @@ export class Sound {
     this.drums = r
   }
   stopScore() {
+    this.stopBand()
     clearInterval(this.timer)
     this.timer = 0
     for (const o of this.sources) o.stop()
@@ -298,27 +295,120 @@ export class Sound {
     this.stopScore()
     this.t0 = 0
   }
-  /** Rouget's first line, with whatever beat the cat brought. Returns its length in seconds. */
-  opening(r: Rhythm) {
-    if (!this.ctx) return 0
+  private stopBand() {
+    this.cue++
+    this.bandSource?.stop()
+    this.bandSource = undefined
+  }
+  music(offset = 0, duration = 80, volume = 0.9) {
+    const ac = this.ctx
+    if (!ac) return
+    this.stopBand()
+    const id = this.cue
+    this.band ??= fetch(recording)
+      .then((res) => res.arrayBuffer())
+      .then((b) => ac.decodeAudioData(b))
+    void this.band
+      .then((buffer) => {
+        if (this.cue !== id) return
+        const s = (this.bandSource = ac.createBufferSource()),
+          g = ac.createGain(),
+          now = ac.currentTime
+        const len = Math.min(buffer.duration - offset, duration)
+        s.buffer = buffer
+        g.gain.setValueAtTime(0, now)
+        g.gain.linearRampToValueAtTime(volume, now + 0.14)
+        g.gain.setValueAtTime(volume, now + len - (duration + offset < buffer.duration ? 1.15 : 0.28))
+        g.gain.linearRampToValueAtTime(0, now + len)
+        s.connect(g)
+        g.connect(this.master)
+        s.onended = () => {
+          if (this.bandSource === s) this.bandSource = undefined
+        }
+        s.start(now, offset, len)
+      })
+      .catch((err) => {
+        if (this.cue !== id) return
+        console.warn('Band recording unavailable', err)
+        this.band = undefined
+        for (const [m, at, d] of MOTIFS[1]) this.violin(m, this.now() + at * SPB, d * SPB)
+      })
+  }
+  opening() {
     this.stopScore()
-    const e = SPB / 2,
-      start = this.ctx.currentTime + 0.6
-    let acc = 0
-    for (const [m, d] of OPENING) {
-      this.violin(m, start + acc * e, d * e, 0.2)
-      acc += d
+    this.music(38)
+    return 41.3
+  }
+  conversation(on: boolean) {
+    this.dialog = on
+    if (on) this.stopBand()
+    this.silence()
+  }
+  note(q: number, k: number, t = this.now()) {
+    if (!this.ctx) return
+    if (q === 0) {
+      if (k === 0) this.kick(t, 0.56)
+      else this.snare(t, 0.34)
+    } else if (q === 2) {
+      this.bell([62, 67, 69][k], t, 0.22)
+      this.violin([62, 67, 69][k], t, 0.22, 0.09)
+    } else if (q === 4) this.bell([50, 55, 62][k], t, 0.26)
+    else this.chime()
+  }
+  demo(q: number, pattern: number[]) {
+    pattern.forEach((k, i) => this.note(q, k, this.now() + 0.1 + i * 0.42))
+  }
+  cannon(t = this.now()) {
+    const ac = this.ctx!
+    const o = ac.createOscillator(),
+      g = ac.createGain()
+    o.frequency.setValueAtTime(146, t)
+    o.frequency.exponentialRampToValueAtTime(39, t + 0.67)
+    g.gain.setValueAtTime(0.34, t)
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.9)
+    o.connect(g)
+    this.out(g)
+    this.track(o)
+    o.start(t)
+    o.stop(t + 2)
+    this.noise(t, 0.38, 0.32, 1200, 'lowpass')
+    for (const d of [0, 0.17, 0.42, 0.76]) this.noise(t + d, 1.47, 0.94 / (1 + d * 5), 245 - d * 94, 'lowpass', 2)
+  }
+  volley(t = this.now()) {
+    for (const d of [0, 0.21, 0.56]) {
+      this.noise(t + d, 0.089, 0.32, 1300)
+      this.noise(t + d, 0.34, 0.44, 790, 'lowpass')
+      this.noise(t + d + 0.18, 0.32, 0.14, 1200, 'bandpass')
+      this.noise(t + d + 0.41, 0.43, 0.06, 610, 'lowpass')
     }
-    for (let b = 0; b < Math.ceil(acc / 2); b++) {
-      const w = start + (b * 2 + 2.5) * e // bar lines start after the 2.5-eighth pickup
-      this.accompany(b, w)
-      if (r === 'full') {
-        this.snare(w, 0.16)
-        this.snare(w + e * 1.5, 0.07)
-        if (b % 2 === 0) this.kick(w, 0.3)
-      } else if (r === 'single' && b % 2 === 0) this.snare(w, 0.12)
+  }
+  bark(t = this.now(), level = 1) {
+    const ac = this.ctx!
+    for (const d of [0, 0.34]) {
+      const start = t + d,
+        o = ac.createOscillator(),
+        f = ac.createBiquadFilter(),
+        g = ac.createGain()
+      o.type = 'sawtooth'
+      o.frequency.setValueAtTime(143, start)
+      o.frequency.exponentialRampToValueAtTime(d ? 335 : 297, start + 0.046)
+      o.frequency.exponentialRampToValueAtTime(99, start + 0.21)
+      f.type = 'bandpass'
+      f.Q.value = 1.3
+      f.frequency.setValueAtTime(1080, start)
+      f.frequency.exponentialRampToValueAtTime(425, start + 0.22)
+      g.gain.setValueAtTime(0, start)
+      g.gain.linearRampToValueAtTime(0.48 * level, start + 0.035)
+      g.gain.setValueAtTime(0.33 * level, start + 0.105)
+      g.gain.exponentialRampToValueAtTime(0.001, start + 0.23)
+      o.connect(f)
+      f.connect(g)
+      this.out(g)
+      this.track(o)
+      o.start(start)
+      o.stop(start + 0.25)
+      this.noise(start, 0.22, 0.25 * level, 710, 'bandpass')
     }
-    return 0.6 + acc * e + 0.5
   }
   meow() {
     if (!this.ctx) return
