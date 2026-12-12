@@ -1,4 +1,5 @@
 [
   {"id":"ski","year":"1912","place":["南极洲","Antarctica"],"title":["最后五英里","The Last Five Miles"],"story":["暴风雪封住了归途。沿着雪橇的旧辙，把最后一份补给送到三名探险家手中。","Follow the fading sledge tracks across the ice. Three explorers are waiting for one last delivery."],"frames":18},
-  {"id":"pardon","year":"1849","place":["圣彼得堡","Saint Petersburg"],"title":["赦免令","The Pardon"],"story":["穿过清晨的集市，驰过冰封的运河。在最后一声鼓响时，把赦免令送到校场。","Ride through the morning market and over the frozen canal. Deliver the pardon on the final drumbeat."],"frames":18}
+  {"id":"pardon","year":"1849","place":["圣彼得堡","Saint Petersburg"],"title":["赦免令","The Pardon"],"story":["穿过清晨的集市，驰过冰封的运河。在最后一声鼓响时，把赦免令送到校场。","Ride through the morning market and over the frozen canal. Deliver the pardon on the final drumbeat."],"frames":18},
+  {"id":"cat","year":"1792","place":["斯特拉斯堡","Strasbourg"],"title":["屋顶上的猫","The Cat on the Roofs"],"story":["鲁热上尉的蜡烛快烧完了。跑过小法兰西区的屋顶，把小鼓手的鼓点叼回阁楼，让《马赛曲》的第一句落在纸上。","Captain Rouget's candle is burning down. Run the roofs of Petite France and bring the drummer's beat back to his attic, so the first line of the Marseillaise reaches the page."],"frames":8}
 ]

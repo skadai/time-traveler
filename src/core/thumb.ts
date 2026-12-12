@@ -7,6 +7,9 @@ type Controls = {
   pause:(paused:boolean)=>void
   jump:()=>void
   reach?:()=>void
+  // Press-and-hold jump (the cat's charged leap). Taps still arrive as down then up.
+  hold?:(down:boolean)=>void
+  cat?:boolean
   pages:(bag:boolean)=>Entry[]
 }
 
@@ -59,7 +62,7 @@ export function thumbControls(o:Controls){
     axis.push=y<-(axis.push ? .29 : .44)
     axis.brake=y>(axis.brake ? .29 : .44)
     cap.style.transform='translate('+x*scale+'px,'+y*scale+'px)'
-    caption.textContent=axis.push?(o.ski?t('Push','加速'):t('Gallop','疾驰')):axis.brake?(o.ski?t('Brake','减速'):t('Rein in','勒马')):''
+    caption.textContent=axis.push?(o.ski?t('Push','加速'):o.cat?t('Sprint','冲刺'):t('Gallop','疾驰')):axis.brake?(o.ski?t('Brake','减速'):o.cat?t('Stop','停下'):t('Rein in','勒马')):''
   }
   dial.onpointerdown=e=>{
     if(!visible()||contact!==-1)return
@@ -77,7 +80,14 @@ export function thumbControls(o:Controls){
     b.onpointercancel=()=>{sent=false}
     b.onclick=e=>{if((e.detail===0||!sent)&&visible()&&!b.disabled)fn();sent=false}
   }
-  instant(leap,o.jump)
+  if(o.hold){
+    const hold=o.hold
+    let down=-1
+    const release=(e:PointerEvent)=>{if(e.pointerId===down){down=-1;hold(false)}}
+    leap.onpointerdown=e=>{if(visible()&&down===-1){e.preventDefault();down=e.pointerId;leap.setPointerCapture(down);hold(true)}}
+    leap.onpointerup=leap.onpointercancel=leap.onlostpointercapture=release
+    leap.onclick=e=>{if(e.detail===0&&visible())o.jump()}
+  }else instant(leap,o.jump)
   if(o.reach)instant(extra,o.reach)
   function close(){
     if(!book.open)return
