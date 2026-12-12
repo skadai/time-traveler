@@ -67,8 +67,9 @@ export async function world(canvas:HTMLCanvasElement){
      pier.visible=z<1500||z>2490&&z<5480
    }
    bars.forEach((o,i)=>o.visible=Math.abs(m-bumps[i])<425)
-   for(const {a,o,pedestrian,cyclist} of visitors){
-     o.visible=a.m>m-4&&a.m<m+280
+   for(const [idx,{a,o,pedestrian,cyclist}] of visitors.entries()){
+     const {at,walked}=r.visitors[idx]
+     o.visible=at>m-4&&at<m+280
      if(!o.visible)continue
      pedestrian?.walk(t*3);cyclist?.pose(r,t*2,t*4)
      if(a.type==='ball')o.position.y=height(a.m)+.122+.21*Math.abs(Math.sin(t*6))
