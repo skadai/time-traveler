@@ -1,3 +1,4 @@
+import {embed} from './lampkeeper/embed.mjs'
 // Run after npm run build. Only the menu runs until a chapter is opened.
 // Each game gets its own document, audio context, event handlers and WebGL canvas.
 import { build } from 'esbuild'
@@ -9,8 +10,8 @@ import chapters from '../chapters.json' with { type: 'json' }
 const output = process.argv[2] || 'standalone/Time-Traveler.html'
 const read = path => readFileSync(path,'utf8')
 const uri = path => 'data:'+(path.endsWith('.svg')?'image/svg+xml':'image/webp')+';base64,'+readFileSync('public'+path).toString('base64')
-const entries = { ski:'src/main.ts', pardon:'src/pardon/main.ts', cat:'src/cat/main.ts', gallery:'src/gallery.ts' }
-const photos = { gallery:['frames','stills'], ski:['scott'], pardon:['books'], cat:['rouget'] }
+const entries = { lampkeeper:'src/lampkeeper/main.ts', ski:'src/main.ts', pardon:'src/pardon/main.ts', cat:'src/cat/main.ts', gallery:'src/gallery.ts' }
+const photos = { lampkeeper:[], gallery:['frames','stills'], ski:['scott'], pardon:['books'], cat:['rouget'] }
 // Match the two eager voice glob imports used by Vite in I and II.
 const narration = {
   name: 'voice-takes',
@@ -59,6 +60,7 @@ for (const id of [...chapters.map(c=>c.id),'gallery']) {
     .replace(/<link rel="stylesheet"[^>]*href="(\/assets\/[^"]+)"[^>]*>/g,(_,file)=>'<style>'+read('dist'+file)+'</style>')
     .replace(/\/(?:stills\/[\w-]+\.webp|mark\.svg)/g,uri)
     .replace('</body>',()=>'<script type="module">'+js+'</script></body>')
+  if (id==='lampkeeper') html=embed(html)
   if (!gallery) {
     pack[id]=gzipSync(Buffer.from(html),{level:9}).toString('base64')
     continue

@@ -1,4 +1,8 @@
-// World for the lamp-keeper demo: Blender walls + Irene (glb), painted sky/camp/city layers, night toon lighting,
+import { asset } from './media'
+import { modelBytes } from '../core/model'
+import layout from './layout.json'
+import bands from './bands.json'
+// World for the Lamp Keeper: Blender walls + Irene (glb), painted sky/camp/city layers, night toon lighting,
 // lamps, braziers, campfires, the bombard's flash and the impact at the breach.
 import {
   AdditiveBlending, AnimationAction, AnimationClip, AnimationMixer, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry,
@@ -11,7 +15,7 @@ import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js'
 
 export type NpcBark = 'sold1' | 'sold2' | 'sold3'
 export interface Layout {
-  length: number; walkZ: number; walkX: [number, number]
+  length: number; walkZ: number; walkX: number[]
   sconces: { id: number; x: number; y: number; z: number }[]
   merlonGaps: number[]; towers: { y: number; y0: number; y1: number }[]
   breach: { y0: number; y1: number }; props: { kind: string; x: number; y: number }[]
@@ -88,15 +92,20 @@ export class World {
   debris: { m: Mesh; v: Vector3; life: number }[] = []
   fog = new FogExp2(0x2a2848, 0.0042)
 
-  async load(base: string) {
-    const tl = new TextureLoader(); const gl = new GLTFLoader()
-    const [layout, bands, walls, irene, sky, camp, city, stone, soldier, worker] = await Promise.all([
-      fetch(base + 'layout.json').then(r => r.json()), fetch(base + 'bands.json').then(r => r.json()),
-      gl.loadAsync(base + 'walls.glb'), gl.loadAsync(base + 'irene.glb'),
-      tl.loadAsync(base + 'sky.webp'), tl.loadAsync(base + 'camp.webp'), tl.loadAsync(base + 'city.webp'), tl.loadAsync(base + 'stone.jpg'),
-      gl.loadAsync(base + 'soldier.glb'), gl.loadAsync(base + 'worker.glb'),
+  wall = new Group()
+  sky!: Mesh
+  stone!: Texture
+  async load() {
+    const tl = new TextureLoader(), gl = new GLTFLoader()
+    const read = async (name:string) => gl.parseAsync(await modelBytes(asset(name+'.glb.gz')), '')
+    const image = (file:string)=>tl.loadAsync(asset(file))
+    const [walls, irene, sky, camp, city, stone, soldier, worker] = await Promise.all([
+      read('walls'), read('irene'), image('sky.webp'), image('camp.webp'), image('city.webp'),
+      image('stone.jpg'), read('soldier'), read('worker')
     ])
     this.layout = layout
+    this.stone = stone
+    this.scene.add(this.wall)
     for (const t of [sky, camp, city]) t.colorSpace = SRGBColorSpace
     stone.wrapS = stone.wrapT = RepeatWrapping
     const s = this.scene; s.fog = this.fog; s.background = new Color(0x24223f)
@@ -110,7 +119,7 @@ export class World {
     const R = 950, skyH = 2 * Math.PI * R / 4
     const skyMesh = new Mesh(new CylinderGeometry(R, R, skyH, 96, 1, true), new MeshBasicMaterial({ map: sky, side: BackSide, fog: false, depthWrite: false }))
     sky.wrapS = RepeatWrapping; sky.repeat.x = -1
-    skyMesh.position.set(0, 14 - skyH * .2 + skyH / 2, -75); skyMesh.userData.noOutline = true; skyMesh.renderOrder = -10; s.add(skyMesh)
+    skyMesh.position.set(0, 14 - skyH * .2 + skyH / 2, -75); skyMesh.userData.noOutline = true; skyMesh.renderOrder = -10; s.add(skyMesh); this.sky=skyMesh
     const cap = new Mesh(new CircleGeometry(R, 48), new MeshBasicMaterial({ color: 0x1f2140, fog: false, side: DoubleSide, depthWrite: false }))
     cap.rotation.x = Math.PI / 2; cap.position.set(0, skyMesh.position.y + skyH / 2 - 1, -75); cap.userData.noOutline = true; cap.renderOrder = -10; s.add(cap)
     // A painted horizon band: a vertical cylinder section whose painted skyline sits just above eye level. Below it,
@@ -157,11 +166,11 @@ export class World {
     band(city, bands.city, 720, Math.PI * .05, Math.PI * .9, 19, 34)
 
     // ---------------- ground beyond the 3D strip: dark plain to the west (camp side), lower city to the east
-    const plain = new Mesh(new PlaneGeometry(84, 1400), toon({ color: 0x4f4c3e })); plain.rotation.x = -Math.PI / 2
-    plain.position.set(-80, -.2, -75); s.add(plain)
+    const plain = new Mesh(new PlaneGeometry(192, 1400), toon({ color: 0x4f4c3e })); plain.rotation.x = -Math.PI / 2
+    plain.position.set(-130, -.2, -75); this.wall.add(plain)
 
     // ---------------- walls (Blender) with tri-planar painted stone
-    const wallMat = toon({ vertexColors: true, detail: stone })
+    const wallMat = toon({ color:0xc4d5f9, vertexColors: true, detail: stone })
     walls.scene.traverse(o => {
       if ((o as Mesh).isMesh) {
         const m = o as Mesh
@@ -171,16 +180,16 @@ export class World {
     })
     const sconceProto = walls.scene.getObjectByName('SconceLamp') as Mesh
     sconceProto?.removeFromParent()
-    s.add(walls.scene)
+    this.wall.add(walls.scene)
 
     // ---------------- watch-lamps on the parapet (6 to light; the first two burn already as a guide? no: all dark)
     const lampMat = toon({ color: 0xc58a3c })
     const wanted = layout.sconces.slice(0, 6)
     for (const sc of wanted) {
       const pos = B(sc.x, sc.y, sc.z)
-      const bowl = new Mesh(sconceProto ? sconceProto.geometry : new CylinderGeometry(.16, .1, .12, 12), lampMat); bowl.position.copy(pos); s.add(bowl)
-      const flame = new Mesh(new ConeGeometry(.07, .26, 8), new MeshBasicMaterial({ color: 0xffd27a, fog: false })); flame.position.copy(pos).add(new Vector3(0, .17, 0)); flame.visible = false; flame.userData.noOutline = true; s.add(flame)
-      const halo = glow(2.4, 0xffb45a, .0); halo.position.copy(flame.position); s.add(halo); this.billboards.push(halo)
+      const bowl = new Mesh(sconceProto ? sconceProto.geometry : new CylinderGeometry(.16, .1, .12, 12), lampMat); bowl.position.copy(pos); this.wall.add(bowl)
+      const flame = new Mesh(new ConeGeometry(.07, .26, 8), new MeshBasicMaterial({ color: 0xffd27a, fog: false })); flame.position.copy(pos).add(new Vector3(0, .17, 0)); flame.visible = false; flame.userData.noOutline = true; this.wall.add(flame)
+      const halo = glow(2.4, 0xffb45a, .0); halo.position.copy(flame.position); this.wall.add(halo); this.billboards.push(halo)
       const light: Light = { pos: pos.clone().add(new Vector3(.4, .5, 0)), color: new Color(0xffad55), intensity: 0, range: 13, flicker: 1, on: false }
       this.lights.push(light)
       this.lamps.push({ id: sc.id, pos, lit: false, flame, halo, light, z: pos.z })
@@ -189,39 +198,39 @@ export class World {
     const jarMat = toon({ color: 0xb8643a })
     for (const y of [33.5, 96.5]) {
       const p = B(2.0, y, layout.walkZ)
-      const jar = new Mesh(new CylinderGeometry(.32, .22, .75, 12), jarMat); jar.position.copy(p).add(new Vector3(0, .37, 0)); s.add(jar)
-      const lip = new Mesh(new CylinderGeometry(.18, .26, .14, 12), jarMat); lip.position.copy(p).add(new Vector3(0, .8, 0)); s.add(lip)
+      const jar = new Mesh(new CylinderGeometry(.32, .22, .75, 12), jarMat); jar.position.copy(p).add(new Vector3(0, .37, 0)); this.wall.add(jar)
+      const lip = new Mesh(new CylinderGeometry(.18, .26, .14, 12), jarMat); lip.position.copy(p).add(new Vector3(0, .8, 0)); this.wall.add(lip)
       this.jars.push({ pos: p })
     }
     // braziers (from layout) burn already
-    for (const pr of (layout as Layout).props.filter((p: Layout['props'][number]) => p.kind === 'brazier')) {
+    for (const pr of layout.props.filter((p: Layout['props'][number]) => p.kind === 'brazier')) {
       const p = B(pr.x, pr.y, layout.walkZ + 1.25)
-      const f = glow(1.8, 0xff8a3a, .9); f.position.copy(p).add(new Vector3(0, .2, 0)); s.add(f); this.billboards.push(f)
-      const coal = new Mesh(new ConeGeometry(.28, .35, 7), new MeshBasicMaterial({ color: 0xff7a2a, fog: false })); coal.position.copy(p).add(new Vector3(0, .05, 0)); coal.userData.noOutline = true; s.add(coal)
+      const f = glow(1.8, 0xff8a3a, .9); f.position.copy(p).add(new Vector3(0, .2, 0)); this.wall.add(f); this.billboards.push(f)
+      const coal = new Mesh(new ConeGeometry(.28, .35, 7), new MeshBasicMaterial({ color: 0xff7a2a, fog: false })); coal.position.copy(p).add(new Vector3(0, .05, 0)); coal.userData.noOutline = true; this.wall.add(coal)
       const L: Light = { pos: p.clone().add(new Vector3(0, .6, 0)), color: new Color(0xff8c3c), intensity: 2.2, range: 12, flicker: 2.5, on: true }
       this.lights.push(L); this.fires.push(L)
     }
     // camp: 3D tents + campfires between the moat and the painted band, for depth/parallax
     const tentGeo = new ConeGeometry(1, 1, 8); const tentMat = toon({ color: 0xffffff })
-    const tents = new InstancedMesh(tentGeo, tentMat, 90); const M = new Matrix4(), q = new Quaternion(), sc = new Vector3()
+    const tents = new InstancedMesh(tentGeo, tentMat, 520); const M = new Matrix4(), q = new Quaternion(), sc = new Vector3()
     const tcols = [0xc9b99a, 0xb4553f, 0x8f9aa6, 0xd8cfb8, 0x9a6a4a, 0xe0d6c4]
     let n = 0
-    for (let i = 0; i < 90; i++) {
-      const x = -50 - Math.random() * 66, z = 40 - Math.random() * 230
+    for (let i = 0; i < 520; i++) {
+      const x = -40 - Math.random() * 153, z = 115 - Math.random() * 410
       const r = 1.8 + Math.random() * 2.2; sc.set(r, r * (1 + Math.random() * .6), r)
       M.compose(new Vector3(x, sc.y / 2 - .2, z), q, sc); tents.setMatrixAt(n, M); tents.setColorAt(n, new Color(tcols[i % tcols.length])); n++
     }
-    tents.count = n; s.add(tents)
+    tents.count = n; this.wall.add(tents)
     const fpos: number[] = []
-    for (let i = 0; i < 50; i++) fpos.push(-48 - Math.random() * 70, .8, 40 - Math.random() * 230)
+    for (let i = 0; i < 440; i++) fpos.push(-36 - Math.random() * 165, 1.3, 125 - Math.random() * 433)
     const fg = new BufferGeometry(); fg.setAttribute('position', new BufferAttribute(new Float32Array(fpos), 3))
     const campfires = new Points(fg, new PointsMaterial({ map: GLOW, color: 0xffa050, size: 4, sizeAttenuation: true, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }))
-    campfires.userData.noOutline = true; s.add(campfires); this.campfires = campfires
+    campfires.userData.noOutline = true; this.wall.add(campfires); this.campfires = campfires
     // the bombard's muzzle flash (far in the camp)
-    this.flash = glow(60, 0xffd08a, 0); this.flash.position.copy(this.gunPos); s.add(this.flash); this.billboards.push(this.flash)
+    this.flash = glow(60, 0xffd08a, 0); this.flash.position.copy(this.gunPos); this.wall.add(this.flash); this.billboards.push(this.flash)
     // embers rising from braziers, dust burst for impacts
-    this.embers = this.particles(120, 0xffa24a, .18); this.emberVel = new Float32Array(120 * 3); s.add(this.embers)
-    this.dust = this.particles(260, 0xd8c8b0, 1.6, false); this.dustVel = new Float32Array(260 * 3); this.dust.visible = false; s.add(this.dust)
+    this.embers = this.particles(120, 0xffa24a, .18); this.emberVel = new Float32Array(120 * 3); this.wall.add(this.embers)
+    this.dust = this.particles(260, 0xd8c8b0, 1.6, false); this.dustVel = new Float32Array(260 * 3); this.dust.visible = false; this.wall.add(this.dust)
 
     // ---------------- Irene
     this.irene = irene.scene as unknown as Group
@@ -251,8 +260,8 @@ export class World {
       const wm = new InstancedMesh(new PlaneGeometry(.62, .82), new MeshBasicMaterial({ color: 0xffc57a }), wins.length)
       const o = new Object3D()
       wins.forEach((w, i) => { o.position.copy(B(w.x, w.y, w.z)); o.rotation.set(0, -Math.PI / 2, 0); o.updateMatrix(); wm.setMatrixAt(i, o.matrix) })
-      wm.userData.noOutline = true; s.add(wm)
-      for (const w of wins.filter((_, i) => i % 2 === 0)) { const h = glow(2.2, 0xffb060, .55); h.position.copy(B(w.x - .3, w.y, w.z)); s.add(h); this.billboards.push(h) }
+      wm.userData.noOutline = true; this.wall.add(wm)
+      for (const w of wins.filter((_, i) => i % 2 === 0)) { const h = glow(2.2, 0xffb060, .55); h.position.copy(B(w.x - .3, w.y, w.z)); this.wall.add(h); this.billboards.push(h) }
     }
 
     // ---------------- NPCs: defenders on the wall-walk, townsmen digging at the breach (Blender coords; facing in radians,
@@ -264,6 +273,7 @@ export class World {
       { kind: 'soldier', x: 1.3, y: 62.5, z: 12, face: W + .9, anim: 'idle', bark: 'sold2' },
       { kind: 'soldier', x: -1.55, y: 101.5, z: 12, face: W - .2, anim: 'watch', bark: 'sold3' },
       { kind: 'soldier', x: .6, y: 141, z: 12, face: Math.PI, anim: 'idle' },
+      { kind: 'worker', x: 1.24, y: 67, z: 12, face: W+.18, anim: 'dig' },
       { kind: 'worker', x: -13.2, y: 61.5, z: 2, face: W + .4, anim: 'dig' },
       { kind: 'worker', x: -12.4, y: 66.2, z: 2, face: W - .2, anim: 'dig' },
       { kind: 'worker', x: -14, y: 69.6, z: 2, face: W + .9, anim: 'dig' },
@@ -273,9 +283,9 @@ export class World {
     spots.forEach((sp, i) => {
       const g = src[sp.kind]; const o = skClone(g.scene) as Group
       o.traverse(c => { const m = c as Mesh; if (m.isMesh) { m.material = toon({ vertexColors: true }); (m as SkinnedMesh).frustumCulled = false } })
-      o.position.copy(B(sp.x, sp.y, sp.z)); o.rotation.y = sp.face; s.add(o)
+      o.position.copy(B(sp.x, sp.y, sp.z)); o.rotation.y = sp.face; this.wall.add(o)
       const mixer = new AnimationMixer(o)
-      const clip = (g.animations as AnimationClip[]).find(c => c.name.startsWith(sp.anim + '_')) ?? g.animations[0]
+      const clip = (g.animations as AnimationClip[]).find(c => c.name===sp.anim || c.name.startsWith(sp.anim + '_')) ?? g.animations[0]
       const a = mixer.clipAction(clip); a.play(); a.time = (i * 1.37) % clip.duration
       this.npcs.push({ obj: o, mixer, pos: o.position.clone(), bark: sp.bark, said: false })
     })
@@ -307,7 +317,7 @@ export class World {
     for (let i = 0; i < 18; i++) {
       const s = .3 + Math.random() * .7
       const m = new Mesh(new CylinderGeometry(s * .6, s * .7, s, 5), mat); m.position.copy(at).add(new Vector3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 6))
-      this.scene.add(m); this.debris.push({ m, v: new Vector3((Math.random() - .2) * 10, 6 + Math.random() * 10, (Math.random() - .5) * 10), life: 4 })
+      this.wall.add(m); this.debris.push({ m, v: new Vector3((Math.random() - .2) * 10, 6 + Math.random() * 10, (Math.random() - .5) * 10), life: 4 })
     }
   }
 
@@ -317,7 +327,7 @@ export class World {
     for (const b of this.billboards) b.quaternion.copy(camQuat)
     // flicker + pick the nearest lights for the real PointLight pool
     for (const L of this.lights) (L as any).cur = L.on ? L.intensity * (1 + Math.sin(t * 13 * L.flicker + L.pos.x) * .06 + Math.sin(t * 7.3 + L.pos.z) * .05) : 0
-    const near = this.lights.filter(L => L.on).sort((a, b) => a.pos.distanceToSquared(cam) - b.pos.distanceToSquared(cam)).slice(0, this.pool.length)
+    const near = (this.wall.visible?this.lights:[this.ireneLight]).filter(L => L.on).sort((a, b) => a.pos.distanceToSquared(cam) - b.pos.distanceToSquared(cam)).slice(0, this.pool.length)
     this.pool.forEach((p, i) => {
       const L = near[i]
       if (!L) { p.intensity = 0; return }
@@ -325,7 +335,7 @@ export class World {
     })
     for (const l of this.lamps) if (l.lit) { const k = 1 + Math.sin(t * 17 + l.id) * .08; l.flame.scale.set(1, k, 1); (l.halo.material as MeshBasicMaterial).opacity = .85 * k }
     // campfire shimmer
-    ;(this.campfires.material as PointsMaterial).size = 4 + Math.sin(t * 3) * .4
+    ;(this.campfires.material as PointsMaterial).size = 6 + Math.sin(t * 3) * .4
     // embers from braziers
     const ep = this.embers.geometry.attributes.position as BufferAttribute
     for (let i = 0; i < ep.count; i++) {
@@ -354,7 +364,7 @@ export class World {
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const d = this.debris[i]; d.life -= dt; d.v.y -= 18 * dt; d.m.position.addScaledVector(d.v, dt); d.m.rotation.x += dt * 4; d.m.rotation.z += dt * 3
       if (d.m.position.y < 0) { d.m.position.y = 0; d.v.multiplyScalar(.3); d.v.y = Math.abs(d.v.y) * .2 }
-      if (d.life <= 0) { this.scene.remove(d.m); this.debris.splice(i, 1) }
+      if (d.life <= 0) { d.m.removeFromParent();d.m.geometry.dispose(); this.debris.splice(i, 1) }
     }
   }
 }

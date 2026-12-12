@@ -1,3 +1,4 @@
+import {embed, single} from './lampkeeper/embed.mjs'
 // A separate, same-origin rescue page for each chapter. Keep the normal
 // cacheable graph. Use its exact chunks for a second entry with no blocking
 // resource requests, even if the mobile browser has cached a broken module.
@@ -26,13 +27,17 @@ for (const { id } of chapters) {
   const code = outputFiles[0].text.replace(/\/assets\/[\w.-]+\.gz/g, file =>
     id === 'ski' ? file : 'data:application/gzip;base64,' + readFileSync('dist' + file).toString('base64'))
   // Wrapping the linked module also supports browsers without top-level await.
-  const html = page
+  let html = page
     .replace('<html data-rescue-route ', '<html data-quick ')
     .replace('</head>', '<meta name="robots" content="noindex">\n</head>')
     .replace(entry, '')
     .replace(/<link rel="modulepreload"[^>]*>/g, '')
     .replace('正在载入章节 · Loading chapter', '正在启动轻量版 · Quick start')
     .replace('</body>', () => '<script type="module">(async()=>{\n' + code + '\n})()</script></body>')
+  if(id==='lampkeeper'){
+    html=embed(html)
+    single(html)
+  }
   const dir = 'dist/' + id + '/quick'
   mkdirSync(dir, { recursive: true })
   writeFileSync(dir + '/index.html', html)

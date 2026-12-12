@@ -1,363 +1,361 @@
-// The Lamp-Keeper — look-and-feel demo of chapter IV (Constantinople, night of 28 May 1453).
-// Pipeline under test: painted backdrop layers + Blender-built glb assets + the series' shared ink-outline pass.
 import './style.css'
-import { Color, MathUtils, PerspectiveCamera, Quaternion, Vector3, WebGLRenderer } from 'three'
+import { PerspectiveCamera, WebGLRenderer, Vector3, Color, MathUtils } from 'three'
 import { OutlineCompositePass } from '../render/outline'
-import { World, B } from './world'
+import { World } from './world'
+import { City } from './places'
+import { Run, rest, titles, lanterns, opening, lengths, boats, crossing, tower, clamp, type Stage, type Cue } from './run'
+import lines from './voices.json'
 import { Sound } from './audio'
-import { LINES, LineId, lang, setLang, t, tf } from './text'
+import { restoreLanguage, selectLanguage, t } from '../core/language'
+import { $, zh, pair, button, stamp, drawMap, bag, items, choice, result, album, showActivity, drawActivity } from './panels'
 
-const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T
-const params = new URLSearchParams(location.search)
-const coarse = matchMedia('(pointer:coarse)').matches
-if (coarse) document.documentElement.classList.add('touch')
-
-// ------------------------------------------------------------------ renderer + shared outline pass
-const canvas = $<HTMLCanvasElement>('#view')
-const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
-const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2)
-renderer.setPixelRatio(dpr)
-const camera = new PerspectiveCamera(60, 1, .1, 2400)
-const outline = new OutlineCompositePass(renderer, 2, 2, coarse ? 0 : 2, coarse ? .75 : 1)
-outline.config.lineWidth = 1.25; outline.config.outlineOpacity = .85
-function resize() {
-  const w = innerWidth, h = innerHeight
-  renderer.setSize(w, h, false); camera.aspect = w / h
-  camera.fov = w < h ? 72 : 58; camera.updateProjectionMatrix()
-  outline.resize(Math.round(w * dpr), Math.round(h * dpr))
+restoreLanguage()
+let reverse=false
+const quick=document.documentElement.hasAttribute('data-quick')
+const touch=navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches
+const scene=$('scene') as HTMLCanvasElement
+const renderer=(()=>{
+ try{return new WebGLRenderer({canvas:scene,antialias:false,powerPreference:'high-performance'})}
+ catch(e){window.dispatchEvent(new Event('chapter:graphics-error'));throw e}
+})()
+const camera=new PerspectiveCamera(60,1,.06,1800)
+const ink=new OutlineCompositePass(renderer,2,2,touch?0:2,quick?.66:touch?.8:1)
+ink.config.lineWidth=1.1;ink.config.outlineOpacity=.73
+function resize(){
+ const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,quick?1:touch?1.55:2,Math.sqrt(2350000/(w*h)))
+ renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);camera.aspect=w/h
+ camera.fov=w<h?70:58;camera.updateProjectionMatrix();ink.resize(Math.round(w*dpr),Math.round(h*dpr))
 }
-addEventListener('resize', resize); resize()
-
-const world = new World()
-const sound = new Sound()
-
-// ------------------------------------------------------------------ state
-const S = {
-  started: false, paused: false, over: false,
-  pos: new Vector3(), vel: new Vector3(), yaw: Math.PI, camYaw: 0, camPitch: .2, dragT: 0,
-  oil: .72, lit: 0, hits: 0, time: 0,
-  crouch: false, pouring: 0, pourTarget: -1 as number, refill: 0,
-  knocked: 0, shake: 0,
-  shot: { phase: 'idle' as 'idle' | 'fuse' | 'fired', t: 0, next: 9999, count: 0 },
-  lowSaid: false,
+resize();window.addEventListener('resize',resize)
+const world=new World(),sound=new Sound()
+await world.load()
+const city=new City(world)
+let r=new Run()
+let mode:'cover'|'intro'|'run'|'outro'='cover'
+let modal='',page=0,first=false,tick=0,elapsed=0,seg=0,last=performance.now(),msgTime=0,voiceTime=0
+let queued:Cue|null=null
+let cue:Cue|null=null,anim='',activity='',letter=''
+let heading=0,pitch=.12,until=0,shake=0
+let checkpoint=''
+const savedKey='lampkeeper.chapter.v1'
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+const keys=new Set<string>(),stick={x:0,z:0,id:-1}
+const held=new Set<string>(),pressed=new Set<string>()
+const camAim=new Vector3(),camPos=new Vector3()
+const roman=['I','II','III','IV','V']
+const status=()=>r.trial?t('Practice','试段'):t('Watch','守夜')
+const data=(id:string)=>document.querySelector<HTMLElement>('[data-do="'+id+'"]')!
+const mini=$('chart').querySelector('canvas')!
+function stash(){
+ if(r.trial)return
+ checkpoint=JSON.stringify(r)
+ try{localStorage.setItem(savedKey,checkpoint)}catch{}
 }
-;(window as any).__lk = { world, S, camera }
-
-// ------------------------------------------------------------------ subtitles (Greek original + translation)
-let subTimer = 0
-function say(id: LineId, dur = 3.6) {
-  const L = LINES[id]; $('#sub .orig').textContent = L.gr; $('#sub .tr').textContent = lang === 'zh' ? L.zh : L.en
-  $('#sub').classList.add('on'); subTimer = dur
+function saved(){
+ try{
+  const v=JSON.parse(localStorage.getItem(savedKey)||'null')
+  if(v&&[0,1,2,3,4].includes(v.stage)&&v.left>0&&Number.isFinite(v.d)&&!v.outcome)return Object.assign(new Run(),v) as Run
+ }catch{}
+ return null
 }
-function prompt(text: string | null) { const p = $('#prompt'); if (text) { p.textContent = text; p.classList.add('on') } else p.classList.remove('on') }
-
-// ------------------------------------------------------------------ input
-const keys = new Set<string>()
-addEventListener('keydown', e => {
-  keys.add(e.code)
-  if (e.code === 'KeyM') toggleMap()
-  if (e.code === 'Escape' && !$('#bigmap').hidden) toggleMap(false)
+function paintText(){
+ document.documentElement.lang=zh()?'zh-CN':'en'
+ $('kicker').textContent=t('IV　·　Constantinople','第四章　·　君士坦丁堡')
+ $('home').textContent=t('‹ Chapters','‹ 章节')
+ $('front').querySelector('h1')!.textContent=t('The Lamp Keeper','守灯人')
+ $('lead').innerHTML=t('Six lamps. One last night.<br>Who will sail with you at dawn?','城破前的最后一夜，守住六盏灯。<br>黎明时分，谁能与你一起登船？')
+ for(const [id,en,cn] of [['lang','中文','English'],['start','Take the lamp','提灯出发'],['resume','Resume','续玩'],['select','Scenes','分段试玩'],['audio','Sound test','试听'],['album','Archive','史料'],['skip','Skip ›','跳过 ›']])data(id).textContent=t(en,cn)
+ data('resume').hidden=!saved()
+ $('fold').textContent=t('Cover','遮灯');$('jump').textContent=t('Jump','跳跃');$('bag').textContent=t('Bag','行囊')
+ $('oilLabel').textContent=t('Oil','灯油');$('stLabel').textContent=t('Stride','体力')
+ $('tips').textContent=touch?t('Left thumb to move. Drag to look.','左拇指移动 · 拖动画面转头'):t('WASD  Move   ·   Shift  Run   ·   Space  Jump   ·   C  Cover   ·   E  Act   ·   M  Map   ·   V  View','WASD 移动　Shift 跑　空格 跳跃　C 遮灯　E 互动　M 地图　V 视角')
+ $('view').textContent=first?t('Third','第三人称'):t('First','第一人称')
+}
+function say(id:Cue){
+ cue=id;const [,a,b,c]=lines[id];$('sub').hidden=false
+ $('sub').children[0].textContent=a;$('sub').children[1].textContent=zh()?b:c
+ voiceTime=clamp(a.length*.072+1.25,3.45,6.2)
+ void sound.say(id).then(duration=>{if(cue===id&&duration)voiceTime=Math.max(voiceTime,duration+.3)})
+}
+function clearVoice(){queued=null;cue=null;voiceTime=0;$('sub').hidden=true;sound.stop()}
+function resetInput(){
+ keys.clear();held.clear();pressed.clear();stick.id=-1;stick.x=stick.z=0
+ $('stick').querySelector('i')!.style.transform=''
+ document.querySelectorAll('.pressed').forEach(n=>n.classList.remove('pressed'))
+}
+function change(next:typeof mode){
+ mode=next;elapsed=0;modal='';msgTime=0;activity='';resetInput()
+ $('front').hidden=next!=='cover';$('play').hidden=next!=='run'
+ $('overlay').hidden=$('challenge').hidden=$('message').hidden=true
+ $('skip').hidden=next!=='intro'&&next!=='outro'
+ document.body.classList.remove('ending','busy')
+ clearVoice();paintText()
+ heading=0;pitch=.12;until=0;reverse=false;drag=null
+}
+function begin(stage:Stage,resume=false,practice=false,restart=false){
+ sound.start();r=restart&&checkpoint?Object.assign(new Run(),JSON.parse(checkpoint)):resume?saved()||new Run():new Run(stage)
+ r.trial=practice||r.trial;first=false;seg=0
+ stash()
+ r.events.length=0;r.cue=null;r.notices.length=0
+ if(!r.stage&&!resume&&!practice){change('intro');say('moon')}
+ else{change('run');say(opening[r.stage])}
+}
+function skip(){
+ if(mode==='intro'){change('run');say('task')}
+ if(mode==='outro'){clearVoice();$('skip').hidden=true;popup('end')}
+}
+function home(){
+ r=new Run();first=false;change('cover');sound.stage=0
+}
+const action=(k:string,txt:string)=>button(k,txt,'gold')
+function popup(id:string,n=0){
+ modal=id;page=n;resetInput();$('overlay').hidden=!id
+ document.body.classList.toggle('ending',id==='end')
+ if(!id){if(mode==='run'&&cue&&voiceTime>0)$('sub').hidden=false;return}
+ $('sub').hidden=true
+ if(id!=='choice'&&id!=='end')clearVoice()
+ let title='',body='',actions='',cap='IV　/　1453'
+ const back=button('back',t('Back','返回'))
+ if(id==='pause'){
+  title=pair(titles[r.stage]);cap=status()+'　'+roman[r.stage]
+  body='<p>'+t('Push the stick to the edge to run. Hold Cover to crouch and shelter the lamp. Jump at the pale deck marks. The ship leaves when time expires.','摇杆推到边缘可跑。按住遮灯蹲下护火，甲板浅色标记处起跳。倒计时归零，船就会离开。')+'</p>'+
+  button('lang',zh()?'English':'中文')+button('mute',sound.muted?t('Sound on','开启声音'):t('Mute','静音'))+button('map',t('Map','地图'))+button('satchel',t('Satchel','行囊'))
+  actions=action('back',t('Continue','继续'))+button('retry',t('Restart leg','重试本段'))+button('home',t('Title','回到标题'))
+ }
+ if(id==='map'){
+  const p=r.point
+  title=pair(titles[r.stage]);cap=roman[r.stage]+'　/　'+Math.round(r.d)+' m'
+  body='<canvas id="atlas" width="640" height="210"></canvas><p>'+t('White · you　 Gold · goal　 Teal · oil','白 · 你　金 · 目标　青 · 灯油')+'<br>'+pair([p.name,p.en])+'　'+Math.round(p.d)+' m</p>'+items(r).map(([,label],j)=>button('item'+j,label)).join('')
+  actions=action('back',t('Return','返回现场'))
+ }
+ if(id==='satchel'){title=t('Lamp keeper’s satchel','守灯人的行囊');body=bag(r,n);actions=button('map',t('Full map','展开地图'))+action('back',t('Return','返回现场'))}
+ if(id==='select'){
+  title=t('Try a scene','分段试玩')
+  body='<p>'+t('Practice has its own clock and does not replace a saved journey.','试段会带上前面取得的道具，不会覆盖正篇进度。')+'</p>'+titles.map((name,j)=>button('leg'+j,'<i>'+roman[j]+'</i>'+pair(name)+'<small>'+pair([['巡灯补墙','跳船送信','应和点灯','鼓点运水','小门逃亡'][j],['Lamplight','Leaps','Hymns','Drums','Escape'][j]])+'　›</small>','route')).join('')
+  actions=back
+ }
+ if(id==='choice'){
+  const [a,b,y,no]=choice(r);title=a;body='<p>'+b+'</p>'+(cue?'<small>'+lines[cue][1]+'<br>'+lines[cue][zh()?2:3]+'</small>':'')
+  actions=action('yes',y)+button('no',no)
+ }
+ if(id==='end'){
+  ;[title,body]=result(r);cap=status()+'　·　29 V 1453'
+  actions=action('album',t('Afterword','幕后故事'))+button('retry',t('Retry','重试本段'))+button('home',t('Title','回到标题'))
+ }
+ if(id==='album'){
+  ;[title,body]=album(n);cap=t('Archive','幕后故事')+'　'+(n+1)+' / 3'
+  actions=button('prev','‹ '+t('Previous','上一页'))+button('next',t('Next','下一页')+' ›')+back
+ }
+ $('leaf').innerHTML='<div class="caption">'+cap+'</div><h2>'+title+'</h2>'+body+'<div class="actions">'+actions+'</div>'
+ $('leaf').scrollTop=0
+ if(id==='map')drawMap($('atlas') as HTMLCanvasElement,r,true)
+}
+function command(id:string){
+ if(!id)return
+ if(id==='lang'){selectLanguage(zh()?'en':'zh');paintText();if(cue)$('sub').children[1].textContent=lines[cue][zh()?2:3];if(r.activity)showActivity(r);if(modal)popup(modal,page)}
+ if(id==='start')begin(0)
+ if(id==='select'||id==='album'||id==='pause'||id==='map'||id==='satchel')popup(id)
+ if(id==='mute'){sound.toggle();popup('pause')}
+ if(id==='audio'){sound.start();if(sound.muted)sound.toggle();sound.chime();say('name')}
+ if(id==='turn'&&r.stage===1&&!r.activity&&!r.air){
+  reverse=!reverse;heading=0;drag=null;r.yaw=reverse?Math.PI:0;resetInput()
+ }
+ if(id==='view'){first=!first;paintText();heading=0}
+ if(id==='skip')skip()
+ if(id==='resume')begin(0,true)
+ if(id==='retry')begin(r.stage,!r.trial,r.trial,!r.trial)
+ if(id==='home')home()
+ if(id==='prev'||id==='next')popup('album',(page+(id==='prev'?2:1))%3)
+ if(id.startsWith('leg'))begin(+id.slice(3) as Stage,false,true)
+ if(id.startsWith('item'))popup('satchel',+id.slice(4))
+ if(id==='yes'||id==='no'){clearVoice();r.choose(id==='yes');popup('')}
+ if(id==='back'){if(modal==='album'&&mode==='outro')popup('end');else popup('')}
+}
+document.addEventListener('click',e=>{
+ const target=(e.target as HTMLElement).closest<HTMLElement>('[data-do]')
+ if(target)command(target.dataset.do!)
 })
-addEventListener('keyup', e => keys.delete(e.code))
-const stick = { x: 0, y: 0, id: -1 }
-const pad = $('#pad'), knob = $('#pad i')
-pad.addEventListener('pointerdown', e => { stick.id = e.pointerId; pad.setPointerCapture(e.pointerId); moveStick(e) })
-pad.addEventListener('pointermove', e => { if (e.pointerId === stick.id) moveStick(e) })
-const endStick = (e: PointerEvent) => { if (e.pointerId === stick.id) { stick.id = -1; stick.x = stick.y = 0; knob.style.transform = '' } }
-pad.addEventListener('pointerup', endStick); pad.addEventListener('pointercancel', endStick)
-function moveStick(e: PointerEvent) {
-  const r = pad.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2)
-  const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m }
-  stick.x = x; stick.y = y; knob.style.transform = `translate(${x * 40}px, ${y * 40}px)`
+function pause(){
+ if(mode==='intro'){skip();return}
+ if(mode==='cover'&&modal){popup('');return}
+ if(mode!=='run'||r.choice)return
+ if(modal)popup('')
+ else popup('pause')
 }
-const hold = { act: false, duck: false }
-for (const [id, k] of [['#b-act', 'act'], ['#b-duck', 'duck']] as const) {
-  const b = $(id)
-  b.addEventListener('pointerdown', e => { e.preventDefault(); hold[k] = true; b.setPointerCapture(e.pointerId) })
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { hold[k] = false })
-}
-$('#b-map').addEventListener('click', () => toggleMap())
-// drag to look (anywhere on the canvas)
-let look = { id: -1, x: 0, y: 0 }
-canvas.addEventListener('pointerdown', e => { look = { id: e.pointerId, x: e.clientX, y: e.clientY } })
-addEventListener('pointermove', e => {
-  if (e.pointerId !== look.id) return
-  S.camYaw -= (e.clientX - look.x) * .006; S.camPitch = MathUtils.clamp(S.camPitch + (e.clientY - look.y) * .004, -.05, .75)
-  look.x = e.clientX; look.y = e.clientY; S.dragT = 2.5
+window.addEventListener('keydown',e=>{
+ if(e.code==='Escape'){pause();return}
+ if(mode==='intro'||mode==='outro'){if(!modal&&['Space','Enter'].includes(e.code)){e.preventDefault();skip()}return}
+ if(e.code==='Enter'&&e.target instanceof HTMLButtonElement)return
+ if(mode==='cover'&&!modal&&e.code==='Enter'){e.preventDefault();begin(0);return}
+ if(mode!=='run'||r.choice||e.repeat)return
+ if((e.code==='KeyM'||e.code==='KeyB')){const id=e.code==='KeyM'?'map':'satchel';popup(modal===id?'':id);return}
+ if(modal)return
+ if(e.code==='KeyX'){command('turn');return}
+ if(e.code==='KeyV'){command('view');return}
+ if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyE'].includes(e.code))e.preventDefault()
+ keys.add(e.code)
+ if(e.code==='KeyE')pressed.add('hand')
+ if(e.code==='Space')pressed.add('jump')
 })
-addEventListener('pointerup', e => { if (e.pointerId === look.id) look.id = -1 })
-
-// ------------------------------------------------------------------ HUD
-function applyLang() {
-  document.querySelectorAll<HTMLElement>('[data-t]').forEach(el => { const k = el.dataset.t === 'keys' && coarse ? 'keysTouch' : el.dataset.t; el.textContent = t(k as any) })
-  document.querySelectorAll<HTMLElement>('[data-lang]').forEach(el => el.classList.toggle('on', el.dataset.lang === lang))
-  $('#b-act').textContent = '✋ ' + t('act'); $('#b-duck').textContent = t('duck'); $('#b-map').textContent = t('map')
-  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
-  legend(); hud()
+window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('blur',resetInput)
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='run'&&!modal&&!r.choice)popup('pause')})
+const pad=$('stick')
+function moveThumb(e:PointerEvent){
+ const rect=pad.getBoundingClientRect(),x=(e.clientX-rect.left-rect.width*.5)/(.36*rect.width),z=(rect.top+rect.height*.5-e.clientY)/(.36*rect.height)
+ const ratio=Math.max(1,Math.hypot(x,z));stick.x=x/ratio;stick.z=z/ratio
+ pad.querySelector('i')!.style.transform='translate('+stick.x*.31*rect.width+'px,'+(-stick.z*.31*rect.height)+'px)'
 }
-document.querySelectorAll<HTMLElement>('[data-lang]').forEach(el => el.addEventListener('click', () => { setLang(el.dataset.lang as any); applyLang() }))
-const JUG = '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe2b0" stroke-width="1.6"><path d="M9 3h6M10 3v3q-5 3-4 9 1 5 6 6 5-1 6-6 1-6-4-9V3"/><path d="M16 9q3 0 3 3t-3 3"/></svg>'
-const LETTER = '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe2b0" stroke-width="1.6"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg>'
-function hud() {
-  $('#goal-text').textContent = S.shot.phase === 'fuse' ? t('goalCover') : tf('goal', S.lit, world.lamps.length || 6)
-  $('#oil-fill').style.width = `${Math.round(S.oil * 100)}%`
-  $('#oil-pct').textContent = tf('oilPct', Math.round(S.oil * 100))
-  $('#oil-flame').style.transform = `scale(${.45 + S.oil * .65})`
-  $('#pouch').innerHTML = `<div class="slot" title="${t('jug')}">${JUG}<sub>${Math.round(S.oil * 100)}%</sub></div><div class="slot empty" title="${t('letter')}">${LETTER}</div>`
+pad.onpointerdown=e=>{e.preventDefault();stick.id=e.pointerId;pad.setPointerCapture(e.pointerId);moveThumb(e)}
+pad.onpointermove=e=>{if(stick.id===e.pointerId)moveThumb(e)}
+pad.onlostpointercapture=e=>{if(e.pointerId===stick.id){stick.id=-1;stick.x=stick.z=0;pad.querySelector('i')!.style.transform=''}}
+for(const k of ['hand','fold','jump','challenge']){
+ const el=$(k),key=k==='challenge'?'hand':k
+ el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);held.add(key);pressed.add(key);el.classList.add('pressed')}
+ el.onlostpointercapture=()=>{held.delete(key);el.classList.remove('pressed')}
 }
-
-// ------------------------------------------------------------------ map (minimap + full map)
-const mini = $<HTMLCanvasElement>('#map'), big = $<HTMLCanvasElement>('#bigmap-c')
-function drawMap(c: HTMLCanvasElement, full: boolean) {
-  const g = c.getContext('2d')!; const W = c.width, H = c.height; g.clearRect(0, 0, W, H)
-  g.fillStyle = '#f3e6cc'; g.fillRect(0, 0, W, H)
-  const L = world.layout; if (!L) return
-  // map space: x across (west left), z along the wall (forward = up)
-  const span = full ? 160 : 46, cz = full ? -75 : S.pos.z, cx = full ? -6 : S.pos.x - 4
-  const k = H / span, X = (x: number) => W / 2 + (x - cx) * k, Y = (z: number) => H / 2 + (z - cz) * k
-  g.save()
-  if (!full) { g.beginPath(); g.arc(W / 2, H / 2, W / 2 - 2, 0, Math.PI * 2); g.clip() }
-  g.fillStyle = '#7f8fa8'; g.fillRect(X(-38), 0, X(-24) - X(-38), H)                                  // moat
-  g.fillStyle = '#d9c7a3'; g.fillRect(X(-20), 0, X(-17) - X(-20), H)                                  // outer wall
-  g.fillStyle = '#e8dcc0'; g.fillRect(X(-3), 0, X(3) - X(-3), H)                                      // inner wall walk
-  g.strokeStyle = '#231a24'; g.lineWidth = full ? 2 : 1.5; g.strokeRect(X(-3), -5, X(3) - X(-3), H + 10); g.strokeRect(X(-20), -5, X(-17) - X(-20), H + 10)
-  for (const tw of L.towers) { const z0 = -tw.y1, z1 = -tw.y0; g.fillStyle = '#c9b28e'; g.fillRect(X(-8.5), Y(z0), X(3.6) - X(-8.5), Y(z1) - Y(z0)); g.strokeRect(X(-8.5), Y(z0), X(3.6) - X(-8.5), Y(z1) - Y(z0)) }
-  // breach
-  g.strokeStyle = '#b4553f'; g.lineWidth = full ? 4 : 3; g.beginPath()
-  for (let z = -L.breach.y0; z >= -L.breach.y1; z -= 1.5) g.lineTo(X(-18.5 + ((z * 7) % 2)), Y(z))
-  g.stroke()
-  // jars + lamps
-  for (const j of world.jars) { g.fillStyle = '#b8643a'; g.beginPath(); g.arc(X(j.pos.x), Y(j.pos.z), full ? 9 : 6, 0, 7); g.fill(); g.stroke() }
-  for (const l of world.lamps) {
-    g.beginPath(); g.arc(X(l.pos.x), Y(l.pos.z), full ? 9 : 6, 0, 7)
-    if (l.lit) { g.fillStyle = '#f3b45a'; g.shadowColor = '#ff9a2a'; g.shadowBlur = 10; g.fill(); g.shadowBlur = 0 } else { g.fillStyle = '#f3e6cc'; g.fill() }
-    g.strokeStyle = '#231a24'; g.lineWidth = 2; g.stroke()
-  }
-  // the bombard's direction (west)
-  g.fillStyle = '#8b3a22'; g.font = `${full ? 22 : 15}px serif`; g.fillText('✹', 6, Y(world.gunPos.z) + 6)
-  // Irene
-  g.save(); g.translate(X(S.pos.x), Y(S.pos.z)); g.rotate(-S.yaw + Math.PI)
-  g.fillStyle = '#2b5b8a'; g.beginPath(); g.moveTo(0, -(full ? 14 : 10)); g.lineTo(full ? 9 : 6, full ? 9 : 6); g.lineTo(-(full ? 9 : 6), full ? 9 : 6); g.closePath(); g.fill(); g.strokeStyle = '#fff'; g.stroke()
-  g.restore(); g.restore()
-}
-function legend() {
-  $('#legend').innerHTML = [
-    ['#2b5b8a', 'legendYou'], ['#f3b45a', 'legendLit'], ['#f3e6cc', 'legendDark'], ['#b8643a', 'legendJar'], ['#c9b28e', 'legendTower'], ['#b4553f', 'legendBreach'], ['#8b3a22', 'legendGun'],
-  ].map(([c, k]) => `<li><b style="background:${c}"></b>${t(k as any)}</li>`).join('')
-}
-function toggleMap(on?: boolean) {
-  if (!S.started || S.over) return
-  const el = $('#bigmap'); const show = on ?? el.hidden
-  el.hidden = !show; S.paused = show
-  if (show) drawMap(big, true)
-}
-mini.addEventListener('click', () => toggleMap(true))
-$('#bigmap-close').addEventListener('click', () => toggleMap(false))
-
-// ------------------------------------------------------------------ collision
-type Circle = { x: number; z: number; r: number }
-let circles: Circle[] = []
-function inTower(z: number) { return world.layout.towers.some(tw => -z > tw.y0 - .2 && -z < tw.y1 + .2) }
-function collide(p: Vector3) {
-  const L = world.layout
-  let x0 = L.walkX[0], x1 = L.walkX[1]
-  if (inTower(p.z)) { x0 = -1.65; x1 = 1.85 }
-  p.x = MathUtils.clamp(p.x, x0, x1); p.z = MathUtils.clamp(p.z, -L.length + 1, -1)
-  for (const c of circles) {
-    const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + .32
-    if (d < m && d > 1e-4) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m }
-  }
-}
-
-// ------------------------------------------------------------------ animation blending
-let current = ''
-function play(name: string, fade = .25) {
-  if (current === name) return
-  const a = world.actions[name]; if (!a) return
-  a.reset().setEffectiveWeight(1).fadeIn(fade).play()
-  if (current && world.actions[current]) world.actions[current].fadeOut(fade)
-  current = name
-}
-
-// ------------------------------------------------------------------ the bombard
-function scheduleShot(delay: number) { S.shot.next = S.time + delay }
-function updateShot(dt: number) {
-  const sh = S.shot
-  if (sh.phase === 'idle' && S.time >= sh.next) {
-    sh.phase = 'fuse'; sh.t = 0; sound.fuse(); say('warn', 3); $('#warn').textContent = t('incoming'); $('#warn').classList.add('on'); hud()
-  }
-  if (sh.phase === 'fuse') {
-    sh.t += dt
-    const fm = world.flash.material as any; fm.opacity = .15 + .15 * Math.sin(sh.t * 18)          // the fuse glimmers in the camp
-    if (sh.t >= 3.2) {
-      sh.phase = 'fired'; sh.t = 0; fm.opacity = 1; world.moon.intensity = 4; sound.boom(world.gunPos.distanceTo(S.pos))
-      $('#warn').classList.remove('on')
-    }
-  } else if (sh.phase === 'fired') {
-    sh.t += dt
-    const fm = world.flash.material as any; fm.opacity = Math.max(0, 1 - sh.t * 1.6); world.moon.intensity = .9 + Math.max(0, 3 - sh.t * 6)
-    if (sh.t >= .55 && sh.t - dt < .55) {
-      const L = world.layout; const at = B(-18.5, (L.breach.y0 + L.breach.y1) / 2 + (Math.random() - .5) * 6, 4)
-      world.impact(at); S.shake = Math.max(.5, 1.4 - at.distanceTo(S.pos) / 70)
-      const safe = (S.crouch && S.pos.x < -1.2) || inTower(S.pos.z)
-      if (!safe) { S.knocked = 1.6; S.hits++; S.oil = Math.max(0, S.oil - .15); sound.thud(); say('hit', 3); hud() }
-      else say('safe', 2.6)
-    }
-    if (sh.t >= 3.6 && sh.t - dt < 3.6) say('breach', 3.4)
-    if (sh.t > 4) { sh.phase = 'idle'; sh.count++; scheduleShot(30 + Math.random() * 10); hud() }
-  }
-}
-
-// ------------------------------------------------------------------ main loop
-let last = performance.now(), T = 0
-const tmpQ = new Quaternion(), camTarget = new Vector3(), camPos = new Vector3()
-function frame(now: number) {
-  requestAnimationFrame(frame)
-  let dt = Math.min(.05, (now - last) / 1000); last = now
-  if (!world.layout) return
-  if (S.paused) dt = 0
-  T += dt
-  if (S.started && !S.over) { S.time += dt; step(dt) } else idleCam(dt)
-  const cam = camera.position
-  world.update(dt, T, cam, camera.quaternion)
-  if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) $('#sub').classList.remove('on') }
-  if ((T * 10 | 0) % 2 === 0) drawMap(mini, false)
-  outline.render(renderer, world.scene, { camera, fogDensity: .0042, whiteout: 0, saturation: 1.04, twilightTint: new Color(1, .97, 1.02), time: T })
-}
-
-function idleCam(dt: number) {   // title screen: slow drift along the walls towards the first tower and the moon
-  const a = T * .05
-  camera.position.copy(B(6 + Math.sin(a) * 4, 4 + T * .6 % 40, 19 + Math.sin(a * .7) * 1.5))
-  camera.lookAt(B(-30, 40, 13))
-}
-
-function step(dt: number) {
-  const L = world.layout
-  // ---- input -> desired move in camera space
-  let ix = 0, iz = 0
-  if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1
-  if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1
-  if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1
-  if (stick.id >= 0) { ix = stick.x; iz = -stick.y }
-  const mag = Math.min(1, Math.hypot(ix, iz))
-  const running = keys.has('ShiftLeft') || keys.has('ShiftRight') || (stick.id >= 0 && mag > .92)
-  S.crouch = keys.has('KeyC') || hold.duck || keys.has('ControlLeft')
-  const acting = keys.has('KeyE') || keys.has('Space') || hold.act
-  const busy = S.knocked > 0 || S.pouring > 0 || S.refill > 0
-  const speed = busy ? 0 : S.crouch ? .9 : running ? 4.6 : 2.4
-  const fx = -Math.sin(S.camYaw), fz = -Math.cos(S.camYaw), rx = -fz, rz = fx
-  const want = new Vector3((fx * iz + rx * ix) * speed, 0, (fz * iz + rz * ix) * speed)
-  if (mag > 1) want.multiplyScalar(1 / mag)
-  S.vel.lerp(want, 1 - Math.exp(-dt * 10))
-  S.pos.addScaledVector(S.vel, dt); collide(S.pos); S.pos.y = L.walkZ
-  const sp = Math.hypot(S.vel.x, S.vel.z)
-  if (sp > .2) { const target = Math.atan2(-S.vel.x, -S.vel.z); S.yaw += Math.atan2(Math.sin(target - S.yaw), Math.cos(target - S.yaw)) * (1 - Math.exp(-dt * 10)) }
-  world.irene.position.copy(S.pos); world.irene.rotation.y = S.yaw
-
-  // ---- oil: Irene's own lamp burns slowly; its light reach follows the oil
-  S.oil = Math.max(0, S.oil - dt * .0035)
-  world.ireneLight.range = 3.5 + S.oil * 6; world.ireneLight.intensity = .35 + S.oil * .7
-  if (world.ireneHand) { world.ireneHand.getWorldPosition(world.ireneLight.pos); world.ireneLight.pos.y += .12; world.ireneHalo.position.copy(world.ireneLight.pos); world.ireneLight.pos.y += .6; world.ireneLight.pos.x -= Math.sin(S.yaw) * .9; world.ireneLight.pos.z -= Math.cos(S.yaw) * .9 }
-  ;(world.ireneHalo.material as any).opacity = S.crouch ? .1 : .25 + S.oil * .4        // the cloak hides the flame when taking cover
-  if (S.oil < .2 && !S.lowSaid) { S.lowSaid = true; say('low', 3) }
-  if (S.oil > .3) S.lowSaid = false
-
-  // ---- defenders speak when Irene passes (once each)
-  for (const n of world.npcs) if (n.bark && !n.said && Math.hypot(n.pos.x - S.pos.x, n.pos.z - S.pos.z) < 3.4 && subTimer <= 0) { n.said = true; say(n.bark, 4) }
-
-  // ---- interactions: nearest dark lamp or oil jar
-  let p: string | null = null
-  const lamp = world.lamps.filter(l => !l.lit).map(l => ({ l, d: Math.hypot(l.pos.x - S.pos.x, l.pos.z - S.pos.z) })).sort((a, b) => a.d - b.d)[0]
-  const jar = world.jars.map(j => ({ j, d: Math.hypot(j.pos.x - S.pos.x, j.pos.z - S.pos.z) })).sort((a, b) => a.d - b.d)[0]
-  if (S.pouring > 0) {
-    S.pouring -= dt
-    if (S.pouring <= 0) {
-      const l = world.lamps[S.pourTarget]; l.lit = true; l.flame.visible = true; l.light.on = true; l.light.intensity = 2.4; (l.halo.material as any).opacity = .85
-      S.oil = Math.max(0, S.oil - .12); S.lit++; sound.ignite(); hud()
-      if (S.lit === 1) say('lit1', 2.6)
-      if (S.lit === 2 && S.shot.next > S.time + 6) scheduleShot(5)
-      if (S.lit === world.lamps.length) finish()
-    }
-  } else if (S.refill > 0) {
-    S.refill -= dt; S.oil = Math.min(1, S.oil + dt * .45)
-    if (S.refill <= 0) { say('jar', 2.2); hud() }
-  } else if (lamp && lamp.d < 1.9) {
-    if (S.oil < .12) p = t('noOil')
-    else {
-      p = coarse ? t('pourTouch') : t('pour')
-      if (acting && !busy) { S.pouring = 1.25; S.pourTarget = world.lamps.indexOf(lamp.l); sound.pour(); S.yaw = Math.atan2(-(lamp.l.pos.x - S.pos.x), -(lamp.l.pos.z - S.pos.z)); world.actions.pour?.reset().play() }
-    }
-  } else if (jar && jar.d < 1.6 && S.oil < .97) {
-    p = coarse ? t('refillTouch') : t('refill')
-    if (acting && !busy) { S.refill = 1.4; sound.pour() }
-  }
-  prompt(S.shot.phase === 'fuse' ? null : p)
-  $('#b-act').classList.toggle('hot', !!p)
-  $('#b-duck').classList.toggle('hot', S.shot.phase === 'fuse')
-
-  // ---- animation state
-  if (S.knocked > 0) { S.knocked -= dt; play('crouch', .1) }
-  else if (S.pouring > 0) { if (current !== 'pour') { world.actions[current]?.fadeOut(.2); current = 'pour'; world.actions.pour?.reset().fadeIn(.2).play() } }
-  else if (S.crouch) play('crouch', .15)
-  else if (sp > 3.2) play('run')
-  else if (sp > .3) play('walk')
-  else play('idle', .4)
-  if (world.actions.walk) world.actions.walk.timeScale = MathUtils.clamp(sp / 2.4, .6, 1.4)
-  if (world.actions.run) world.actions.run.timeScale = MathUtils.clamp(sp / 4.6, .8, 1.2)
-
-  updateShot(dt)
-  if (S.time > 55 && S.shot.next > 9000) scheduleShot(2)
-  sound.update(dt, Math.min(...world.fires.map(f => f.pos.distanceTo(S.pos))), sp, sp > 3.2)
-
-  // ---- camera: behind and above, eases behind Irene when walking; drag to orbit
-  S.dragT -= dt
-  if (S.dragT <= 0 && sp > .5) S.camYaw += Math.atan2(Math.sin(S.yaw - S.camYaw), Math.cos(S.yaw - S.camYaw)) * (1 - Math.exp(-dt * 1.6))
-  const tower = inTower(S.pos.z)
-  const dist = tower ? 2.4 : S.crouch ? 3.6 : 5.4, h = tower ? 1.3 : 2.5 + S.camPitch * 4
-  camPos.set(S.pos.x + Math.sin(S.camYaw) * dist, S.pos.y + h, S.pos.z + Math.cos(S.camYaw) * dist)
-  // keep the camera over the walkway (never inside masonry)
-  const cx0 = tower || inTower(camPos.z) ? -1.6 : -2.15, cx1 = tower || inTower(camPos.z) ? 1.8 : 2.4
-  camPos.x = MathUtils.clamp(camPos.x, cx0, cx1); camPos.y = Math.max(camPos.y, S.pos.y + .9)
-  if (inTower(camPos.z) || tower) camPos.y = Math.min(camPos.y, S.pos.y + 2.9)
-  camera.position.lerp(camPos, 1 - Math.exp(-dt * 8))
-  if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt * .9); camera.position.add(new Vector3((Math.random() - .5), (Math.random() - .5), (Math.random() - .5)).multiplyScalar(S.shake * .25)) }
-  camTarget.set(S.pos.x, S.pos.y + (tower ? 1.25 : 1.05), S.pos.z)
-  camera.lookAt(camTarget)
-}
-
-function finish() {
-  S.over = true; say('end', 5); sound.chime()
-  setTimeout(() => { $('#end-body').innerHTML = tf('end', S.lit, S.hits, Math.round(S.time)); $('#end').hidden = false }, 3200)
-}
-
-// ------------------------------------------------------------------ boot
-$('#start').addEventListener('click', () => begin())
-$('#again').addEventListener('click', () => location.reload())
-function begin() {
-  if (S.started) return
-  sound.start(); $('#title').hidden = true; S.started = true
-  say('omen', 4.5); setTimeout(() => say('task', 4), 4800)
-  hud()
-}
-applyLang()
-world.load('/lampkeeper/').then(() => {
-  const L = world.layout
-  circles = L.props.filter(p => p.kind !== 'breach-work').map(p => ({ x: p.x, z: -p.y, r: p.kind === 'spears' ? .35 : p.kind === 'brazier' ? .45 : .55 }))
-  for (const j of world.jars) circles.push({ x: j.pos.x, z: j.pos.z, r: .4 })
-  for (const n of world.npcs) if (Math.abs(n.pos.y - L.walkZ) < 1) circles.push({ x: n.pos.x, z: n.pos.z, r: .42 })
-  S.pos.copy(B(.4, 2.5, L.walkZ)); S.yaw = 0; S.camYaw = 0
-  world.irene.position.copy(S.pos); play('idle', 0)
-  hud(); legend()
-  // capture hooks for screenshots: ?play&at=<blender y>&yaw=<rad>&pitch=<p>
-  if (params.has('play')) {
-    begin(); const at = Number(params.get('at') || 2.5); S.pos.copy(B(Number(params.get('x') || .4), at, L.walkZ))
-    S.camYaw = Number(params.get('yaw') || 0); S.camPitch = Number(params.get('pitch') || .2); S.dragT = 999
-    camera.position.set(S.pos.x + Math.sin(S.camYaw) * 4.4, S.pos.y + 2.4, S.pos.z + Math.cos(S.camYaw) * 4.4)
-    if (params.has('lit')) for (let i = 0; i < Number(params.get('lit')); i++) { const l = world.lamps[i]; l.lit = true; l.flame.visible = true; l.light.on = true; l.light.intensity = 2.4; (l.halo.material as any).opacity = .85; S.lit++ }
-    if (params.has('fire')) scheduleShot(Number(params.get('fire')))
-    hud()
-  }
-  ;(window as any).__lkReady = true
+let drag:PointerEvent|null=null
+$('play').addEventListener('pointerdown',e=>{if(e.target===$('play')&&!r.activity){drag=e;$('play').setPointerCapture(e.pointerId)}})
+$('play').addEventListener('pointermove',e=>{
+ if(!drag||drag.pointerId!==e.pointerId)return
+ heading=clamp(heading-(e.clientX-drag.clientX)*.005,-1.24,1.24)
+ pitch=clamp(pitch+(e.clientY-drag.clientY)*.002,-.22,.4);drag=e;until=2.8
 })
-requestAnimationFrame(frame)
+$('play').addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.pointerId)drag=null})
+function hud(dt:number){
+ const p=r.point,a=r.nearby,dist=p.d-r.d
+ const title=pair(titles[r.stage])
+ $('where').textContent=roman[r.stage]+' · '+title+(r.trial?' ◇':'')
+ $('oil').style.transform='scaleX('+r.oil/100+')';$('sta').style.transform='scaleX('+r.energy/100+')'
+ const time=stamp(Math.ceil(r.left))
+ if(letter!==time||!$('watch').innerHTML){$('watch').innerHTML='<small>'+t('Dawn','离天亮')+'</small>'+time;letter=time}
+ $('watch').classList.toggle('late',r.left<60)
+ const onBoat=crossing(r.d)
+ const dock=r.stage===1&&onBoat>=0&&(reverse?onBoat>0&&onBoat<7:onBoat<6)&&Math.abs(boats[onBoat][reverse?0:1]-r.d)<3.35
+ $('turn').hidden=r.stage!==1
+ $('turn').textContent=(reverse?t('Face port','转向港口'):t('Turn back','掉头'))+(touch?'':' · X')
+ const edge=r.stage===4&&r.d>165&&r.beacon
+ const goal=a||p,arrow=Math.abs(goal.d-r.d)<2?(goal.x-r.x>0?'→':'←'):goal.d>r.d?'↑':'↓'
+ let mission=(a?(touch?t('Act · ','互动 · '):t('E · ','E · ')):(reverse?({'↑':'↓','↓':'↑','→':'←','←':'→'}[arrow]):arrow)+' ')+pair([goal.name,goal.en])+(a?'':'　'+Math.round(r.distance(p.x,p.d))+' m')
+ if(r.stage===0)mission+='  '+r.lit+'/6'
+ if(r.stage===1&&r.kitten&&!r.family&&!a&&r.d>14)mission=reverse?t('↑ Return the kitten at 12 m','↑ 回到 12 米处，把猫还给孩子'):t('Turn back for Maria  /  ↑ Letter','掉头还猫　/　↑ 送信')
+ if(r.stage===1&&!reverse&&r.d>45&&r.d<59&&!r.kitten&&!r.family&&!a)mission=t('Kitten on starboard at 54 m','54 米 · 右舷有猫叫声')
+ if(r.stage===3)mission+='  '+r.cups+'/3'
+ if(r.stage===4&&!r.decided&&r.d<50)mission=t('Hold Cover under the swaying lights','穿过灯阵时按住「遮灯」')+(touch?'':' · C')
+ if(dock||edge)mission=touch?t('Jump at the pale diamonds','在浅色菱形处点跳跃'):t('White marks · Jump with Space','浅色标记处起跳 · 空格')
+ $('mission').textContent=mission
+ $('hand').textContent=r.activity==='gate'?t('Push','推门'):r.activity==='patch'?t('Drop','落筐'):r.activity==='tune'?t('Fit','对齐'):r.activity?t('Tap','合拍'):a?.type==='lamp'?t('Light','点灯'):a?.type==='oil'?t('Fill','补油'):t('Act','互动')
+ $('hand').classList.toggle('hot',!!a||!!r.activity)
+ $('fold').classList.toggle('hot',r.impact||r.cloak||r.wind)
+ $('jump').classList.toggle('hot',dock||edge)
+ $('danger').hidden=!r.impact
+ if(r.impact)$('danger').textContent=(r.safe?t('Sheltered','已遮护'):t('Stones · Hold Cover','落石 · 按住遮灯'))+'  '+r.waveTime.toFixed(1)
+ if(msgTime>0)msgTime-=dt
+ $('message').hidden=msgTime<=0||!!r.activity
+ if(activity!==(r.activity||'')){
+  activity=r.activity||'';document.body.classList.toggle('busy',!!activity);$('challenge').hidden=!r.activity
+  if(r.activity){showActivity(r);resetInput()}
+ }
+ if(r.activity)drawActivity(r)
+ if((tick*20|0)!==((tick-dt)*20|0))drawMap(mini,r,false)
+}
+function animate(name:string){
+ if(name===anim||!world.actions[name])return
+ world.actions[anim]?.fadeOut(.16);anim=name;world.actions[name].reset().fadeIn(.16).play()
+}
+function advance(dt:number){
+ if(mode==='intro'){
+  const part=Math.min(3,Math.floor(elapsed/6.3))
+  if(part!==seg){seg=part;if(part===1)say('name');else if(part===2)say('task');else{change('run')}}
+  return
+ }
+ if(mode==='outro'){if(elapsed>6.5)skip();return}
+ if(mode!=='run')return
+ const down=(a:string,b:string)=>Number(keys.has(a)||keys.has(b))
+ const input={...rest,x:stick.x+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),z:stick.z+down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),
+ fast:Math.hypot(stick.x,stick.z)>.87||keys.has('ShiftLeft')||keys.has('ShiftRight'),act:pressed.has('hand')||held.has('hand')||keys.has('KeyE'),
+ jump:pressed.has('jump')||held.has('jump')||keys.has('Space'),cloak:held.has('fold')||keys.has('KeyC')}
+ if(reverse){input.x*=-1;input.z*=-1}
+ pressed.clear()
+ let left=dt
+ while(left>0){const h=Math.min(.016,left);r.step(h,input);left-=h;if(r.passed||r.outcome)break}
+ if(r.passed){r.passed=false;reverse=false;stash();resetInput();heading=0;pitch=.12;r.note(pair(titles[r.stage]),pair(titles[r.stage]))}
+ if(r.outcome){change('outro');if(!r.trial&&r.outcome!=='late'){try{localStorage.removeItem(savedKey)}catch{}}}
+ if(r.cue){
+  if(cue&&voiceTime>.15&&!r.choice&&!r.outcome&&r.cue!=='danger'&&r.cue!=='oil'&&r.cue!=='echo'&&r.cue!=='signal')queued=r.cue
+  else{queued=null;say(r.cue)}
+  r.cue=null
+ }
+ if(r.notices.length){$('message').textContent=pair(r.notices);msgTime=2.2;r.notices=[]}
+ for(const event of r.events){
+  if(event==='dust'){world.impact(new Vector3(r.x+1,13,-r.d-4));shake=.5}
+  sound.beat(event)
+ }
+ r.events=[]
+ if(r.choice&&!modal)popup('choice')
+ hud(dt)
+}
+const light=new Color(1,.985,1.04)
+function cameraRig(dt:number){
+ const wide=camera.aspect>1
+ if(mode==='cover'){
+  const a=.22*Math.sin(tick*.18)
+  camera.position.set(wide?1.38:1.56,wide?14.07:14.26,-r.d+(wide?3.65:3.88)+a)
+  camAim.set(wide?-2.2:-1.89,wide?13.61:innerHeight<696?7.21:8.95,-r.d-6)
+ }else if(mode==='intro'){
+  const t=elapsed/18.9
+  camera.position.set(5.3+Math.sin(t*5)*2.5,22+Math.sin(t*pi)*8-t*6,-3-t*48)
+  camAim.set(-60*Math.sin(t*pi),19-t*7,-78)
+ }else if(mode==='outro'&&r.outcome!=='late'){
+   const z=-r.d-city.sail
+   camera.position.set(r.x+.57+Math.sin(elapsed*.32)*.36,13.46+elapsed*.053,z-(wide?3.41:3.64)-Math.min(1,elapsed*.16))
+   camAim.set(0,wide?12.94:12.48,z+.5)
+ }else{
+   const d=r.d,y=12+r.h,nearTower=r.wall&&[28,78,128].some(v=>d>v-6&&d<v+10)
+   until-=dt
+   if(until<0&&!drag&&r.speed>.25){heading*=Math.exp(-3*dt);pitch=MathUtils.lerp(pitch,.1,1-Math.exp(-2*dt))}
+   const f=first&&mode==='run',rot=heading+(reverse?pi:0),back=f?0:nearTower?2.79:r.activity==='chant'?5.1:4.48
+   const xBound=r.wall?nearTower?1.48:1.91:r.stage===4?3.3:r.stage===1?5.5:5.86
+   const px=clamp(r.x+Math.sin(rot)*back,-xBound,xBound)
+   const high=f?1.46:nearTower?2.05:r.stage===1?3.58:2.57+pitch*2
+   camPos.set(px,Math.min(y+high,nearTower?14.93:33),-d+Math.cos(rot)*back)
+   camera.position.copy(camPos)
+   const diff=nearTower?-.22:r.stage===1?-.96:.16
+   camAim.set(r.x-Math.sin(rot)*6,y+(f?1.44:1.26)+diff-pitch*(f?6:2)+(r.activity==='chant'?3.5:0),-d-Math.cos(rot)*5.2)
+   if(shake>0&&!reduced)camera.position.y+=Math.sin(tick*52)*shake*.16
+ }
+ camera.lookAt(camAim)
+}
+const pi=Math.PI
+function frame(now:number){
+ const dt=modal||document.hidden?0:Math.min(.1,Math.max(.001,(now-last)*.001));last=now
+ if(dt>0){
+  tick+=dt;elapsed+=dt;shake=Math.max(0,shake-dt)
+  if(voiceTime>0&&(voiceTime-=dt)<=0){const next=queued;clearVoice();if(next)say(next)}
+  advance(dt)
+ }
+ const speed=r.outcome?0:r.speed
+ if(mode==='cover'){r.d=8.32;r.x=.26;r.yaw=camera.aspect>1?.08:3.06}
+ const act=r.cloak||r.bruised?'crouch':r.pose||r.activity?'pour':r.air?'run':speed>3.1?'run':speed>.3?'walk':'idle'
+ animate(act)
+ world.actions.walk.timeScale=clamp(speed/2.4,.62,1.4)
+ world.actions.run.timeScale=r.air?.22:clamp(speed/4.5,.75,1.3)
+ world.mixer.update(0)
+ city.render(r,tick,dt,mode==='intro'||first&&mode==='run')
+ cameraRig(dt)
+ city.pointer.quaternion.copy(camera.quaternion)
+ if(mode!=='run'||r.activity||r.choice)city.pointer.visible=false
+ if(mode==='cover'&&camera.aspect<1)world.ireneLight.intensity=.58
+ world.update(dt,tick,camera.position,camera.quaternion)
+ sound.stage=r.stage
+ if(dt>0)sound.update(dt,Math.min(...world.fires.map(l=>l.pos.distanceTo(camera.position))),speed,speed>3)
+ if(quick)renderer.render(world.scene,camera)
+ else ink.render(renderer,world.scene,{camera,fogDensity:world.fog.density,whiteout:0,saturation:1.06,twilightTint:light,time:tick})
+ requestAnimationFrame(frame)
+}
+home()
+if(import.meta.env.DEV){
+ Object.assign(window,{lamp:{world,city,camera,renderer,sound,begin,command,get r(){return r},get mode(){return mode},get modal(){return modal},get elapsed(){return elapsed},end:(late:boolean)=>r.end(late)}})
+}
+frame(performance.now())
+$('arrival')?.remove()

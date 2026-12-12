@@ -1,6 +1,76 @@
-// Synthesised soundscape for the demo (no audio files): night wind, distant Ottoman mehter drums and zurna drone,
+// Original procedural ambience under recorded local dialogue: night wind, distant Ottoman mehter drums and zurna drone,
 // brazier crackle, fuse hiss, the bombard's boom, falling stone, oil pouring, flame catching, footsteps.
+import { mediaPlayback, resumeAudio } from '../audio/playback'
+import { asset } from './media'
+import type {Cue} from './run'
 export class Sound {
+  muted=false
+  stage=0
+  voice?:AudioBufferSourceNode
+  token=0
+  clips=new Map<Cue,Promise<AudioBuffer>>()
+  private score=0
+  private step=0
+  private heard=0
+  private sayBuffer(id:Cue){
+    if(!this.clips.has(id)){
+      const ctx=this.ctx!
+      const src=asset('voices/'+id+'.mp3')
+      const load=async()=>{
+        if(src.startsWith('data:'))return Uint8Array.from(atob(src.slice(src.indexOf(',')+1)),c=>c.charCodeAt(0)).buffer
+        const control=new AbortController()
+        const timer=setTimeout(()=>control.abort(),7500)
+        try{
+          const res=await fetch(src,{signal:control.signal})
+          if(!res.ok)throw Error('audio')
+          return await res.arrayBuffer()
+        }finally{clearTimeout(timer)}
+      }
+      this.clips.set(id,load().then(b=>ctx.decodeAudioData(b)))
+    }
+    return this.clips.get(id)!
+  }
+  stop(){this.token++;this.voice?.stop();this.voice=undefined}
+  async say(id:Cue){
+    this.stop()
+    if(!this.ctx||this.muted)return
+    const key=this.token
+    for(let tryNo=0;tryNo<2;tryNo++){
+      try{
+        const buf=await this.sayBuffer(id)
+        if(key!==this.token||this.muted)return
+        const src=this.ctx.createBufferSource()
+        src.buffer=buf;src.connect(this.master);src.start();this.voice=src;this.heard++;return buf.duration
+      }catch{this.clips.delete(id);if(this.token!==key)return}
+    }
+  }
+  toggle(){
+    if(!this.ctx){this.start();this.muted=false}else this.muted=!this.muted
+    if(this.muted)this.stop()
+    if(this.ctx)this.master.gain.setTargetAtTime(this.muted?0:.86,this.ctx.currentTime,.018)
+  }
+  beat(key:string){
+    if(!this.ctx)return
+    if(key==='call'||key==='answer'){
+      const ans=key==='answer'
+      if(this.stage===2){
+        const f=ans?329.63:246.94
+        for(const n of [1,2,3,4,5])this.tone(f*n,1.48,.096/(1+n*.68),'sine')
+        this.tone(f*.501,1.3,.067,'triangle')
+      }else{
+        this.tone(ans?108:66,.45,.28,'sine',0,ans?71:44)
+        this.burst(.13,ans?3000:460,1,.082,'bandpass')
+      }
+    }else if(key==='hit'){this.tone(988,.55,.096);this.tone(1318,.6,.07,'sine',.065)}
+    else if(key==='warning')this.fuse()
+    else if(key==='dust')this.boom(87)
+    else if(key==='splash')this.burst(1.7,970,.8,.38)
+    else if(key==='jump')this.burst(.31,740,1,.05)
+    else if(key==='pour')this.pour()
+    else if(key==='ignite')this.ignite()
+    else if(key==='chime'||key==='end')this.chime()
+    else this.thud()
+  }
   ctx: AudioContext | null = null
   master!: GainNode
   private noise!: AudioBuffer
@@ -9,9 +79,14 @@ export class Sound {
   private stepTimer = 0
 
   start() {
-    if (this.ctx) { this.ctx.resume(); return }
+    mediaPlayback()
+    if (this.ctx) { resumeAudio(this.ctx); return }
+    if (!window.AudioContext && !(window as any).webkitAudioContext) return
     const ctx = new (window.AudioContext || (window as any).webkitAudioContext)()
     this.ctx = ctx
+    resumeAudio(ctx)
+    for(const evt of ['pageshow','focus','pointerdown'])window.addEventListener(evt,()=>{if(!document.hidden)resumeAudio(ctx)})
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){this.stop();void ctx.suspend()}else resumeAudio(ctx)})
     this.master = ctx.createGain(); this.master.gain.value = .9
     const comp = ctx.createDynamicsCompressor(); this.master.connect(comp); comp.connect(ctx.destination)
     const len = ctx.sampleRate * 2; this.noise = ctx.createBuffer(1, len, ctx.sampleRate)
@@ -49,8 +124,18 @@ export class Sound {
   update(dt: number, fireDist: number, moving: number, running: boolean) {
     if (!this.ctx) return
     // mehter: davul pattern  DUM . dum DUM . . dum .  with an occasional zil crash, far away
+    this.score-=dt
+    if(this.score<=0){
+      const tunes=[[0,7,12,7,3,7,10,7],[0,5,7,12,10,7,3,5],[0,0,2,3,2,0,-2,0],[0,1,0,7,3,1,7,10],[0,7,14,12,10,7,5,3]]
+      const f=146.83*Math.pow(2,tunes[this.stage][this.step%8]/12)
+      this.score=[.82,.66,1.8,.49,.68][this.stage];this.step++
+      this.tone(f,2.2,.045,'triangle')
+      this.tone(f*2.001,1.72,.021)
+      if(this.stage===2){this.tone(f*1.5,2.9,.034);this.tone(146.83,3.7,.043)}
+      if(this.stage===1||this.stage===4)this.burst(1.8,460,.54,.04,'lowpass')
+    }
     this.drumTimer -= dt
-    if (this.drumTimer <= 0) {
+    if (this.drumTimer <= 0 && this.stage!==2 && this.stage!==3) {
       const pat = [1, 0, .5, 1, 0, 0, .5, 0]; const step = (performance.now() / 420 | 0) % 8
       if (pat[step]) { this.tone(62, .5, .16 * pat[step], 'sine', 0, 44); this.burst(.12, 180, 1, .05 * pat[step], 'lowpass') }
       if (step === 0 && Math.random() < .3) this.burst(1.2, 6000, .7, .02, 'highpass')

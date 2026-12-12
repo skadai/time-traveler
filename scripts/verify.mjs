@@ -8,7 +8,7 @@ assert.equal(new Set(chapters.map(c=>c.id)).size,chapters.length)
 for(const c of chapters){
  assert.match(c.id,/^[a-z0-9-]+$/)
  assert(c.frames>1 && home.includes('href="/'+c.id+'/"') && home.includes(c.title[0]))
- if(['ski','pardon','cat'].includes(c.id))for(let i=1;i<c.frames;i++)assert(existsSync('dist/frames/'+c.id+'-'+i+'.webp'))
+ for(let i=1;i<c.frames;i++)assert(existsSync('dist/frames/'+c.id+'-'+i+'.webp'))
  for(let i=0;i<c.frames;i++)assert(existsSync('dist/stills/'+c.id+'-'+i+'.webp'))
 }
 for(const page of ['index.html',...chapters.map(x=>x.id+'/index.html')]){
@@ -97,7 +97,18 @@ for (const { id } of chapters) {
   assert(!/<script [^>]*src=|<link [^>]*rel="modulepreload"/.test(quick))
   assert(quick.includes('<script type="module">(async()=>{'))
   assert(quick.includes('WebGLRenderer') && !quick.includes('import.meta.glob'))
-  if (id !== 'ski') {
+  if(id==='lampkeeper'){
+    const offline=readFileSync('standalone/Time-Traveler-IV.html','utf8')
+    const lines=JSON.parse(readFileSync('src/lampkeeper/voices.json','utf8'))
+    assert(offline.includes('data-standalone')&&!offline.includes('href="/'))
+    assert.equal(Object.keys(lines).length,33)
+    for(const path of ['irene','walls','soldier','worker'].map(n=>n+'.glb.gz')
+        .concat(['sky.webp','camp.webp','city.webp','stone.jpg','archive/0.webp','archive/1.webp','archive/2.webp'])
+        .concat(Object.keys(lines).map(id=>'voices/'+id+'.mp3'))){
+      const bytes=readFileSync('dist/lampkeeper/'+path)
+      assert(bytes.length>1000 && quick.includes(bytes.toString('base64')) && offline.includes(bytes.toString('base64')),path)
+    }
+  }else if (id !== 'ski') {
     assert(!quick.match(/\/assets\/[\w.-]+\.gz/))
     const model = id === 'pardon' ? 'src/winter/corner.glb.gz' : 'src/cat/minette.glb.gz'
     assert(quick.includes(readFileSync(model).toString('base64')))

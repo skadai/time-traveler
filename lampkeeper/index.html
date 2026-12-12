@@ -1,35 +1,44 @@
 <!doctype html>
-<html lang="en">
-<head><link rel="icon" href="/mark.svg">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>The Lamp-Keeper · Constantinople 1453 (demo)</title>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <link rel="icon" href="/mark.svg"><meta name="theme-color" content="#19243c">
+ <title>守灯人 · 时间旅人 IV | The Lamp Keeper</title>
 </head>
 <body>
-<canvas id="view"></canvas>
-<div id="ui">
-  <header id="goal"><small data-t="where"></small><strong id="goal-text"></strong></header>
-  <div id="oil" aria-label="oil"><i><b id="oil-fill"></b></i><span id="oil-flame"></span><em id="oil-pct"></em></div>
-  <div id="pouch"></div>
-  <canvas id="map" width="220" height="220" aria-label="map"></canvas>
-  <div id="sub"><p class="orig"></p><p class="tr"></p></div>
-  <div id="prompt"></div>
-  <div id="warn"></div>
-  <div id="pad"><div class="stick"><i></i></div></div>
-  <div id="buttons"><button id="b-act" type="button"></button><button id="b-duck" type="button"></button><button id="b-map" type="button"></button></div>
-  <section id="title">
-    <div class="card">
-      <small>Constantinople · 28 May 1453</small>
-      <h1 data-t="title"></h1>
-      <p data-t="intro"></p>
-      <div class="lang"><button data-lang="en">English</button><button data-lang="zh">中文</button></div>
-      <button id="start" type="button" data-t="start"></button>
-      <p class="keys" data-t="keys"></p>
-    </div>
-  </section>
-  <section id="bigmap" hidden><div class="sheet"><canvas id="bigmap-c" width="900" height="900"></canvas><ul id="legend"></ul><button type="button" id="bigmap-close" data-t="resume"></button></div></section>
-  <section id="end" hidden><div class="card"><h2 data-t="endTitle"></h2><p id="end-body"></p><button type="button" id="again" data-t="again"></button></div></section>
+<!--arrival-->
+<canvas id="scene" aria-label="Constantinople, 1453"></canvas>
+<div id="shade"></div>
+<main id="front" hidden>
+ <div class="tools"><a href="/#lampkeeper" class="pill" id="home">‹ 章节</a><button class="pill" data-do="lang">English</button></div>
+ <div class="cover">
+  <div id="kicker">第四章　·　君士坦丁堡</div>
+  <h1>守灯人</h1>
+  <div class="horizon"><i></i><b>1453</b><i></i></div>
+  <p id="lead">城破前的最后一夜，守住六盏灯。<br>黎明时分，谁能与你一起登船？</p>
+  <button class="gold" data-do="start">提灯出发</button>
+  <div class="more"><button data-do="resume" hidden>继续</button><button data-do="select">分段试玩</button><button data-do="audio">试听</button><button data-do="album">史料</button></div>
+ </div>
+</main>
+<div id="play" hidden>
+ <section id="top">
+  <div class="meter"><strong id="where"></strong><div id="bars"><small id="oilLabel"></small><i><b id="oil"></b></i><small id="stLabel"></small><i><b id="sta"></b></i></div></div>
+  <div id="watch"></div>
+  <div class="tools"><button data-do="view" id="view"></button><button data-do="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
+ </section>
+ <div id="mission"></div><div id="danger" hidden></div>
+ <div id="carry"><button id="turn" hidden data-do="turn"></button><button data-do="satchel" id="bag">行囊</button></div>
+ <div id="controls">
+  <div id="stick"><i></i></div>
+  <button id="fold"></button><button id="jump"></button><button id="hand"></button>
+  <button id="chart" aria-label="Map" data-do="map"><canvas width="200" height="200"></canvas></button>
+  <small id="tips"></small>
+ </div>
+ <div id="challenge" hidden></div>
 </div>
+<button id="skip" data-do="skip" class="pill" hidden>跳过 ›</button>
+<div id="message" hidden></div>
+<div id="sub" hidden><div></div><span></span></div>
+<div id="overlay" hidden><section id="leaf"></section></div>
 <script type="module" src="/src/lampkeeper/main.ts"></script>
-</body>
-</html>
+</body></html>
