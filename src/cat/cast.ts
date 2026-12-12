@@ -14,6 +14,7 @@ export function costume(actor: T.Group, role: string) {
   const coat = actor.getObjectByName('coat'+actor.name.slice('citizen:'.length))
   const head = coat?.parent?.children.find(n=>n.name.startsWith('portrait'))
   if (!coat || !head) return
+  actor.userData.portrait = head
   const p = new Paint()
   if (role === 'tambour') {
     // Pleated tricolour rosette and two swallowtail ends on the shako.

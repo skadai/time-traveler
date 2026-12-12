@@ -1,7 +1,7 @@
 import { costume, foundryBell, groundActor, handLamp } from './cast'
 // Street scenes and the final chamber use the same portrait, tailoring and paint as The Pardon.
 import * as T from 'three'
-import { Paint, gold, wood, ball } from '../pardon/paint'
+import { Paint, gold, wood, ball, low } from '../pardon/paint'
 import { npc } from '../pardon/people'
 import { pigment } from '../winter/pigment'
 import { meshOf } from './town'
@@ -305,7 +305,16 @@ export function night(scene: T.Scene) {
       g.position.y = height(x, g.position.z)
       if (g.visible && k === r.quest) g.rotation.y = Math.atan2(r.x - g.position.x, r.z - g.position.z)
       if (g.visible) groundActor(g)
-      if (g.visible) g.userData.pose(k ? t : (beat * Math.PI) / 14, 0, k === 0 ? 0 : 0.24 + 0.19 * Math.sin(t + k))
+      if (g.visible) {
+        g.userData.pose(k ? t : (beat * Math.PI) / 14, 0, k === 0 ? 0 : 0.24 + 0.19 * Math.sin(t + k))
+        const face = g.userData.portrait
+        if (face && k === r.quest) {
+          const distance = Math.hypot(r.x-x, r.z-g.position.z)
+          const attention = 1-T.MathUtils.smoothstep(distance,2,5.5)
+          face.rotation.x += (.348 + .045*Math.sin(t*2.9))*attention
+          face.rotation.y *= 1-.75*attention
+        }
+      }
     })
     const guard = patrol(r.time)
     place(watch, guard)
@@ -332,7 +341,7 @@ export function night(scene: T.Scene) {
       hoop.scale.setScalar(1.1 + 0.23 * Math.cos(beat * Math.PI * 2))
     })
     lampKey.position.set(focus.x, focus.y + 1.75, focus.z + 0.95)
-    lampKey.intensity = close ? 8 : 0
+    lampKey.intensity = close ? (r.talking ? 4.65 : 8) : 0
   }
   return { update, chamber }
 }
@@ -396,12 +405,13 @@ function atticRoom(scene: T.Scene) {
       p.b(0x60312a, x, 0.981, 0.46 + j * 0.026 + Math.floor(j / 5) * 0.031, 0.43, 0.002, 0.004)
   }
   p.pole(0x2c3341, 0.74, 1.05, 0.52, 0.15, 0.21)
-  p.part(ball, ivory, 0.85, 1.35, 0.52, 0.08, 0.54, 0.042, 0, 0, -0.41)
-  p.b(0x885844, 0.85, 1.35, 0.52, 0.012, 0.54, 0.012, 0, 0, -0.41)
+  p.pole(0xa78559, .74, 1.157, .52, .169, .024)
+  p.pole(0x241623, .74, 1.175, .52, .112, .023)
   p.pole(gold, -0.93, 1.04, 0.72, 0.19, 0.18)
   p.pole(ivory, -0.93, 1.26, 0.72, 0.093, 0.35)
   group.add(mesh(p))
   const composer = npc(1, 'rouget')
+  costume(composer,'rouget')
   composer.position.set(-0.17, 0, -0.13)
   group.add(composer)
   const light = new T.PointLight(0xffb34b, 4, 5, 1.6)
@@ -419,15 +429,30 @@ function atticRoom(scene: T.Scene) {
     group.add(g)
     return g
   })
+  // The nib traces the same staff coordinates used to reveal each note.
+  // Invert the shoulder transform to aim the grip. Place the quill between
+  // those two points every frame so it cannot detach as Rouget leans.
   const hand = new Paint()
-  hand.b(0x3d231e, 0, -0.61, 0.141, 0.016, 0.39, 0.016, 0, 0, -0.49)
-  hand.part(ball, 0xf6ead3, 0.114, -0.402, 0.141, 0.059, 0.211, 0.025, 0, 0, -0.49)
+  hand.b(0x47332c, 0, .18, 0, .012, .36, .012)
+  hand.part(low, 0xb58955, 0, .026, 0, .022,.06,.017)
+  for (let i=0;i<12;i++) {
+    const w=.009+.033*Math.sin(i/12*Math.PI)
+    for (const side of [-1,1])
+      hand.part(ball,side<0?0xe1ba81:0xffedc7,side*w*.43,.249+i*.013,.001,.78*w,.051,.008,0,0,-side*.55)
+  }
+  hand.b(0xffecd1,0,.325,0,.006,.19,.008)
   const quill = mesh(hand)
-  composer.userData.hand.add(quill)
+  quill.name='quill'
+  group.add(quill)
+  const arm:T.Object3D = composer.userData.hand
+  const grip = new T.Vector3(.014,-.606,.15)
+  const axis = grip.clone().normalize()
+  const aim = new T.Vector3(), up = new T.Vector3(0,1,0), offset = new T.Vector3(-.072,.146,-.043)
+  const mark = (j:number) => -.39+(j%9)*.041+(j>8?.52:0)
+  const staff = (j:number) => .53 + .021*Math.sin(j*2)
   const notes = Array.from({ length: 18 }, (_, j) => {
     const n = new Paint()
-    const x = -0.39 + (j % 9) * 0.041 + (j > 8 ? 0.52 : 0),
-      z = 0.53 + 0.021 * Math.sin(j * 2)
+    const x = mark(j), z = staff(j)
     n.o(0x231c1b, x, 0.985, z, 0.032, 0.008, 0.018)
     n.b(0x231c1b, x + 0.01, 0.985, z - 0.027, 0.005, 0.006, 0.054)
     const o = mesh(n)
@@ -440,12 +465,26 @@ function atticRoom(scene: T.Scene) {
       composer.userData.pose(t, 0, 0.68 + 0.08 * Math.sin(t * 4))
       composer.rotation.y = 0.13 * Math.sin(t * 1.3)
       composer.rotation.x = 0.095
+      const face=composer.userData.portrait
+      if (face) face.rotation.x = .27+.04*Math.sin(t*2)
       light.intensity = 3.1 + 0.22 * Math.sin(t * 14)
       gifts.forEach((g, i) => (g.visible = r.bag[i] && t > i * 0.28))
       notes.forEach((o, j) => (o.visible = t > 0.8 + j * 0.47))
-      composer.userData.hand.rotation.set(-1.25 + 0.046 * Math.sin(t * 13), -0.21 - 0.33 * Math.sin(t * 0.63), 0.05)
-      quill.rotation.x = 1.2
-      quill.position.set(0.02, -0.26, 0.661)
+      const stroke = T.MathUtils.clamp((t-.8)/.47,0,17)
+      const j = Math.floor(stroke), next = Math.min(17,j+1)
+      const phase = stroke-j
+      const slide = T.MathUtils.smoothstep(phase,.12,.94)
+      const lift = Math.sin(phase*Math.PI)
+      const x = T.MathUtils.lerp(mark(j),mark(next),slide)
+      const z = T.MathUtils.lerp(staff(j),staff(next),slide)
+      composer.position.x = x+.225
+      composer.rotation.y = -.044+.042*Math.sin(t*1.35)
+      quill.position.set(x+.009*Math.sin(phase*Math.PI*2),.986+lift*(j===8?.082:.012),z)
+      aim.copy(quill.position).add(offset)
+      arm.parent!.worldToLocal(group.localToWorld(aim))
+      arm.quaternion.setFromUnitVectors(axis,aim.sub(arm.position).normalize())
+      group.worldToLocal(arm.localToWorld(aim.copy(grip)))
+      quill.quaternion.setFromUnitVectors(up,aim.sub(quill.position).normalize())
     },
   }
 }
