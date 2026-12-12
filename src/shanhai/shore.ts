@@ -119,7 +119,10 @@ export function seaside(scene:T.Scene){
    const f=minutes/LIMIT
    const dusk=clamp((f-.58)*3.6)
    evening.value=dusk
-   night.value=clamp((f-.8)*2.52+end)
+   // Sunset remains amber at 18:28. Violet spreads down from the upper sky
+   // between 18:30 and 18:35, then the bay darkens through lights-on.
+   const afterSunset=85*f-70
+   night.value=clamp(.53*clamp(afterSunset/5)+.32*clamp(afterSunset/15)+end)
    altitude.value=clamp(camera.position.y/128)
    const turn=-.715
    solar.value.set(turn,.246-.14*f,-.72).normalize()
