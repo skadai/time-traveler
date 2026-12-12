@@ -39,7 +39,7 @@ export function thumbControls(o:Controls){
   const dial=bar.querySelector<HTMLElement>('.compass')!
   const cap=dial.querySelector('i')!,caption=dial.querySelector('output')!
   const [notes,extra,leap]=Array.from(bar.querySelectorAll('button'))
-  const axis={x:0,push:false,brake:false}
+  const axis={x:0,y:0,push:false,brake:false}
   let contact=-1,active=false,last='',scale=1,centerX=0,centerY=0
   const mode=matchMedia('(pointer:coarse)')
   function enable(){
@@ -49,7 +49,7 @@ export function thumbControls(o:Controls){
   window.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')enable()},{capture:true})
   const visible=()=>active&&parent.classList.contains('thumb-play')&&!book.open
   function reset(){
-    contact=-1;axis.x=0;axis.push=axis.brake=false
+    contact=-1;axis.x=axis.y=0;axis.push=axis.brake=false
     cap.style.transform='';dial.classList.remove('held')
     caption.textContent=''
   }
@@ -59,10 +59,11 @@ export function thumbControls(o:Controls){
     const norm=Math.max(scale,Math.hypot(dx,dy))
     const x=dx/norm,y=dy/norm
     axis.x=Math.sign(x)*Math.max(0,(Math.abs(x)-.13)/.87)
+    axis.y=-Math.sign(y)*Math.max(0,(Math.abs(y)-.13)/.87)
     axis.push=y<-(axis.push ? .29 : .44)
     axis.brake=y>(axis.brake ? .29 : .44)
     cap.style.transform='translate('+x*scale+'px,'+y*scale+'px)'
-    caption.textContent=axis.push?(o.ski?t('Push','加速'):o.cat?t('Sprint','冲刺'):t('Gallop','疾驰')):axis.brake?(o.ski?t('Brake','减速'):o.cat?t('Stop','停下'):t('Rein in','勒马')):''
+    caption.textContent=axis.push&&(!o.cat||axis.y>.88)?(o.ski?t('Push','加速'):o.cat?t('Sprint','冲刺'):t('Gallop','疾驰')):axis.brake?(o.ski?t('Brake','减速'):o.cat?t('Back','后退'):t('Rein in','勒马')):''
   }
   dial.onpointerdown=e=>{
     if(!visible()||contact!==-1)return

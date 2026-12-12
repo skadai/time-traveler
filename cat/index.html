@@ -1,9 +1,11 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><link rel="icon" href="/mark.svg">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover,user-scalable=no">
-<title>屋顶上的猫 · The Cat on the Roofs</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="/mark.svg">
+<title>屋顶上的猫 · 时间旅人 III | The Cat on the Roofs</title>
+<meta name="description" content="1792 年的斯特拉斯堡，跟着小猫米奈特跑过屋顶，把一座城的声音带给鲁热。">
 </head>
 <body>
 <!--arrival-->
@@ -11,16 +13,13 @@
 <div id="interface" inert>
   <nav id="tools"></nav>
   <aside id="hud" hidden>
-    <div id="candle" role="meter"><i></i></div><b id="candleLabel"></b>
-    <div id="breath"><i></i></div>
-    <div id="items"></div>
+    <section id="clock"><i></i><strong></strong><span></span><div id="breath"><b></b></div></section>
+    <div id="journey"><div id="items"></div><div id="trail"><i></i></div><div id="help"></div></div>
     <div id="beats"></div>
-    <div id="help"></div>
   </aside>
-  <div id="whiskers"></div>
-  <div id="toast" role="status"></div>
-  <div id="sub"></div>
-  <section id="panel" hidden></section>
+  <div id="whiskers" hidden></div><div id="toast" role="status"></div>
+  <div id="sub" role="status"></div>
+  <section id="panel"><h1>屋顶上的猫</h1><p>1792 年的斯特拉斯堡。跑过运河两岸的屋顶，把城市的声音带回阁楼。</p><a href="/#cat">返回选章</a></section>
 </div>
 <noscript>Enable JavaScript and WebGL2 to play.</noscript>
 <script type="module" src="/src/cat/main.ts"></script></body></html>

@@ -1,71 +1,146 @@
-import { language, t } from '../core/language'
-
-// French lines are always shown; the second line follows the chosen language.
-export type Line = 'intro' | 'meow' | 'drumLost' | 'drumThanks' | 'rouget'
-const lines: Record<Line, { fr: string, en: string, zh: string }> = {
-  intro: {
-    fr: 'Strasbourg, nuit du 25 avril 1792. Il y a cinq jours, la France a déclaré la guerre. Ce soir, quelqu’un a besoin d’une chanson.',
-    en: 'Strasbourg, the night of 25 April 1792. Five days ago France declared war. Tonight, someone needs a song.',
-    zh: '1792 年 4 月 25 日夜，斯特拉斯堡。五天前，法国宣战了。今晚，有人需要一首歌。',
-  },
-  meow: { fr: 'Miaou.', en: '(The cat slips out of the attic window.)', zh: '（小猫从阁楼窗口溜了出去。）' },
-  drumLost: {
-    fr: 'J’ai perdu une baguette sur les toits d’en face… Tant pis, je joue avec une seule.',
-    en: 'I lost a drumstick on the roofs across the canal… Never mind, I’ll play with one.',
-    zh: '我的一根鼓槌掉到运河对面的屋顶上了……算了，就用一根敲吧。',
-  },
-  drumThanks: {
-    fr: 'Ma baguette ! Merci, minou. Écoute — demain, on part pour le Rhin !',
-    en: 'My drumstick! Thank you, kitty. Listen — tomorrow we march for the Rhine!',
-    zh: '我的鼓槌！谢谢你，小猫。听着——明天，我们就向莱茵河出发！',
-  },
-  rouget: {
-    fr: '… Allons enfants de la Patrie … oui, c’est ça !',
-    en: '… Arise, children of the Fatherland … yes, that’s it!',
-    zh: '……前进，祖国的孩子们……对，就是这样！',
-  },
-}
-export const french = (k: Line) => lines[k].fr
-export const spoken = (k: Line) => lines[k][language]
-
-export type Rhythm = null | 'single' | 'full'
-export const words = {
-  title: () => t('The Cat on the Roofs', '屋顶上的猫'),
-  subtitle: () => t('Strasbourg, night of 25 April 1792 · Part 1: Petite France', '1792 年 4 月 25 日夜 · 斯特拉斯堡 · 第一段：小法兰西区'),
-  goal: () => t('Captain Rouget cannot find his song. Before his candle burns out, run across the roofs of Petite France, find the young drummer and bring his beat back to the lit attic window at the end of the canal.',
-    '鲁热上尉写不出那首歌。趁蜡烛还没烧完，跑过小法兰西区的屋顶，找到明天出征的小鼓手，把他的鼓点带回运河尽头那扇亮着的阁楼窗。'),
-  keys: () => t('W run · A/D turn · Shift sprint · Space: tap for a small jump, hold and release for a big jump, hold against a wall to climb · V cat-eye view · Esc pause',
-    'W 跑 · A/D 转向 · Shift 冲刺 · 空格：轻按小跳，按住蓄力松开大跳，贴墙按住攀爬 · V 猫眼视角 · Esc 暂停'),
-  touchKeys: () => t('Left dial steers; push up to sprint, pull down to stop. Tap Jump for a small hop, hold and release for a big leap. Hold Jump against a wall to climb.',
-    '左手摇杆转向，上推冲刺，下拉停下。轻点跳跃键小跳，按住蓄力松开大跳；贴墙按住跳跃键攀爬。'),
-  start: () => t('Start', '开始'),
-  resume: () => t('Resume', '继续'),
-  restart: () => t('Restart', '重新开始'),
-  chapters: () => t('Chapters', '章节'),
-  paused: () => t('Paused', '已暂停'),
-  candle: () => t('Candle', '蜡烛'),
-  stamina: () => t('Breath', '体力'),
-  onBeat: () => t('On beat', '踩拍'),
-  rhythm: (r: Rhythm) => r === 'full' ? t('Full drumbeat', '完整鼓点') : r === 'single' ? t('One-stick beat', '单槌鼓点') : t('Drum ?', '鼓点 ?'),
-  later: () => t('Later parts of the night', '后面几段夜路'),
-  gotStick: () => t('Got the drumstick. Take it to the drummer.', '叼到鼓槌了，送去给小鼓手。'),
-  fell: () => t('Fell! The candle burns on…', '摔下去了！蜡烛还在烧……'),
-  perfect: () => t('On the beat! Speed up', '踩准拍子！加速'),
-  offBeat: () => t('Off the beat', '没踩上拍'),
-  bigJump: () => t('Big jump', '大跳'),
-  tired: () => t('Out of breath: a short leap only', '体力不足，只能跳一小段'),
-  winTitle: () => t('The first notes are on the page', '第一串音符落在了纸上'),
-  loseTitle: () => t('The candle went out', '蜡烛灭了'),
-  winText: () => t('The cat curls up on the windowsill. Rouget has a rhythm now, but the night is not over: four more sounds are still out in the city.',
-    '小猫蜷在窗台上。鲁热有了节奏，可这一夜还没完：城里还有四种声音等着它去叼回来。'),
-  loseText: () => t('Dawn found the page still blank. Try a faster route over the roofs.', '天亮了，纸上还是空白。试试屋顶上更快的路线。'),
-  nextPart: () => t('Coming next: the poster street, the mayor’s house, the quay and the cathedral.', '后续路段：告示街、市长家、码头、大教堂。'),
-  falls: () => t('Falls', '摔落'),
-  replay: () => t('Hear the opening again', '再听一遍开头'),
-  view: () => t('Cat eye', '猫眼'),
-  notes: () => [
-    { title: t('Minette', '小猫米内特'), body: words.touchKeys() },
-    { title: t('The drummer', '小鼓手'), body: t('He marches for the Rhine tomorrow. One of his sticks fell on the roofs across the canal. Bring it back for the full beat.', '他明天就要向莱茵河出征。他的一根鼓槌掉到了运河对面的屋顶上，捡回来就能敲出完整的鼓点。'), icon: 'hand' },
-    { title: t('The chimney stacks', '烟囱石阶'), body: t('Small hops land one beat apart. Land as the stacks flash to gain speed and breath.', '小跳正好一拍落一次。在石阶闪光时落脚，可以加速、回体力。'), icon: 'watch' },
+import { t } from '../core/language'
+import type { Run } from './run'
+export type Pair = [en: string, zh: string]
+export const stages: Pair[] = [
+  ['Petite France', '小法兰西区'],
+  ['Poster Street', '告示街'],
+  ['The mayor’s house', '市长宅邸'],
+  ['The quays', '码头送别'],
+  ['The bell gallery', '大教堂钟廊'],
+  ['The attic', '鲁热的阁楼'],
+]
+export const tokens: Pair[] = [
+  ['Drumstick', '鼓槌'],
+  ['Proclamation', '告示'],
+  ['Staff paper', '谱纸'],
+  ['Cockade', '三色花结'],
+  ['Candle', '烛头'],
+]
+export const lines = {
+  intro: [
+    'Strasbourg, April 1792. The mayor has asked for a song. Captain Rouget has only a blank page.',
+    '1792 年，斯特拉斯堡。市长想要一首行军曲，鲁热上尉的桌上却只有一张白纸。',
   ],
+  opening: ['Before his candle goes out, bring him the sounds of the city.', '趁烛火还亮着，把城里的声音带回阁楼。'],
+  stick: ['There it is! The boy on the left bank is missing a drumstick.', '找到了！左岸的小鼓手正缺这根鼓槌。'],
+  full: [
+    'Both sticks! Listen, little one. Tomorrow we leave for the Rhine.',
+    '两根都齐了！小家伙，你听，明天我们就往莱茵河去。',
+  ],
+  single: ['I can still keep time with one stick.', '只剩一根鼓槌，也能打出行军的拍子。'],
+  poster: [
+    'The ink is still wet. Under the words, hear the marching feet.',
+    '告示上的墨还没干。字里行间，已经响起脚步声。',
+  ],
+  paper: [
+    'Take this sheet to the captain. I left the notes for him to write.',
+    '小猫，把这张谱纸送给上尉吧。音符，留给他写。',
+  ],
+  ribbon: [
+    'My son will march at dawn. Pin these colours close to his heart.',
+    '天亮我儿子就要出发了。把这朵花，别在他心口。',
+  ],
+  wax: ['A little wax from the bell keeper. Twenty more seconds of light.', '守钟人留下一截蜡烛，足够再照亮二十秒。'],
+  singing: ['There it is. The first line of the song for the Army of the Rhine.', '听，写给莱茵军的战歌，有了第一句。'],
+  out: ['The last light has gone out.', '最后一点烛光熄灭了。'],
+} satisfies Record<string, Pair>
+export const pickup = [lines.stick, lines.poster, lines.paper, lines.ribbon, lines.wax]
+export const lore: Pair[][] = [
+  [
+    ['A night in Strasbourg', '斯特拉斯堡的一夜'],
+    [
+      'On the night of 25–26 April 1792, during the French Revolution, Claude Joseph Rouget de Lisle composed the War Song for the Army of the Rhine. Minette and her errands are fictional.',
+      '法国大革命期间，1792 年 4 月 25 日至 26 日夜，鲁热·德·利尔在斯特拉斯堡写下《莱茵军战歌》。米奈特和她的夜行是游戏虚构的故事。',
+    ],
+    ['Autograph manuscript', '作者手稿'],
+  ],
+  [
+    ['How the song travelled', '歌声如何远行'],
+    [
+      'Copies circulated in Alsace. Volunteers from Marseille sang it on their way to Paris. The name of their city stayed with the song.',
+      '手抄本和印刷本在阿尔萨斯流传。来自马赛的志愿者把歌声带到巴黎，人们便用他们的来处称呼这首歌。',
+    ],
+    ['The Marseills March · London, 1792', '《马赛进行曲》 · 伦敦，1792 年'],
+  ],
+  [
+    ['Many voices', '同一首歌，不同的声音'],
+    [
+      'France declared it a national song on 14 July 1795. Many settings followed. This Paris edition dates from 1840.',
+      '1795 年 7 月 14 日，法国将它定为国歌。不同的配器与唱法陆续流传，图中是 1840 年的巴黎版本。',
+    ],
+    ['Jules Laisné · Paris, 1840', '朱尔·莱内 · 巴黎，1840 年'],
+  ],
+]
+export function objective(r: Run) {
+  const z = -r.z
+  if (r.x > -3 && z > 35 && z < 64) {
+    if (!r.bag[0] && z < 47) return t('Find the drumstick on the far bank  →', '继续向右找鼓槌  →')
+    if (z > 60) return t('Back up to the bridge, then turn left', '后退几步，左转过桥')
+    return t('←  Cross back to the left bank', '←  沿木桥回到左岸')
+  }
+  if (r.x > -3 && z >= 187 && z <= 196)
+    return z > 193
+      ? t('Back up to the dock and cross left', '后退几步，左转过码头')
+      : t('←  Return to the left bank', '←  回到左岸')
+  if (z > 278 && Math.abs(r.x + 7) > 1.7)
+    return r.x < -7 ? t('Window  →', '窗口在右侧  →') : t('←  Window', '←  窗口在左侧')
+  if (r.highWall)
+    return z < 104
+      ? t('High wall ahead · run to the edge', '前方高墙，先跑到金边')
+      : t('Hold jump to climb the eaves', '按住跳跃，攀上高檐')
+  if (r.longGap)
+    return z < 143
+      ? t('Wide gap ahead  ·  boards on the left', '前方宽巷，跑到金边或走左侧木架')
+      : t('Hold to leap across', '长按飞跃，跳过宽巷')
+  if (r.atLip) return t('Jump at the gold edge', '金色屋檐处起跳')
+  if (r.edge) return t('Move back onto the roof', '往屋顶内侧走')
+  if (z < 25) return t('Jump the gold eaves  ·  move freely across the tiles', '金边起跳  ·  左右横移可绕开烟囱')
+  if (z < 47 && !r.bag[0]) return t('Drumstick on the right bank  →', '右转过桥找鼓槌  →')
+  if (z < 61) return t('←  Return to the drummer on the left', '←  回左岸找小鼓手')
+  if (z < 88) return t('Dodge the watchman’s light', '绕开巡夜人的灯光')
+  if (z < 100 && !r.bag[1]) return t('←  Take a corner of the poster', '←  叼走一角告示')
+  if (z < 125 && !r.bag[2]) return t('Sheet music by the window  →', '右侧窗边的谱纸  →')
+  if (z < 166) return t('Follow the river towards the mast', '沿河跑向桅杆')
+  if (z < 187 && !r.bag[3]) return t('Jump for the cockade on the right  →', '右边桅杆旁跳起，接住花结  →')
+  if (z < 196) return t('←  Back to the left bank', '←  回左岸上屋顶')
+  if (z < 242 && !r.bag[4]) return t('←  Find the candle under the bell', '←  钟下左侧有一截蜡烛')
+  if (z < 253) return t('Land on the pulse to regain breath', '跟着鼓点落地，恢复体力')
+  return t('Head for the glowing window', '跑向正中亮着灯的窗户')
+}
+export const controls = (touch: boolean) =>
+  touch
+    ? t(
+        'Drag to move in any direction. Push up fully to sprint. Tap to hop or hold to leap and climb.',
+        '摇杆可前后左右移动，推到底冲刺。轻点小跳，按住大跳或攀爬。',
+      )
+    : t(
+        'WASD / arrows · Shift sprint · Space tap or hold · V view · Esc pause',
+        'WASD / 方向键移动　Shift 冲刺　空格轻按小跳、按住大跳或攀爬　V 视角　Esc 暂停',
+      )
+export function notes(r: Run, bag: boolean) {
+  if (bag)
+    return tokens.map((pair, i) => ({
+      title: t(...pair),
+      body: r.bag[i] ? t(...pickup[i]) : t('Look for a gold diamond in ', '寻找金色菱形 · ') + t(...stages[i]),
+      icon: r.bag[i] ? 'bag' : 'watch',
+    }))
+  return [
+    { title: t('Minette', '米奈特'), body: controls(true) },
+    {
+      title: t('Candlelight', '烛光'),
+      body: t(
+        'Falling costs seven seconds. The watchman costs five. The candle under the bell adds twenty.',
+        '摔落扣 7 秒，被巡夜人照到扣 5 秒。拾起钟下的烛头可补回 20 秒。',
+      ),
+      icon: 'watch',
+    },
+    {
+      title: t('The music', '乐谱'),
+      body: t(
+        'Each find changes the arrangement. Land with the drum for a burst of speed and breath.',
+        '收集物会改变曲子的配器。跟着鼓点落地，可以短暂加速并恢复体力。',
+      ),
+      icon: 'hand',
+    },
+  ]
 }

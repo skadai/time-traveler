@@ -1,288 +1,683 @@
-// 《屋顶上的猫》 The Cat on the Roofs. Part 1: the rooftops of Petite France, Strasbourg, night of 25 April 1792.
 import * as T from 'three'
 import { createScene } from '../core/scene'
 import { language, restoreLanguage, selectLanguage, t } from '../core/language'
 import { thumbControls } from '../core/thumb'
-import { npc } from '../pardon/people'
-import { Paint } from '../pardon/paint'
-import { pigment } from '../winter/pigment'
 import { paper } from '../pardon/finish'
-import { buildTown, meshOf } from './town'
-import { A, STICK } from './course'
-import { Run, type Event, type Input } from './run'
+import { A, FINISH, floorAt, height } from './course'
+import { Run, RULES, SPB, type Event, type Input } from './run'
+import { buildTown } from './town'
 import { loadMinette, type Minette } from './minette'
-import { Sound, SPB } from './sound'
-import { french, spoken, words, type Line } from './text'
-import '../core/thumb.css'
+import { night } from './night'
+import { Sound } from './sound'
+import { controls, lines, lore, notes, objective, pickup, stages, tokens, type Pair } from './text'
 import './style.css'
 
 const $ = (id: string) => document.getElementById(id)!
+const offline = import.meta.env.VITE_CAT_OFFLINE === 'true'
+const plates: string[] = offline ? JSON.parse(import.meta.env.VITE_CAT_PLATES) : []
 const canvas = $('city') as HTMLCanvasElement
 const { scene, camera, renderer } = createScene(canvas)
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap
-camera.fov = 62; camera.near = .05; camera.far = 900; camera.updateProjectionMatrix()
-scene.background = new T.Color(0x141a36)
-scene.fog = new T.FogExp2(0x1f2648, .0115)
 restoreLanguage()
-
-const hemi = new T.HemisphereLight(0x8193d8, 0x3d2c30, 1.55)
-const moon = new T.DirectionalLight(0xc6d3ff, 2.3)
-moon.castShadow = true; moon.shadow.mapSize.setScalar(innerWidth < 700 ? 1024 : 2048)
-Object.assign(moon.shadow.camera, { left: -16, right: 16, bottom: -16, top: 16, near: 1, far: 90 })
-moon.shadow.camera.updateProjectionMatrix(); moon.shadow.bias = -.0004; moon.shadow.normalBias = .03
-scene.add(hemi, moon, moon.target)
-const town = buildTown(scene)
-const { attic } = town
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = T.PCFShadowMap
+camera.near = 0.055
+camera.far = 760
+scene.background = new T.Color(0x202749)
+const fog = new T.FogExp2(0x594d6b, 0.012)
+scene.fog = fog
+const sunrise = new T.Color(0xffdbad)
+const ambient = new T.HemisphereLight(0x94a9ed, 0x765778, 1.43)
+const moon = new T.DirectionalLight(0xc6ccff, 1.72)
+moon.castShadow = true
+moon.shadow.mapSize.setScalar(innerWidth < 700 ? 1024 : 1536)
+Object.assign(moon.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 100 })
+moon.shadow.camera.updateProjectionMatrix()
+moon.shadow.bias = -0.00035
+moon.shadow.normalBias = 0.022
+scene.add(ambient, moon, moon.target)
+const town = buildTown(scene),
+  street = night(scene),
+  audio = new Sound()
 paper()
-
 let cat: Minette
-try { cat = await loadMinette() } catch (err) {
-  document.querySelector('#arrival')?.remove()
-  $('panel').textContent = 'Unable to open the cat model. Please use a recent browser. / 无法载入小猫模型，请用新版浏览器。'
+try {
+  cat = await loadMinette()
+} catch (err) {
+  $('arrival')?.remove()
+  $('interface').inert = false
+  $('panel').innerHTML =
+    '<h2>' + t('The cat could not load', '小猫模型载入失败') + '</h2><a href="">' + t('Retry', '重试') + '</a>'
   throw err
 }
-scene.add(cat.root)
-
-// The drummer boy on his balcony, and the stick he lost on the far roofs.
-const drummer = npc(2, 'tambour'); drummer.scale.setScalar(.82); drummer.position.set(-2.35, 4.8, -61.5); drummer.rotation.y = Math.PI / 2; scene.add(drummer)
-const lantern = new T.PointLight(0xffc070, 9, 8, 1.6); lantern.position.set(-2, 6.2, -61.5); scene.add(lantern)
-const stickPaint = new Paint(); stickPaint.pole(0xf3dfa8, 0, 0, 0, .05, .6); stickPaint.o(0xc9955a, 0, .3, 0, .07, .07, .07)
-const lostStick = meshOf(stickPaint, pigment('detail')); lostStick.rotation.z = Math.PI / 2.4
-lostStick.position.set(STICK.x, STICK.y, STICK.z); scene.add(lostStick)
-const halo = new T.PointLight(0xffe9a8, 4, 4); lostStick.add(halo)
-
-const audio = new Sound()
-type Menu = 'title' | 'play' | 'pause' | 'attic' | 'end'
-let run = new Run()
-const S = { menu: 'title' as Menu, view: 'third' as 'third' | 'first', time: 0, subtitle: null as Line | null, subT: 0 }
-function reset() { run = new Run(); lostStick.visible = true; cat.stick.visible = false }
-const surfaceAt = (x: number, z: number, maxY: number) => run.surface(x, z, maxY)
-
-// ---------------------------------------------------------------------------
-// Input: keyboard, and the shared two-thumb layout on touch screens
-// ---------------------------------------------------------------------------
+scene.add(cat.root, cat.shadow)
+const landing = new T.Mesh(
+  new T.RingGeometry(0.29, 0.32, 40),
+  new T.MeshBasicMaterial({ color: 0xffd689, transparent: true, depthWrite: false, side: T.DoubleSide }),
+)
+landing.rotation.x = -Math.PI / 2
+scene.add(landing)
+type Mode = 'title' | 'play' | 'pause' | 'attic' | 'end' | 'archive'
+let mode: Mode = 'title',
+  run = new Run(),
+  first = false,
+  now = 0,
+  finale = -1,
+  cinema = 0,
+  slide = 0
+let lastLand = -1,
+  lastHud = '',
+  subLeft = 0,
+  toastLeft = 0,
+  lastLine: Pair | null = null
+let thumbHeld = false,
+  pressed = false
 const keys = new Set<string>()
-let thumbJump = false
+const touch = () => document.documentElement.classList.contains('thumb-play')
 const thumbs = thumbControls({
-  ski: false, cat: true,
-  jump: () => { thumbJump = true; setTimeout(() => { thumbJump = false }, 90) },
-  hold: down => { thumbJump = down },
-  reach: () => toggleView(),
-  pause: paused => { if (paused ? S.menu === 'play' : S.menu === 'pause') togglePause() },
-  pages: () => words.notes(),
+  ski: false,
+  cat: true,
+  hold: (v) => {
+    thumbHeld = v
+    if (v) pressed = true
+  },
+  jump: () => {
+    pressed = true
+  },
+  reach: view,
+  pages: (bag) => notes(run, bag),
+  pause: (p) => {
+    if ((p && mode === 'play') || (!p && mode === 'pause')) pause()
+  },
 })
-addEventListener('keydown', e => {
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
-  if (e.code === 'Escape' && !e.repeat) { if (S.menu === 'play' || S.menu === 'pause') togglePause(); return }
-  if (S.menu === 'title' && (e.code === 'Enter' || e.code === 'Space') && !e.repeat) { start(); return }
-  keys.add(e.code)
-  if (e.code === 'KeyV' && !e.repeat && S.menu === 'play') toggleView()
-})
-addEventListener('keyup', e => keys.delete(e.code))
-addEventListener('blur', () => { keys.clear(); if (S.menu === 'play') togglePause() })
-document.addEventListener('visibilitychange', () => { if (document.hidden && S.menu === 'play') togglePause() })
-const key = (...codes: string[]) => codes.some(c => keys.has(c))
-const dialHeld = () => !!document.querySelector('#trail-controls .compass.held')
+function clear() {
+  keys.clear()
+  thumbs.reset()
+  thumbHeld = pressed = run.jumpHeld = false
+  run.buffer = 0
+}
+function key(...codes: string[]) {
+  return codes.some((k) => keys.has(k))
+}
 function input(): Input {
-  const touch = document.documentElement.classList.contains('thumb-play')
-  return {
-    turn: (key('KeyA', 'ArrowLeft') ? 1 : 0) - (key('KeyD', 'ArrowRight') ? 1 : 0) - thumbs.axis.x,
-    ahead: Math.min(1, (key('KeyW', 'ArrowUp') ? 1 : 0) - (key('KeyS', 'ArrowDown') ? .6 : 0) + (touch && dialHeld() && !thumbs.axis.brake ? 1 : 0)),
-    sprint: key('ShiftLeft', 'ShiftRight', 'KeyK') || thumbs.axis.push,
-    jump: key('Space', 'KeyJ') || thumbJump,
+  const a = thumbs.axis
+  const cmd = {
+    side: +key('ArrowRight', 'KeyD') - +key('ArrowLeft', 'KeyA') + a.x,
+    ahead: +key('KeyW', 'ArrowUp') - +key('KeyS', 'ArrowDown') + a.y,
+    sprint: key('ShiftLeft', 'ShiftRight', 'KeyK') || a.y > 0.88,
+    jump: key('Space', 'KeyJ') || thumbHeld || pressed,
+  }
+  pressed = false
+  return cmd
+}
+addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLElement && e.target.closest('dialog')) return
+  if (e.code === 'Escape' && !e.repeat) {
+    if (mode === 'archive') {
+      mode = 'end'
+      screen()
+    } else pause()
+    return
+  }
+  if (mode === 'archive' && ['ArrowRight', 'ArrowLeft'].includes(e.code)) {
+    advance(e.code === 'ArrowRight' ? 1 : -1)
+    return
+  }
+  if (
+    mode === 'title' &&
+    (e.code === 'Enter' || e.code === 'Space') &&
+    !e.repeat &&
+    !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)
+  ) {
+    e.preventDefault()
+    start()
+    return
+  }
+  if (mode !== 'play') return
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
+  if (!e.repeat) {
+    if (e.code === 'KeyV') view()
+    if (e.code === 'Space' || e.code === 'KeyJ') pressed = true
+  }
+  keys.add(e.code)
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+function away() {
+  if (mode === 'play') pause()
+  else if (mode === 'attic') audio.suspend(true)
+  clear()
+}
+addEventListener('blur', away)
+addEventListener('focus', () => {
+  if (mode === 'attic') audio.suspend(false)
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) away()
+  else if (mode === 'attic') audio.suspend(false)
+})
+function say(pair: Pair, secs = 3.5) {
+  lastLine = pair
+  subLeft = secs
+  $('sub').textContent = t(...pair)
+  audio.speak(pair[0])
+}
+function toast(text: string, duration = 1.45) {
+  $('toast').textContent = text
+  toastLeft = duration
+}
+function hud() {
+  if (mode !== 'play') return
+  const sec = Math.ceil(run.clock),
+    stage = Math.max(0, run.stage),
+    hint = objective(run)
+  const k = [sec, stage, hint, run.count, run.hits, run.landings, language].join()
+  $('breath').style.setProperty('--amount', run.breath * 100 + '%')
+  $('trail').style.setProperty('--amount', Math.min(100, (run.z / FINISH) * 100) + '%')
+  if (lastHud === k) return
+  lastHud = k
+  $('clock').classList.toggle('low', sec <= 30)
+  $('clock').querySelector('strong')!.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
+  $('clock').querySelector('span')!.textContent = t(...stages[stage])
+  $('breath').title = t('Stamina', '体力')
+  $('items').innerHTML = tokens
+    .map(
+      (pair, i) => '<span class="' + (run.bag[i] ? 'got' : i === stage ? 'next' : '') + '">' + t(...pair) + '</span>',
+    )
+    .join('')
+  $('help').textContent = hint
+  $('beats').textContent = run.landings ? t('On beat ', '踩拍 ') + run.hits + '/' + run.landings : ''
+}
+const btn = (id: string, name: string, cls = '') =>
+  '<button type="button" class="' + cls + '" data-do="' + id + '">' + name + '</button>'
+const lang = () => btn('lang', t('中文', 'English'), 'link')
+const chapters = () => (offline ? '' : '<a href="/#cat">‹ ' + t('Chapters', '选章') + '</a>')
+const sound = () => btn('sound', audio.muted ? t('Sound off', '已静音') : t('Sound on', '有声'), 'link')
+function panel() {
+  const row = (s: string) => '<div class="row">' + s + '</div>'
+  if (mode === 'title')
+    return (
+      '<div class="top">' +
+      chapters() +
+      lang() +
+      sound() +
+      '</div><article><small>III　 /　 STRASBOURG　 ·　 1792</small><h1>' +
+      t('The Cat on the Roofs', '屋顶上的猫') +
+      '</h1><p class="place">' +
+      t('25 April  ·  On the eve of a song', '四月二十五日夜　·　《马赛曲》诞生前夕') +
+      '</p></article><footer><p>' +
+      t(...lines.opening) +
+      '</p>' +
+      row(btn('start', t('Take to the roofs', '跃上屋顶'), 'main') + btn('test', t('Test audio', '试听'))) +
+      '<p class="keys">' +
+      controls(touch()) +
+      '</p></footer>'
+    )
+  if (mode === 'pause')
+    return (
+      '<article><small>III　 /　 ' +
+      t(...stages[run.stage]) +
+      '</small><h2>' +
+      t('Paused', '暂停') +
+      '</h2><p>' +
+      controls(touch()) +
+      '</p><p>' +
+      t('Land on the beat to regain breath. Each fall costs 7 seconds.', '跟着鼓点落地可回体力，摔落一次扣 7 秒。') +
+      '</p>' +
+      row(
+        btn('resume', t('Resume', '继续'), 'main') +
+          btn('restart', t('Restart', '重新开始')) +
+          sound() +
+          lang() +
+          chapters(),
+      ) +
+      '</article>'
+    )
+  if (mode === 'end')
+    return (
+      '<article><small>' +
+      t('STRASBOURG　 /　 26 APRIL 1792', '斯特拉斯堡　 /　 1792 年 4 月 26 日') +
+      '</small><h2>' +
+      (run.won
+        ? run.count === 5
+          ? t('A city in chorus', '全城的合奏')
+          : t('The first refrain', '战歌初成')
+        : t('The candle went out', '烛火熄灭了')) +
+      '</h2><p>' +
+      (run.won
+        ? t(
+            'Rouget sets down the first notes of the War Song for the Army of the Rhine. The world will call it La Marseillaise.',
+            '鲁热写下了《莱茵军战歌》开头的音符。后来，世界记住了它的另一个名字——《马赛曲》。',
+          )
+        : t(
+            'The song is still unfinished. Try the wooden shortcut at the long gap.',
+            '笔尖停在谱纸上。再试一次，试试从长缺口左侧的木架绕行。',
+          )) +
+      '</p><p class="stat">' +
+      t('Finds ', '收集 ') +
+      run.count +
+      '/5　 ·　' +
+      t('On beat ', '踩拍 ') +
+      run.hits +
+      '/' +
+      run.landings +
+      '　 ·　' +
+      t('Falls ', '摔落 ') +
+      run.falls +
+      '</p>' +
+      row(
+        btn('restart', t('Run again', '再跑一次'), 'main') +
+          btn('history', t('Behind the story', '幕后故事')) +
+          (run.won ? btn('replay', t('Play again', '重听序曲')) : ''),
+      ) +
+      row(lang() + sound() + chapters()) +
+      '</article>'
+    )
+  if (mode === 'archive') {
+    const [title, body, label] = lore[slide]
+    return (
+      '<article><img src="' +
+      (plates[slide] || '/rouget/' + slide + '.webp') +
+      '" alt="' +
+      t(...label) +
+      '"><div><small>' +
+      t('BEHIND THE STORY', '幕后故事') +
+      '　0' +
+      (slide + 1) +
+      ' / 03</small><h2>' +
+      t(...title) +
+      '</h2><p>' +
+      t(...body) +
+      '</p><p class="credit">' +
+      t(...label) +
+      '<br><a target="_blank" rel="noopener" href="https://www.elysee.fr/la-presidence/la-marseillaise-de-rouget-de-lisle">' +
+      t('National Assembly Library · Élysée ↗', '法国国民议会图书馆 · 爱丽舍宫 ↗') +
+      '</a></p>' +
+      row(
+        btn('prev', '‹ ' + t('Previous', '上页')) +
+          btn('next', t('Next', '下页') + ' ›') +
+          btn('back', t('Back', '返回'), 'main'),
+      ) +
+      '</div></article>'
+    )
+  }
+  return ''
+}
+const viewName = () => (first ? t('Follow', '跟随') : t('Cat eye', '猫眼'))
+function screen() {
+  document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
+  $('interface').dataset.mode = mode
+  $('panel').innerHTML = panel()
+  $('panel').hidden = !$('panel').innerHTML
+  $('tools').innerHTML =
+    mode === 'play'
+      ? btn('view', viewName()) + btn('pause', t('Pause', '暂停'))
+      : mode === 'attic'
+        ? btn('skip', t('Skip', '跳过'))
+        : ''
+  $('hud').hidden = mode !== 'play'
+  $('whiskers').hidden = mode !== 'play' || !first
+  if (lastLine) $('sub').textContent = t(...lastLine)
+  thumbs.update(mode === 'play', viewName())
+  if (mode !== 'attic' && mode !== 'play') {
+    $('sub').classList.remove('on')
+    $('toast').classList.remove('on')
+  }
+  lastHud = ''
+  hud()
+}
+function view() {
+  if (mode === 'play') {
+    first = !first
+    screen()
+    snap = true
   }
 }
-function toggleView() {
-  S.view = S.view === 'third' ? 'first' : 'third'
-  document.documentElement.classList.toggle('cat-eye', S.view === 'first')
-  cat.root.visible = S.view === 'third'
-}
-
-// ---------------------------------------------------------------------------
-// Interface
-// ---------------------------------------------------------------------------
-function say(line: Line, secs = 4.5) { S.subtitle = line; S.subT = secs; renderSub() }
-function renderSub() {
-  const el = $('sub')
-  if (!S.subtitle || S.subT <= 0) { el.classList.remove('on'); return }
-  el.innerHTML = '<p lang="fr">' + french(S.subtitle) + '</p><p>' + spoken(S.subtitle) + '</p>'; el.classList.add('on')
-}
-let toastTimer = 0
-function toast(text: string) { const el = $('toast'); el.textContent = text; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el.classList.remove('on'), 1600) }
-let lastHud = ''
-function hud() {
-  const r = run, k = [language, S.menu, Math.round(r.candle * 200), Math.round(r.breath * 50), r.rhythm, r.beatsHit, r.beatsTotal, r.hasStick].join()
-  if (k === lastHud) return
-  lastHud = k
-  $('hud').hidden = S.menu !== 'play' && S.menu !== 'attic'
-  $('candle').style.setProperty('--left', (r.candle * 100) + '%')
-  $('candle').setAttribute('aria-label', words.candle() + ' ' + Math.round(r.candle * 100) + '%')
-  $('candleLabel').textContent = words.candle()
-  $('breath').style.setProperty('--left', (r.breath * 100) + '%')
-  $('breath').title = words.stamina()
-  $('items').innerHTML = [0, 1, 2, 3, 4].map(i => i === 0
-    ? '<span class="' + (r.rhythm ? 'got' : r.hasStick ? 'carry' : '') + '">' + words.rhythm(r.rhythm) + '</span>'
-    : '<span title="' + words.later() + '">?</span>').join('')
-  $('beats').textContent = r.beatsTotal ? words.onBeat() + ' ' + r.beatsHit + '/' + r.beatsTotal : ''
-  $('help').textContent = words.keys()
-}
-function button(id: string, text: string, cls = '') { return '<button type="button" data-do="' + id + '" class="' + cls + '">' + text + '</button>' }
-const langButton = () => button('lang', t('中文', 'English'), 'quiet')
-const chapters = () => '<a class="back" href="/#cat">‹ ' + words.chapters() + '</a>'
-function panel(html: string) { const el = $('panel'); el.innerHTML = html; el.hidden = !html }
-function titleScreen() {
-  panel('<small>' + t('Chapter 3', '第三章') + ' · ' + words.subtitle() + '</small><h1>' + words.title() + '</h1>' +
-    '<p lang="fr" class="fr">' + french('intro') + '</p><p>' + spoken('intro') + '</p><p class="goal">' + words.goal() + '</p>' +
-    '<p class="keys">' + words.keys() + '</p><div class="row">' + button('start', words.start(), 'main') + langButton() + chapters() + '</div>')
-}
-function pauseScreen() {
-  panel('<h2>' + words.paused() + '</h2><p class="keys">' + words.keys() + '</p><div class="row">' + button('resume', words.resume(), 'main') + button('restart', words.restart()) + langButton() + chapters() + '</div>')
-}
-function endScreen() {
-  const r = run, win = r.candle > 0, acc = r.beatsTotal ? Math.round(100 * r.beatsHit / r.beatsTotal) : 0
-  panel('<h2>' + (win ? words.winTitle() : words.loseTitle()) + '</h2><p>' + (win ? words.winText() : words.loseText()) + '</p>' +
-    '<dl><dt>' + words.candle() + '</dt><dd>' + Math.round(r.candle * 100) + '%</dd><dt>' + t('Beat', '鼓点') + '</dt><dd>' + words.rhythm(r.rhythm) + '</dd><dt>' + words.onBeat() + '</dt><dd>' + acc + '%</dd><dt>' + words.falls() + '</dt><dd>' + r.falls + '</dd></dl>' +
-    '<p class="keys">' + words.nextPart() + '</p><div class="row">' + button('restart', words.restart(), 'main') + (win ? button('replay', words.replay()) : '') + langButton() + chapters() + '</div>')
-}
-function screen() {
-  if (S.menu === 'title') titleScreen(); else if (S.menu === 'pause') pauseScreen(); else if (S.menu === 'end') endScreen(); else panel('')
-  $('tools').innerHTML = S.menu === 'play' ? button('pause', '❚❚ ' + t('Pause', '暂停')) + button('view', words.view()) : ''
-  lastHud = ''; hud(); renderSub()
-  document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en'
-}
-document.addEventListener('click', e => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-do]'); if (!b) return
-  const id = b.dataset.do
-  if (id === 'start') start()
-  else if (id === 'resume') togglePause()
-  else if (id === 'restart') { S.menu = 'title'; start(true) }
-  else if (id === 'replay') audio.opening(run.rhythm)
-  else if (id === 'pause') togglePause()
-  else if (id === 'view') toggleView()
-  else if (id === 'lang') { selectLanguage(language === 'en' ? 'zh' : 'en'); screen() }
-})
-
-// ---------------------------------------------------------------------------
-// Flow
-// ---------------------------------------------------------------------------
-function start(again = false) {
-  if (S.menu !== 'title') return
-  if (again) reset()
-  audio.init(); audio.startNight()
-  S.menu = 'play'; screen(); say('meow', 3)
-}
-function togglePause() {
-  if (S.menu === 'play') { S.menu = 'pause'; audio.suspend(true); keys.clear(); thumbs.reset() }
-  else if (S.menu === 'pause') { S.menu = 'play'; audio.suspend(false) }
+function pause() {
+  if (mode === 'play') {
+    mode = 'pause'
+    clear()
+    audio.suspend(true)
+  } else if (mode === 'pause') {
+    audio.suspend(false)
+    mode = 'play'
+  } else return
   screen()
 }
-function reachAttic() {
-  S.menu = 'attic'; screen()
-  audio.stopScore()
-  const dur = audio.opening(run.rhythm)
-  say('rouget', 6)
-  setTimeout(() => { if (S.menu === 'attic') { S.menu = 'end'; screen() } }, dur * 1000 + 800)
+function start() {
+  audio.silence()
+  audio.init()
+  audio.startNight()
+  run = new Run()
+  clear()
+  mode = 'play'
+  first = false
+  finale = -1
+  toastLeft = 0
+  lastLand = -1
+  snap = true
+  screen()
+  say(lines.intro, 5.8)
 }
-// Story and sound for what happened in the run this frame.
-function react(ev: Event) {
-  switch (ev) {
-    case 'hop': audio.hop(); break
-    case 'leap': audio.hop(); audio.meow(); toast(words.bigJump()); break
-    case 'tired': audio.hop(); toast(words.tired()); break
-    case 'climb': case 'mantle': audio.scrabble(); break
-    case 'land': audio.land(); break
-    case 'onBeat': toast(words.perfect()); audio.chime(); break
-    case 'offBeat': toast(words.offBeat()); break
-    case 'fall': toast(words.fell()); audio.meow(); break
-    case 'stick': lostStick.visible = false; cat.stick.visible = true; toast(words.gotStick()); audio.chime(); break
-    case 'drumSingle': audio.setDrums('single'); say('drumLost', 6); toast(words.rhythm('single')); break
-    case 'drumFull': cat.stick.visible = false; audio.setDrums('full'); say('drumThanks', 5); toast(words.rhythm('full')); break
-    case 'attic': reachAttic(); break
-    case 'candleOut': S.menu = 'end'; audio.stopScore(); screen(); break
+function advance(n: number) {
+  slide = (slide + n + lore.length) % lore.length
+  screen()
+}
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-do]')
+  if (!b) return
+  switch (b.dataset.do) {
+    case 'start':
+    case 'restart':
+      start()
+      return
+    case 'view':
+      view()
+      return
+    case 'pause':
+    case 'resume':
+      pause()
+      return
+    case 'replay':
+      audio.init()
+      audio.opening(run.rhythm)
+      return
+    case 'sound':
+      audio.mute(!audio.muted)
+      break
+    case 'test':
+      audio.init()
+      audio.mute(false)
+      audio.chime()
+      audio.speak(lines.opening[0])
+      break
+    case 'history':
+      mode = 'archive'
+      slide = 0
+      break
+    case 'skip':
+      audio.stopScore()
+      audio.silence()
+      mode = 'end'
+      break
+    case 'back':
+      mode = 'end'
+      break
+    case 'prev':
+      advance(-1)
+      return
+    case 'next':
+      advance(1)
+      return
+    case 'lang':
+      selectLanguage(language === 'zh' ? 'en' : 'zh')
+      break
+  }
+  screen()
+})
+function react(e: Event) {
+  if (typeof e === 'number') {
+    audio.setLayers(run.bag)
+    audio.chime()
+    say(pickup[e])
+    toast(t(...tokens[e]) + '　' + run.count + ' / 5')
+    return
+  }
+  switch (e) {
+    case 'hop':
+      audio.hop()
+      break
+    case 'leap':
+      audio.scrabble()
+      break
+    case 'climb':
+      audio.scrabble()
+      break
+    case 'land':
+      lastLand = now
+      audio.land()
+      break
+    case 'onBeat':
+      audio.chime()
+      toast(t('On beat  ·  + Breath', '正中鼓点  ·  体力恢复'))
+      break
+    case 'fall':
+      audio.meow()
+      toast(t('Back on the roof  −7s', '回到屋顶  −7 秒'))
+      snap = true
+      break
+    case 'caught':
+      toast(t('Spotted  −5s', '被巡夜人发现  −5 秒'))
+      break
+    case 'drum':
+      audio.setDrums(run.rhythm)
+      say(run.rhythm === 'full' ? lines.full : lines.single)
+      break
+    case 'attic':
+      mode = 'attic'
+      clear()
+      finale = 0
+      first = false
+      toastLeft = 0
+      cinema = audio.opening(run.rhythm)
+      say(lines.singing, 4)
+      snap = true
+      screen()
+      break
+    case 'out':
+      mode = 'end'
+      clear()
+      audio.stopScore()
+      say(lines.out)
+      screen()
+      break
   }
 }
 
-// ---------------------------------------------------------------------------
-// Simulation
-// ---------------------------------------------------------------------------
-const fwd = new T.Vector3(), tmp = new T.Vector3()
-function update(dt: number) {
-  S.time += dt
-  if (S.subT > 0) { S.subT -= dt; if (S.subT <= 0) renderSub() }
-  const beat = S.menu === 'play' || S.menu === 'attic' ? audio.beat() : 0, phase = beat % 1
-  drummer.userData.pose(run.rhythm ? beat * SPB : S.time * .3, 0, 0)
-  for (const g of town.glows) (g.material as T.MeshBasicMaterial).opacity = (run.rhythm ? .7 : .28) * Math.exp(-phase * 7)
-  attic.userData.light.intensity = 5 + run.candle * 7 + Math.sin(S.time * 13) * .8
-  lostStick.rotation.y = S.time * 1.4; lostStick.position.y = STICK.y + Math.sin(S.time * 2) * .06
-  if (S.menu === 'play') for (const ev of run.step(dt, input(), beat)) react(ev)
-  const r = run, speed = r.speed
-  if (S.menu !== 'play') cat.play('idle')
-  else if (r.climbing) cat.play('climb', 1.4)
-  else if (r.crouched) cat.play('crouch')
-  else if (!r.onGround) cat.play('jump')
-  else if (speed > .4) cat.play('run', Math.max(.7, speed / 5))
-  else cat.play('idle')
+// The camera tracks the route, not the cat's heading. A sideways step never spins the world.
+const eye = new T.Vector3(),
+  look = new T.Vector3(),
+  target = new T.Vector3()
+let snap = true,
+  baseY = run.y
+const angle = (x: number, z: number) => {
+  const f = floorAt(x, z)
+  if (!f) return 0
+  const x0 = Math.max(f.x0, x - 0.12),
+    x1 = Math.min(f.x1, x + 0.12)
+  return Math.atan2(f.top(x1) - f.top(x0), x1 - x0)
+}
+function pose(dt: number) {
+  const r = run,
+    title = mode === 'title',
+    inside = finale >= 0
+  const jumping = !r.onGround && !r.climbing
+  cat.root.visible = title || inside || !first
+  cat.stick.visible = r.bag[0] && !r.rhythm && !inside
+  cat.root.scale.setScalar(inside ? 1 : 1.21)
+  if (title || inside) cat.play('idle')
+  else if (r.climbing) cat.play('climb', 1.65)
+  else if (jumping) cat.play('jump')
+  else if (now - lastLand < 0.095) cat.play('crouch')
+  else if (r.speed > 0.28) cat.play('run', Math.max(0.72, r.speed / 3.8))
+  else cat.play(r.atLip ? 'crouch' : 'idle')
   cat.mixer.update(dt)
-  cat.root.position.set(r.x, r.y, r.z); cat.root.rotation.y = r.yaw
-  cat.root.rotation.x = r.climbing ? .9 : r.onGround ? 0 : -Math.max(-.35, Math.min(.35, r.vy * .04))
-  const under = surfaceAt(r.x, r.z, r.y + .05)
-  cat.shadow.visible = under !== null && !r.climbing
-  if (under !== null) cat.shadow.position.y = under - r.y + .03
-}
-
-// ---------------------------------------------------------------------------
-// Camera
-// ---------------------------------------------------------------------------
-const camPos = new T.Vector3(), look = new T.Vector3()
-function updateCamera(dt: number) {
-  const r = run
-  fwd.set(-Math.sin(r.yaw), 0, -Math.cos(r.yaw))
-  if (S.menu === 'title') {
-    const a = S.time * .08; camPos.set(A + Math.sin(a) * 9, 13, -6 + Math.cos(a) * 9)
-    camera.position.lerp(camPos, 1 - Math.pow(.05, dt)); camera.lookAt(A, 9, -20)
-  } else if (S.menu === 'attic' || S.menu === 'end') {
-    camera.position.lerp(tmp.set(1.8, 11.9, -127.8), 1 - Math.pow(.05, dt)); camera.lookAt(-3, 11.2, -131)
-  } else if (S.view === 'first') {
-    camera.position.set(r.x + fwd.x * .3, r.y + .42, r.z + fwd.z * .3)
-    look.set(r.x + fwd.x * 5, r.y + .2 + (r.onGround ? 0 : r.vy * .05), r.z + fwd.z * 5); camera.lookAt(look)
-  } else {
-    camPos.set(r.x - fwd.x * 2.0, r.y + .95, r.z - fwd.z * 2.0)
-    // Pull the camera in front of any wall or roof between it and the cat.
-    tmp.set(r.x, r.y + .45, r.z)
-    let reach = 1
-    for (let k = 1; k <= 10; k++) {
-      const f = k / 10, x = tmp.x + (camPos.x - tmp.x) * f, y = tmp.y + (camPos.y - tmp.y) * f, z = tmp.z + (camPos.z - tmp.z) * f
-      const top = surfaceAt(x, z, 999)
-      if (top !== null && top > y - .2) { reach = Math.max(.15, (k - 1) / 10); break }
-    }
-    camPos.sub(tmp).multiplyScalar(reach).add(tmp)
-    camera.position.lerp(camPos, 1 - Math.pow(.0008, dt))
-    const under = surfaceAt(camera.position.x, camera.position.z, 999)
-    if (under !== null && camera.position.y < under + .4) camera.position.y = under + .4
-    look.set(r.x + fwd.x * 2, r.y + .3, r.z + fwd.z * 2); camera.lookAt(look)
+  const tilt = angle(r.x, r.z)
+  cat.root.position.set(r.x, r.y + 0.008, r.z)
+  cat.root.rotation.set(
+    r.climbing ? 1.12 : jumping ? Math.min(0.4, Math.max(-0.37, r.vy * 0.045)) : 0,
+    r.yaw,
+    r.onGround ? tilt : 0,
+    'ZYX',
+  )
+  if (title) cat.root.rotation.y = -2.46
+  if (inside) {
+    cat.root.position.set(81.18, 20.944, 0.7)
+    cat.root.rotation.set(0, 1.05, 0)
   }
-  // The moon's shadow box follows the action.
-  const focus = S.menu === 'title' ? tmp.set(A, 8, -12) : tmp.set(r.x, r.y, r.z)
-  moon.target.position.copy(focus); moon.position.set(focus.x - 30, focus.y + 45, focus.z - 40)
+  const h = height(r.x, r.z)
+  cat.shadow.visible = inside || (!first && h > 0 && r.y >= h - 0.1)
+  cat.shadow.position.set(r.x, h + 0.071, r.z)
+  cat.shadow.rotation.set(-Math.PI / 2, 0, tilt, 'ZXY')
+  if (inside) {
+    cat.shadow.position.set(81.18, 20.967, 0.7)
+    cat.shadow.rotation.z = 0
+  }
+  landing.visible = false
+  if (jumping) {
+    // Show the actual ballistic landing, including any remaining lift from a held jump.
+    let y = r.y,
+      vy = r.vy
+    for (let i = 1; i <= 60; i++) {
+      const t = i / 60,
+        x = r.x + r.vx * t,
+        z = r.z + r.vz * t,
+        ground = height(x, z)
+      vy +=
+        (r.extending && r.flight + t > 0.085 && r.flight + t <= RULES.extension
+          ? RULES.extraLift - RULES.gravity
+          : -RULES.gravity) / 60
+      y += vy / 60
+      if (vy < 0 && ground && y <= ground + 0.04 && y > ground - 0.88) {
+        landing.visible = true
+        landing.position.set(x, ground + 0.086, z)
+        landing.rotation.set(-Math.PI / 2, 0, angle(x, z), 'ZXY')
+        break
+      }
+    }
+  }
 }
-
-let before = performance.now()
-function frame(now: number) {
-  const dt = Math.min(.05, (now - before) / 1000); before = now
-  if (S.menu !== 'pause') { update(dt); updateCamera(dt) }
-  town.update(S.time, audio.beat(), camera)
-  thumbs.update(S.menu === 'play', words.view())
+function cameraStep(dt: number) {
+  const r = run,
+    narrow = camera.aspect < 0.88,
+    inside = finale >= 0,
+    title = mode === 'title'
+  const desired = title
+    ? narrow
+      ? 54
+      : 50
+    : inside
+      ? narrow
+        ? 55
+        : 43
+      : (narrow ? 73 : 61) + Math.min(4, r.speed * 0.5)
+  camera.fov = snap ? desired : T.MathUtils.damp(camera.fov, desired, 5, dt)
+  camera.updateProjectionMatrix()
+  if (snap) baseY = r.y
+  baseY = T.MathUtils.damp(baseY, r.y, r.onGround ? 13 : 4, dt)
+  if (title) {
+    const a = Math.sin(now * 0.19)
+    eye.set(A + 1.09 + a * 0.12, r.y + 0.81, -1.21)
+    target.set(A - (narrow ? 0.48 : 1.55), r.y + 0.26, -4.04)
+  } else if (inside) {
+    const shift = mode === 'end' && !narrow ? -0.75 : 0
+    eye.set(80.77, 21.77, narrow ? 5 : 3.46 + Math.min(1, finale * 0.11) * 0.45)
+    target.set(80.18 + shift, 21.23, 0.31)
+  } else if (first) {
+    eye.set(r.x, Math.max(r.y + 0.52, baseY + 0.61), r.z - 0.24)
+    target.set(r.x + r.vx * 0.095, eye.y - 0.76, r.z - 6)
+  } else {
+    const back = narrow ? 4.42 : 3.07
+    const rise = narrow ? 2.94 : 1.94
+    eye.set(r.x - r.vx * 0.062, baseY + rise + Math.max(0, r.y - baseY) * 0.44, r.z + back)
+    target.set(r.x + r.vx * 0.18, baseY + 0.05, r.z - (narrow ? 2.25 : 2.7))
+    // Keep the sightline above a roof just cleared.
+    for (let j = 1; j <= 8; j++) {
+      const f = j / 8
+      const h = height(r.x, r.z + back * f)
+      eye.y = Math.max(eye.y, r.y + 0.4 + (h - r.y - 0.15) / f)
+    }
+  }
+  if (snap || first || title || inside) {
+    camera.position.copy(eye)
+    look.copy(target)
+  } else {
+    camera.position.lerp(eye, 1 - Math.exp(-12 * dt))
+    look.lerp(target, 1 - Math.exp(-15 * dt))
+  }
+  camera.lookAt(look)
+  snap = false
+  const focus = inside ? street.chamber.group.position : cat.root.position
+  moon.target.position.copy(focus)
+  moon.position.set(focus.x - 22, focus.y + 36, focus.z + 19)
+}
+function update(dt: number) {
+  now += dt
+  subLeft -= dt
+  toastLeft -= dt
+  const beat = mode === 'title' ? now / SPB : audio.beat()
+  if (mode === 'play') for (const e of run.step(dt, input(), beat)) react(e)
+  if (mode === 'attic') {
+    finale += dt
+    if (finale > cinema + 0.6) {
+      mode = 'end'
+      screen()
+    }
+  }
+  const display = mode === 'play' || mode === 'attic'
+  $('sub').classList.toggle('on', display && subLeft > 0)
+  $('toast').classList.toggle('on', mode === 'play' && toastLeft > 0)
+  const dawn = Math.min(1, Math.max(0, (-run.z - 152) / 130))
+  ambient.intensity = finale >= 0 ? 1.55 : 1.28 + dawn * 0.48
+  moon.color.set(0xc6ccff).lerp(sunrise, finale >= 0 ? 1 : dawn)
+  moon.intensity = finale >= 0 ? 1.8 : 1.53 + dawn * 0.43
+  fog.color.setRGB(0.085 + dawn * 0.15, 0.084 + dawn * 0.051, 0.17 + dawn * 0.014)
+  town.attic.userData.light.intensity = 4 + run.clock * 0.085 + Math.sin(now * 11)
+  if (town.glows.length)
+    (town.glows[0].material as T.MeshBasicMaterial).opacity = 0.22 + 0.62 * Math.exp(-(beat % 1) * 6)
+  street.update(run, now, beat, finale)
+  pose(dt)
+  cameraStep(dt)
+  town.update(now, beat, camera)
   hud()
-  renderer.render(scene, camera)
+}
+let before = performance.now()
+function frame(tick: number) {
+  const dt = Math.max(0, Math.min(0.1, (tick - before) / 1000))
+  before = tick
+  if (mode !== 'pause' && !document.hidden) {
+    update(dt)
+    renderer.render(scene, camera)
+  }
   requestAnimationFrame(frame)
 }
-camera.position.set(A + 6, 14, 4)
+function limitResolution() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Math.max(1, Math.sqrt(2150000 / (innerWidth * innerHeight))), 1.75))
+}
+limitResolution()
+addEventListener('resize', () => {
+  limitResolution()
+  snap = true
+  if (mode === 'title') screen()
+})
 screen()
-document.querySelector('#arrival')?.remove()
+update(0)
+renderer.render(scene, camera)
+$('arrival')?.remove()
 $('interface').inert = false
 requestAnimationFrame(frame)
-
-// Hooks for the headless route checks (scripts/check-cat.mjs drives `sim`).
-Object.assign(window, { __cat: { S, get run() { return run }, keys, start, camera, renderer, scene,
-  sim(sec: number, step = 1 / 60) { for (let s = 0; s < sec; s += step) update(step) },
-  settle() { for (let i = 0; i < 60; i++) updateCamera(.05) } } })
+if (import.meta.env.DEV)
+  Object.assign(window, {
+    __cat: {
+      get run() {
+        return run
+      },
+      get mode() {
+        return mode
+      },
+      get first() {
+        return first
+      },
+      audio,
+      renderer,
+      camera,
+      scene,
+      keys,
+      position(x: number, z: number) {
+        run.place({ x, z })
+        snap = true
+        update(0)
+      },
+      sim(s: number) {
+        for (let i = 0; i < s * 60; i++) update(1 / 60)
+      },
+    },
+  })

@@ -8,7 +8,7 @@ assert.equal(new Set(chapters.map(c=>c.id)).size,chapters.length)
 for(const c of chapters){
  assert.match(c.id,/^[a-z0-9-]+$/)
  assert(c.frames>1 && home.includes('href="/'+c.id+'/"') && home.includes(c.title[0]))
- if(['ski','pardon'].includes(c.id))for(let i=1;i<c.frames;i++)assert(existsSync('dist/frames/'+c.id+'-'+i+'.webp'))
+ if(['ski','pardon','cat'].includes(c.id))for(let i=1;i<c.frames;i++)assert(existsSync('dist/frames/'+c.id+'-'+i+'.webp'))
  for(let i=0;i<c.frames;i++)assert(existsSync('dist/stills/'+c.id+'-'+i+'.webp'))
 }
 for(const page of ['index.html',...chapters.map(x=>x.id+'/index.html')]){
@@ -30,6 +30,11 @@ assert(readdirSync('dist/assets').some(s=>s.startsWith('corner.glb-')))
 assert.equal(readdirSync('dist/scott').filter(s=>s.endsWith('.webp')).length,12)
 for(const name of readdirSync('dist/scott').filter(s=>s.endsWith('.webp'))){
  for(const size of ['thumb','preview'])assert(existsSync('dist/scott/'+size+'/'+name))
+}
+if(chapters.some(c=>c.id==='cat')){
+ assert(read('cat/index.html').includes('/stills/cat-0.webp'))
+ for(let i=0;i<3;i++)assert(readFileSync('dist/rouget/'+i+'.webp').length>1000)
+ assert(readdirSync('dist/assets').some(s=>s.startsWith('minette.glb-')))
 }
 assert(read('404.html').includes('noindex'))
 console.log('Checked HTML, entry links, scripts, chapter frames, audio and models.')

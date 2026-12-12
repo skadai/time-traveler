@@ -8,6 +8,6 @@ const nav = chapters.map(({id,title,year},i)=>
 export default defineConfig({
   appType:'mpa',
   define:{'import.meta.env.VITE_PREVIEWS':JSON.stringify(readdirSync('public/frames').join(','))},
-  plugins:[{name:'chapter-links',transformIndexHtml:(html,ctx)=>html.replace('<!--chapters-->',nav).replace('<!--arrival-->',loading.replace('CHAPTER_STILL',ctx.path.includes('/pardon/')?'pardon-0':'polar'))}],
+  plugins:[{name:'chapter-links',transformIndexHtml:(html,ctx)=>html.replace('<!--chapters-->',nav).replace('<!--arrival-->',loading.replace('CHAPTER_STILL',ctx.path.includes('/pardon/')?'pardon-0':ctx.path.includes('/cat/')?'cat-0':'polar'))}],
   build:{target:'esnext',assetsInlineLimit:0,rollupOptions:{input:['index.html',...chapters.map(c=>c.id+'/index.html')]}}
 })

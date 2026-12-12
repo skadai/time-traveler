@@ -1,0 +1,306 @@
+// Street scenes and the final chamber use the same portrait, tailoring and paint as The Pardon.
+import * as T from 'three'
+import { Paint, gold, wood, ball } from '../pardon/paint'
+import { npc } from '../pardon/people'
+import { pigment } from '../winter/pigment'
+import { meshOf } from './town'
+import { A, WALKABLE, chimneyOf, finds, patrol, people, type Surface } from './course'
+import type { Run } from './run'
+
+const ivory = 0xffeaca,
+  oak = 0x613628,
+  blue = 0x23569b,
+  red = 0xc53725
+const ink = pigment('detail')
+const mesh = (p: Paint) => meshOf(p, ink)
+const place = (obj: T.Object3D, p: Surface) => obj.position.set(p.x, p.y, p.z)
+function token(k: number) {
+  const p = new Paint()
+  if (!k) {
+    p.b(0xf9bf66, 0, 0, 0, 0.085, 0.83, 0.085, 0, 0, -0.66)
+    p.o(ivory, 0.26, 0.33, 0, 0.15, 0.15, 0.15)
+  } else if (k <= 2) {
+    p.b(ivory, 0, 0, 0, 0.55, 0.71, 0.05)
+    for (let i = 0; i < 5; i++) p.b(oak, 0, 0.16 - i * 0.075, 0.031, 0.43, 0.015, 0.014)
+    if (k === 1) {
+      for (let i = 0; i < 3; i++) p.b([blue, ivory, red][i], (i - 1) * 0.16, 0.26, 0.04, 0.16, 0.073, 0.02)
+      p.o(red, 0.14, -0.23, 0.036, 0.13, 0.13, 0.053)
+    } else
+      for (let i = 0; i < 3; i++) {
+        p.o(oak, -0.17 + i * 0.13, 0.05 * (i - 2), 0.04, 0.074, 0.052, 0.017)
+        p.b(oak, -0.14 + i * 0.13, 0.05 * i, 0.04, 0.016, 0.22, 0.02)
+      }
+  } else if (k === 3) {
+    for (const s of [-1, 1]) p.b(s < 0 ? blue : red, s * 0.115, -0.17, 0, 0.14, 0.54, 0.06, 0, 0, s * 0.24)
+    for (let i = 0; i < 3; i++) p.o([blue, ivory, red][i], 0, 0.12, i * 0.055, 0.51 - 0.14 * i, 0.51 - 0.14 * i, 0.14)
+  } else {
+    p.pole(ivory, 0, 0, 0, 0.19, 0.52)
+    p.pole(gold, 0, -0.26, 0, 0.38, 0.064)
+    p.o(0xffac21, 0, 0.38, 0, 0.12, 0.26, 0.13)
+  }
+  return mesh(p)
+}
+function pennant(x: number, y: number, z: number) {
+  const g = new T.PlaneGeometry(1.85, 0.89, 14, 12)
+  const attr = g.getAttribute('position'),
+    rgb = []
+  for (let i = 0; i < attr.count; i++)
+    rgb.push(...new T.Color(Math.floor(i / 15) < 4 ? blue : Math.floor(i / 15) < 9 ? ivory : red).toArray())
+  g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  const flag = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
+  flag.position.set(x + 0.925, y, z)
+  return {
+    flag,
+    wave(t: number) {
+      for (let i = 0; i < attr.count; i++) {
+        const f = attr.getX(i) + 0.925,
+          phase = f * 4.1 - t * 4 + z
+        attr.setZ(i, f * (0.16 * Math.sin(phase + i * 0.005) + 0.04 * Math.sin(phase * 2)))
+        attr.setY(i, 0.445 - Math.floor(i / 15) * 0.074 + f * (0.049 * Math.cos(phase) - 0.06))
+      }
+      attr.needsUpdate = true
+      g.computeVertexNormals()
+    },
+  }
+}
+export function night(scene: T.Scene) {
+  const street = new T.Group()
+  scene.add(street)
+  const decor = new Paint()
+  const crowd = people.map((p, k) => {
+    const actor = npc(k + 1, p.role)
+    place(actor, p)
+    actor.rotation.y = p.x < A ? 0.79 : -0.74
+    actor.scale.setScalar(k === 0 ? 0.85 : 0.97)
+    street.add(actor)
+    return actor
+  })
+  const watch = npc(4, 'guard')
+  street.add(watch)
+  const lamp = new T.PointLight(0xffa145, 7, 5)
+  street.add(lamp)
+  const lantern = new Paint()
+  lantern.b(0xffd76a, 0, 0, 0, 0.18, 0.27, 0.18)
+  for (const d of [-1, 1]) lantern.b(oak, 0, d * 0.15, 0, 0.23, 0.04, 0.23)
+  lamp.add(meshOf(lantern, pigment('glass')))
+  const pool = new T.Mesh(
+    new T.CircleGeometry(1.15, 32),
+    new T.MeshBasicMaterial({ color: 0xff9b3e, transparent: true, opacity: 0.34, depthWrite: false }),
+  )
+  pool.rotation.x = -Math.PI / 2
+  street.add(pool)
+  const ring = new T.RingGeometry(0.44, 0.47, 40)
+  const markers = finds.map((p, k) => {
+    const item = token(k)
+    place(item, p)
+    street.add(item)
+    const hoop = new T.Mesh(ring, new T.MeshBasicMaterial({ color: 0xffdc8e, side: T.DoubleSide }))
+    hoop.rotation.x = -Math.PI / 2
+    hoop.position.set(p.x, p.y + 0.065, p.z)
+    street.add(hoop)
+    const gleam = new T.Mesh(new T.OctahedronGeometry(0.105), new T.MeshBasicMaterial({ color: 0xffe7a3 }))
+    gleam.scale.y = 1.6
+    street.add(gleam)
+    return { item, hoop, gleam }
+  })
+  const flags = [
+    [-10.84, 9, -9],
+    [-3.1, 9.12, -30],
+    [3.2, 9.1, -50],
+    [-3, 8.5, -90],
+    [-10.9, 10.7, -117],
+    [-3.25, 10.5, -143],
+    [2.8, 9.9, -185],
+    [-10.9, 10.2, -211],
+    [-3.5, 13, -261],
+    [-11, 13, -280],
+  ].map(([x, y, z]) => {
+    decor.pole(oak, x, y + 0.84, z, 0.07, 3.65)
+    decor.o(gold, x, y + 2.76, z, 0.17, 0.2, 0.17)
+    const f = pennant(x, y + 2.13, z)
+    street.add(f.flag)
+    return f
+  })
+  // Broadsides on the wall. The quay has a mast, rigging and coils of rope.
+  decor.b(oak, -10.94, 9.55, -94, 0.16, 2.64, 4.2)
+  for (let k = 0; k < 3; k++) {
+    const z = -95.3 + k * 1.3
+    decor.b(ivory, -10.85, 9.64, z, 0.04, 1.46, 1.03, 0.05 * k)
+    for (let i = 0; i < 6; i++) decor.b(i === 0 ? red : oak, -10.82, 10.14 - 0.16 * i, z, 0.03, i ? 0.028 : 0.11, 0.76)
+  }
+  decor.pole(wood, 0.1, 11.8, -182, 0.21, 4.1)
+  decor.b(oak, 0.1, 13.48, -182, 5, 0.13, 0.16)
+  for (const s of [-1, 1]) {
+    decor.b(0xd6bc8a, 0.1 + s * 1.47, 11.62, -182, 0.037, 4.7, 0.037, 0, 0, s * 0.67)
+    decor.b(ivory, 0.1 + s, 12.68, -182, 1.8, 1.35, 0.057, 0, 0, s * 0.04)
+  }
+  // A covered lookout and a brass bell above the final terraces.
+  for (const x of [-12, -3.35]) {
+    decor.b(0xa57759, x, 14, -239, 0.42, 6.6, 0.6)
+    decor.b(0xe7c098, x, 16.87, -239, 0.72, 0.23, 0.81)
+  }
+  decor.b(oak, -7.68, 17.12, -239, 9.6, 0.29, 0.5)
+  decor.pole(0x6f4631, -7.7, 16.55, -239, 0.11, 0.92)
+  decor.o(gold, -7.7, 15.91, -239, 1.36, 1.45, 1.36)
+  decor.pole(0xb17b3f, -7.7, 15.4, -239, 1.68, 0.23)
+  decor.o(oak, -7.7, 15.22, -239, 0.39, 0.38, 0.39)
+  // Shop lanterns on the eaves, with warm trim. No route marker floats above the cat.
+  for (const [x, z0, z1, e, o] of WALKABLE) {
+    for (const s of [-1, 1]) {
+      const xx = x + s * 3.98,
+        z = z0 + 1.2
+      decor.pole(oak, xx, e + 0.39, z, 0.075, 0.8)
+      decor.b(0xffb040, xx, e + 0.88, z, 0.23, 0.37, 0.23)
+      decor.b(0x433338, xx, e + 1.1, z, 0.3, 0.088, 0.3)
+    }
+  }
+  street.add(meshOf(decor, pigment('glass')))
+  const chimneys = WALKABLE.filter((h) => h[4].chimney).map(([x, z0, z1, y, o]) =>
+    chimneyOf(x, z0, z1, y, o.n!, 8, o.pitch),
+  )
+  const smoke = new T.InstancedMesh(
+    ball,
+    new T.MeshBasicMaterial({ color: 0xd5cad2, transparent: true, opacity: 0.084, depthWrite: false }),
+    chimneys.length * 8,
+  )
+  smoke.frustumCulled = false
+  street.add(smoke)
+  const puff = new T.Object3D()
+  const lampKey = new T.PointLight(0xffc17a, 6, 6, 1.6)
+  street.add(lampKey)
+  const chamber = atticRoom(scene)
+  function update(r: Run, t: number, beat: number, finale: number) {
+    const inside = finale >= 0
+    chamber.group.visible = inside
+    street.visible = !inside
+    if (inside) {
+      chamber.play(r, finale)
+      return
+    }
+    for (const f of flags) if (Math.abs(f.flag.position.z - r.z) < 85) f.wave(t)
+    for (let i = 0; i < smoke.count; i++) {
+      const c = chimneys[i >> 3],
+        u = (((i % 8) + t * 0.84) % 8) / 8
+      puff.position.set(
+        c.x + u * u * 2 + 0.16 * Math.sin(i + t),
+        c.top + 0.16 + u * 3.5,
+        c.z + 0.25 * Math.cos(3 * u + t),
+      )
+      puff.scale.setScalar(0.26 + u * 0.89)
+      puff.updateMatrix()
+      smoke.setMatrixAt(i, puff.matrix)
+    }
+    smoke.instanceMatrix.needsUpdate = true
+    crowd.forEach((g, k) => {
+      g.visible = Math.abs(g.position.z - r.z) < 26
+      if (g.visible) g.userData.pose(k ? t : (beat * Math.PI) / 14, 0, k === 0 ? 0 : 0.24 + 0.19 * Math.sin(t + k))
+    })
+    const guard = patrol(r.time)
+    place(watch, guard)
+    watch.visible = Math.abs(r.z - guard.z) < 25
+    watch.rotation.y = Math.cos(r.time * 1.5) > 0 ? 1.3 : -1.3
+    watch.userData.pose(r.time * 1.4, Math.abs(Math.cos(r.time * 1.5)), 0.62)
+    lamp.position.set(guard.x, guard.y + 0.97, guard.z + 0.39)
+    pool.position.set(guard.x, guard.y + 0.095, guard.z)
+    pool.material.opacity = r.caught ? 0.09 : 0.3
+    let near = 0
+    markers.forEach(({ item, hoop, gleam }, k) => {
+      const p = finds[k]
+      item.visible = hoop.visible = gleam.visible = !r.bag[k] && Math.abs(p.z - r.z) < 48
+      if (!item.visible) return
+      item.position.y = p.y + (k === 3 ? 1.51 : 0.62) + 0.095 * Math.sin(t * 2.3)
+      item.rotation.y = 0.65 * Math.sin(t * 2.3)
+      gleam.position.copy(item.position)
+      gleam.position.y += 0.75
+      gleam.rotation.y = t * 2
+      hoop.scale.setScalar(1.1 + 0.23 * Math.cos(beat * Math.PI * 2))
+      if (Math.abs(r.z - p.z) < Math.abs(r.z - finds[near].z)) near = k
+    })
+    const p = finds[near]
+    lampKey.position.set(p.x, p.y + 1.5, p.z)
+    lampKey.intensity = r.bag[near] ? 0 : 6
+  }
+  return { update, chamber }
+}
+
+function atticRoom(scene: T.Scene) {
+  const group = new T.Group()
+  group.position.set(80, 20, 0)
+  scene.add(group)
+  const p = new Paint()
+  p.b(0xcf9560, 0, 1, -1.1, 8, 5, 0.2)
+  p.b(0x482a22, 0, -0.08, 0.3, 8, 0.16, 3)
+  p.b(0x5e3529, 0, 0.45, 1.17, 4.6, 0.78, 0.12)
+  p.b(0x8c5b36, 0, 0.72, 1.25, 4.6, 0.046, 0.08)
+  for (let k = -3; k <= 3; k++) {
+    p.b(0x714937, k * 0.62, 0.49, 1.235, 0.567, 0.342, 0.07)
+    p.o(gold, k * 0.62, 0.49, 1.29, 0.092, 0.092, 0.082)
+  }
+  for (let k = -4; k <= 4; k++) p.b(oak, k * 1.16, 1, -0.96, 0.1, 5, 0.1)
+  for (const side of [-1, 1]) p.b(oak, side * 1.5, 2, -0.89, 0.17, 4, 0.16, 0, 0, side * 0.83)
+  p.b(0x3d537b, 1.1, 1.8, -0.82, 1.55, 2, 0.13)
+  for (let k = 0; k < 4; k++) p.b(oak, 0.35 + k * 0.5, 1.8, -0.73, 0.046, 2, 0.05)
+  for (let k = 0; k < 3; k++) p.b(oak, 1.1, 1.15 + k * 0.68, -0.73, 1.54, 0.05, 0.05)
+  p.b(0x865233, 0, 0.85, 0.65, 4.7, 0.18, 1.24)
+  for (let k = 0; k < 4; k++) p.b(0xac774d, 0, 0.945, 0.16 + k * 0.31, 4.7, 0.02, 0.3)
+  for (let k = 0; k < 5; k++)
+    p.b([red, oak, blue, oak, red][k], -1.35, 0.99 + k * 0.095, 0.59, 0.56, 0.09, 0.4, 0, k * 0.2)
+  for (const x of [-0.24, 0.28]) {
+    p.b(ivory, x, 0.97, 0.66, 0.526, 0.018, 0.59)
+    for (let j = 0; j < 15; j++)
+      p.b(0x60312a, x, 0.981, 0.46 + j * 0.026 + Math.floor(j / 5) * 0.031, 0.43, 0.002, 0.004)
+  }
+  p.pole(0x2c3341, 0.74, 1.05, 0.52, 0.15, 0.21)
+  p.part(ball, ivory, 0.85, 1.35, 0.52, 0.08, 0.54, 0.042, 0, 0, -0.41)
+  p.b(0x885844, 0.85, 1.35, 0.52, 0.012, 0.54, 0.012, 0, 0, -0.41)
+  p.pole(gold, -0.93, 1.04, 0.72, 0.19, 0.18)
+  p.pole(ivory, -0.93, 1.26, 0.72, 0.093, 0.35)
+  group.add(mesh(p))
+  const composer = npc(1, 'rouget')
+  composer.position.set(-0.17, 0, -0.13)
+  group.add(composer)
+  const light = new T.PointLight(0xffb34b, 4, 5, 1.6)
+  light.position.set(-0.93, 1.55, 0.72)
+  const flame = new T.Mesh(new T.OctahedronGeometry(0.05), new T.MeshBasicMaterial({ color: 0xfff7bb }))
+  flame.scale.y = 2.1
+  light.add(flame)
+  group.add(light)
+  const gifts = finds.map((_, i) => {
+    const g = token(i)
+    g.scale.setScalar(0.45)
+    g.position.set(-0.59 + i * 0.295, 1.015, 1.11)
+    g.rotation.x = i === 4 ? 0 : -Math.PI / 2
+    if (i === 4) g.position.y = 1.1
+    group.add(g)
+    return g
+  })
+  const hand = new Paint()
+  hand.b(0x3d231e, 0, -0.61, 0.141, 0.016, 0.39, 0.016, 0, 0, -0.49)
+  hand.part(ball, 0xf6ead3, 0.114, -0.402, 0.141, 0.059, 0.211, 0.025, 0, 0, -0.49)
+  const quill = mesh(hand)
+  composer.userData.hand.add(quill)
+  const notes = Array.from({ length: 18 }, (_, j) => {
+    const n = new Paint()
+    const x = -0.39 + (j % 9) * 0.041 + (j > 8 ? 0.52 : 0),
+      z = 0.53 + 0.021 * Math.sin(j * 2)
+    n.o(0x231c1b, x, 0.985, z, 0.032, 0.008, 0.018)
+    n.b(0x231c1b, x + 0.01, 0.985, z - 0.027, 0.005, 0.006, 0.054)
+    const o = mesh(n)
+    group.add(o)
+    return o
+  })
+  return {
+    group,
+    play(r: Run, t: number) {
+      composer.userData.pose(t, 0, 0.68 + 0.08 * Math.sin(t * 4))
+      composer.rotation.y = 0.13 * Math.sin(t * 1.3)
+      composer.rotation.x = 0.095
+      light.intensity = 3.1 + 0.22 * Math.sin(t * 14)
+      gifts.forEach((g, i) => (g.visible = r.bag[i] && t > i * 0.28))
+      notes.forEach((o, j) => (o.visible = t > 0.8 + j * 0.47))
+      composer.userData.hand.rotation.set(-1.25 + 0.046 * Math.sin(t * 13), -0.21 - 0.33 * Math.sin(t * 0.63), 0.05)
+      quill.rotation.x = 1.2
+      quill.position.set(0.02, -0.26, 0.661)
+    },
+  }
+}

@@ -1,142 +1,299 @@
-// One night's run over the roofs: movement, jumps, climbing, the beat and the story beats.
-// No rendering here, so scripts/check-cat.mjs can drive the whole route in Node.
-import { A, CHECKPOINTS, DRUMMER, START, STICK, WINDOW, blockedAt, makeCourse, surfaceAt, type Solid } from './course'
-import type { Rhythm } from './text'
+import {
+  A,
+  START,
+  FINISH,
+  checkpoints,
+  finds,
+  floorAt,
+  floors,
+  height,
+  obstacles,
+  patrol,
+  regions,
+  type Point,
+} from './course'
 
 export const RULES = {
-  candleSeconds: 200, fallSeconds: 10,
-  walk: 5.2, sprint: 8.2, beatBoost: 1.1, crouchSpeed: .5,
-  gravity: 20, hop: 6.0, leap: 6.6, leapExtra: 2.2, leapPush: 2.6,
-  tap: .18, charge: .5, leapBreath: .25, tiredLeap: .4,
-  climbSpeed: 3.6, climbReach: 4.6, mantle: 1.2,
-  breathUse: 1 / 8, breathBack: 1 / 5, beatBreath: .2, beatWindow: .13, beatBoostTime: 1.1,
+  seconds: 180,
+  fall: 7,
+  caught: 5,
+  run: 5.9,
+  sprint: 8.4,
+  gravity: 22,
+  hop: 6.85,
+  extension: 0.32,
+  extraLift: 20,
+  buffer: 0.18,
+  mantle: 0.9,
+  climb: 3.2,
+  beatWindow: 0.13,
 }
-export const SPB = .6 // seconds per beat at 100 BPM; the score in sound.ts uses the same tempo.
-
-export type Input = { turn: number, ahead: number, sprint: boolean, jump: boolean }
-export type Event = 'hop' | 'leap' | 'tired' | 'climb' | 'mantle' | 'land' | 'onBeat' | 'offBeat' | 'fall' | 'stick' | 'drumSingle' | 'drumFull' | 'attic' | 'candleOut'
-
-const dist = (x: number, y: number, z: number, p: { x: number, y: number, z: number }) => Math.hypot(x - p.x, y - p.y, z - p.z)
+export const SPB = 0.6
+export type Input = { side: number; ahead: number; sprint: boolean; jump: boolean }
+export type Event = 'hop' | 'leap' | 'climb' | 'land' | 'onBeat' | 'fall' | 'caught' | 'drum' | 'attic' | 'out' | number
+export type Rhythm = null | 'single' | 'full'
+const approach = (v: number, w: number, d: number) => v + Math.max(-d, Math.min(d, w - v))
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
+const R = RULES
 
 export class Run {
-  solids: Solid[]
-  pads
-  x = START.x; y = 0; z = START.z; yaw = 0
-  vx = 0; vy = 0; vz = 0
-  onGround = true; climbing = false; climbTop = 0
-  candle = 1; breath = 1; boost = 0; airBoost = 0
-  charge: number | null = null; jumpHeld = false; airFrom = 0; time = 0
-  falls = 0; hasStick = false; stickOnRoof = true; rhythm: Rhythm = null
-  beatsHit = 0; beatsTotal = 0; done = false
-  checkpoint = { x: 0, y: 0, z: 0, yaw: 0 }
-  passed = CHECKPOINTS.map(() => false)
-  constructor() {
-    const c = makeCourse(); this.solids = c.solids; this.pads = c.pads
-    this.y = surfaceAt(this.solids, this.x, this.z, 99) ?? 8
-    this.checkpoint = { x: this.x, y: this.y, z: this.z, yaw: 0 }
+  x = START.x
+  z = START.z
+  y = height(this.x, this.z)
+  vx = 0
+  vz = 0
+  vy = 0
+  yaw = 0
+  onGround = true
+  climbing = false
+  edge = false
+  done = false
+  won = false
+  clock = R.seconds
+  time = 0
+  breath = 1
+  tired = false
+  boost = 0
+  falls = 0
+  hits = 0
+  landings = 0
+  caught = false
+  rhythm: Rhythm = null
+  bag = finds.map(() => false)
+  jumpHeld = false
+  buffer = 0
+  flight = 0
+  extending = false
+  checkpoint = START
+  private savedZ = START.z
+  private climbTo = { x: 0, y: 0, z: 0 }
+  private launchY = this.y
+  get speed() {
+    return Math.hypot(this.vx, this.vz)
   }
-  get speed() { return Math.hypot(this.vx, this.vz) }
-  get crouched() { return this.charge !== null && this.charge > .12 }
-  surface(x: number, z: number, maxY: number) { return surfaceAt(this.solids, x, z, maxY) }
-  place(x: number, y: number, z: number, yaw = this.yaw) {
-    Object.assign(this, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, climbing: false, charge: null })
+  get count() {
+    return this.bag.filter(Boolean).length
   }
-
-  /** Advance by dt seconds. `beat` is the score position in beats, for judging landings. */
-  step(dt: number, input: Input, beat: number): Event[] {
-    const ev: Event[] = []
-    if (this.done) return ev
+  get stage() {
+    return regions.filter((d) => -this.z >= d).length - 1
+  }
+  get atLip() {
+    const f = floorAt(this.x, this.z)
+    return !!f && this.onGround && this.z - f.z0 < 0.44 && !height(this.x, f.z0 - 0.05)
+  }
+  get longGap() {
+    return this.z <= -137 && this.z >= -144.1 && this.x > -8.2
+  }
+  get highWall() {
+    return this.z <= -99 && this.z >= -105.1
+  }
+  place(p: Point) {
+    this.x = p.x
+    this.z = p.z
+    this.y = height(this.x, this.z)
+    this.vx = this.vz = this.vy = this.yaw = this.buffer = this.flight = 0
+    this.onGround = true
+    this.edge = this.climbing = this.extending = false
+  }
+  private recover(ev: Event[]) {
+    this.falls++
+    this.clock -= R.fall
+    this.place(this.checkpoint)
+    this.breath = Math.max(0.5, this.breath)
+    ev.push('fall')
+  }
+  // A soft brake at a drop lets a player line up a jump. Leaving the tiles in the air
+  // is deliberate. On the way down, a paw within reach can still hook the near lip.
+  private move(dx: number, dz: number, held: boolean, ev: Event[]) {
+    const x = this.x + dx,
+      z = this.z + dz,
+      y = height(x, z)
+    if (obstacles.some((o) => this.y < o.y + o.height && Math.abs(x - o.x) < o.radius && Math.abs(z - o.z) < o.radius))
+      return false
+    if (this.onGround) {
+      if (!y || y < this.y - 0.85 || y > this.y + 0.55) {
+        this.edge = true
+        return false
+      }
+      this.y = y
+    } else if (y > this.y + 0.08) {
+      if (this.vy > 2) return false
+      if (y - this.y <= R.mantle && this.flight > 0.15 && !(held && y - this.launchY > 1.9)) {
+        this.y = y
+        this.vy = 0
+      } else if (held && y - this.y <= R.climb && this.flight > 0.14) {
+        this.climbTo = { x, y, z }
+        this.climbing = true
+        this.extending = false
+        this.vx = this.vz = this.vy = 0
+        ev.push('climb')
+        return false
+      } else return false
+    }
+    this.x = x
+    this.z = z
+    return true
+  }
+  private catchLip() {
+    if (this.flight < 0.3 || this.vy >= 0 || height(this.x, this.z)) return
+    // Only help a shortfall in the direction of travel, never pull a cat back across a gap.
+    const reach = 0.72
+    for (const f of floors) {
+      const x = Math.max(f.x0 + 0.06, Math.min(f.x1 - 0.06, this.x)),
+        z = Math.max(f.z0 + 0.06, Math.min(f.z1 - 0.06, this.z))
+      const dx = x - this.x,
+        dz = z - this.z
+      if (dx * this.vx + dz * this.vz <= 0 || Math.hypot(dx, dz) > reach) continue
+      const dy = f.top(x) - this.y
+      if (dy < -0.04 || dy > R.mantle) continue
+      this.x = x
+      this.z = z
+      this.y = f.top(x)
+      return
+    }
+  }
+  private advance(dt: number, i: Input, beat: number, ev: Event[]) {
     this.time += dt
-    this.candle -= dt / RULES.candleSeconds
-    if (this.candle <= 0) { this.candle = 0; this.done = true; return ['candleOut'] }
-    const R = RULES
-    const sprint = input.sprint && this.breath > .05
-    this.yaw += input.turn * dt * 2.6
-    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw)
-    const crouch = this.charge !== null && this.charge > R.tap
-    const top = (sprint ? R.sprint : R.walk) * (this.boost > 0 ? R.beatBoost : 1) * (crouch ? R.crouchSpeed : 1) + (this.onGround ? 0 : this.airBoost)
+    this.clock -= dt
+    if (this.clock <= 0) return this.expire(ev)
+    const len = Math.max(1, Math.hypot(i.side, i.ahead)),
+      sx = i.side / len,
+      sz = -i.ahead / len
+    const sprint = i.sprint && !this.tired && Math.abs(sx) + Math.abs(sz) > 0.1
     this.boost = Math.max(0, this.boost - dt)
-    this.breath = Math.min(1, Math.max(0, this.breath + (sprint && input.ahead > 0 ? -dt * R.breathUse : dt * R.breathBack)))
-    const want = Math.max(-1, Math.min(1, input.ahead)) * top, cur = this.vx * fx + this.vz * fz
-    const sp = cur + (want - cur) * Math.min(1, (this.onGround ? 12 : 3) * dt)
-    this.vx = fx * sp; this.vz = fz * sp
-
-    // Tap for a hop, hold and release for a leap, hold against a wall to climb.
-    const jump = input.jump
-    const ax = this.x + fx * .35, az = this.z + fz * .35
-    const wall = blockedAt(this.solids, ax, az, this.y)
+    this.breath = Math.min(1, Math.max(0, this.breath + dt * (sprint ? -1 / 21 : 0.17)))
+    if (this.breath <= 0.01) this.tired = true
+    if (this.breath > 0.36) this.tired = false
+    if (i.jump && !this.jumpHeld) this.buffer = R.buffer
+    this.jumpHeld = i.jump
     if (this.climbing) {
-      this.vx = this.vz = 0; this.vy = R.climbSpeed
-      if (!jump || (!wall && this.y > this.climbTop - .1)) this.climbing = false
-      if (this.y >= this.climbTop + .05) { this.climbing = false; this.x = ax + fx * .2; this.z = az + fz * .2; this.vy = 0 }
-    } else if (jump && wall && wall - this.y < R.climbReach && input.ahead > 0 && (!this.jumpHeld || !this.onGround) && this.charge === null) {
-      this.climbing = true; this.climbTop = wall; ev.push('climb')
-    } else if (jump && !this.jumpHeld && this.onGround) this.charge = 0
-    if (this.charge !== null) {
-      if (!this.onGround || this.climbing) this.charge = null
-      else if (jump) this.charge += dt
-      else {
-        const held = this.charge; this.charge = null
-        if (held <= R.tap) { this.vy = R.hop; this.airBoost = 0; ev.push('hop') }
-        else {
-          const c = Math.min(1, (held - R.tap) / R.charge), tired = this.breath <= .1, eff = tired ? c * R.tiredLeap : c
-          this.vy = R.leap + R.leapExtra * eff; this.airBoost = R.leapPush * eff
-          this.breath = Math.max(0, this.breath - R.leapBreath * eff)
-          const launch = (input.ahead > 0 ? (sprint ? R.sprint : R.walk) : 0) + this.airBoost
-          this.vx = fx * launch; this.vz = fz * launch
-          ev.push(tired && c > .3 ? 'tired' : 'leap')
+      this.y = Math.min(this.y + dt * 4.6, this.climbTo.y)
+      if (this.y >= this.climbTo.y) {
+        this.x = this.climbTo.x
+        this.z = this.climbTo.z
+        this.climbing = false
+        this.onGround = true
+        this.buffer = 0
+        ev.push('land')
+      }
+      return
+    }
+    const top = (sprint ? R.sprint : R.run) * (this.boost > 0 ? 1.09 : 1)
+    const launchForward = this.atLip
+    this.edge = false
+    if (this.buffer > 0 && this.onGround) {
+      this.launchY = this.y
+      this.flight = this.buffer = 0
+      this.onGround = false
+      this.extending = true
+      this.vy = R.hop
+      this.vx = sx * top
+      this.vz = (sz < -0.12 ? Math.min(sz, -0.84) : sz) * top
+      if (launchForward && !sx && !sz) this.vz = -R.run
+      ev.push('hop')
+    }
+    this.buffer = Math.max(0, this.buffer - dt)
+    if (!this.onGround) {
+      this.flight += dt
+      if (!i.jump || this.flight > R.extension) this.extending = false
+      if (this.extending && this.flight > 0.085) {
+        this.vy += R.extraLift * dt
+        if (this.flight - dt <= 0.16 && this.flight > 0.16) {
+          this.breath = Math.max(0, this.breath - 0.075)
+          ev.push('leap')
         }
-        this.onGround = false; this.airFrom = this.time
+      }
+      this.vy -= R.gravity * dt
+    }
+    const airborne = !this.onGround
+    const push = airborne && this.flight > 0.16 && i.jump ? 1.45 : 0
+    // Releasing forward mid-hop preserves momentum; a counter-input still brakes.
+    this.vx = approach(this.vx, sx * (top + push), dt * (airborne ? (sx ? 26 : 9) : 48))
+    if (!airborne || sz)
+      this.vz = approach(
+        this.vz,
+        (airborne && sz < -0.12 ? Math.min(sz, -0.84) : sz) * (top + push),
+        dt * (airborne ? 26 : 48),
+      )
+    if (sx || sz) {
+      const delta = Math.atan2(-sx, -sz) - this.yaw
+      this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 15)
+    }
+    if (this.vx && !this.move(this.vx * dt, 0, i.jump, ev)) this.vx = 0
+    if (this.vz && !this.move(0, this.vz * dt, i.jump, ev)) this.vz = 0
+    if (this.climbing) return
+    if (airborne) {
+      this.y += this.vy * dt
+      this.catchLip()
+      const h = height(this.x, this.z)
+      if (h && this.y <= h + 0.02 && this.vy <= 0) {
+        this.y = h
+        this.vy = 0
+        this.onGround = true
+        this.extending = false
+        ev.push('land')
+        if (this.rhythm && this.flight > 0.26) {
+          this.landings++
+          if (Math.abs(beat - Math.round(beat)) * SPB <= R.beatWindow) {
+            this.hits++
+            this.boost = 1.35
+            this.breath = Math.min(1, this.breath + 0.18)
+            ev.push('onBeat')
+          }
+        }
       }
     }
-    this.jumpHeld = jump
-    if (!this.climbing) this.vy -= R.gravity * dt
-
-    // Axis-separated movement so the cat slides along walls.
-    let ny = this.y + this.vy * dt
-    let nx = this.x + this.vx * dt, nz = this.z + this.vz * dt
-    // A leap that comes up a little short catches the edge and scrambles over it.
-    if (!this.climbing && !this.onGround && this.vy < 4) {
-      const edge = blockedAt(this.solids, nx, nz, Math.max(this.y, ny))
-      if (edge && edge - Math.max(this.y, ny) < R.mantle) { ny = edge; this.vy = 0; ev.push('mantle') }
-    }
-    if (!this.climbing) {
-      if (blockedAt(this.solids, nx, this.z, Math.max(this.y, ny))) nx = this.x
-      if (blockedAt(this.solids, nx, nz, Math.max(this.y, ny))) nz = this.z
-    }
-    this.x = nx; this.z = nz
-    const ground = this.surface(this.x, this.z, Math.max(this.y, ny) + .35)
-    const was = this.onGround
-    if (ground !== null && ny <= ground && this.vy <= 0 && !this.climbing) { this.y = ground; this.vy = 0; this.onGround = true }
-    else { this.y = ny; this.onGround = false }
-    // Standing still on a steep slope slowly slides the cat off the ridge.
-    if (this.onGround && Math.abs(sp) < .5) {
-      const r = this.solids.find(s => s.kind === 'roof' && this.x >= s.x0 && this.x <= s.x1 && this.z >= s.z0 && this.z <= s.z1)
-      if (r) { const c = (r.x0 + r.x1) / 2; if (Math.abs(this.x - c) > .4) this.x += Math.sign(this.x - c) * dt * .5 }
-    }
-    if (this.onGround && !was) {
-      this.airBoost = 0; ev.push('land')
-      const pad = this.pads.find(p => Math.abs(this.x - A) < 1.2 && this.z <= p.z1 && this.z >= p.z0 && Math.abs(this.y - p.top) < .1)
-      if (pad && this.time - this.airFrom > .2) {
-        this.beatsTotal++
-        const off = Math.min(beat % 1, 1 - beat % 1) * SPB
-        if (off < R.beatWindow) { this.beatsHit++; this.boost = R.beatBoostTime; this.breath = Math.min(1, this.breath + R.beatBreath); ev.push('onBeat') }
-        else ev.push('offBeat')
+    if (this.y < height(this.checkpoint.x, this.checkpoint.z) - 4.1) this.recover(ev)
+    if (this.onGround)
+      for (const c of checkpoints) {
+        if (c.z < this.savedZ && this.z <= c.z) {
+          this.checkpoint = c
+          this.savedZ = c.z
+        }
+      }
+    if (this.z < -85 && this.z > -91 && this.y < 10.41) {
+      const guard = patrol(this.time),
+        d = distance(this, guard)
+      if (!this.caught && d < 1.15 && this.y < 9.65) {
+        this.caught = true
+        this.clock -= R.caught
+        this.vz = 2
+        ev.push('caught')
+      }
+      if (d < 0.58) {
+        this.z = guard.z + (this.z >= guard.z ? 1 : -1) * Math.sqrt(0.58 ** 2 - (this.x - guard.x) ** 2)
+        this.vz = 0
       }
     }
-    if (this.y < 1.2) {
-      this.falls++; this.candle = Math.max(0, this.candle - R.fallSeconds / R.candleSeconds)
-      const c = this.checkpoint; this.place(c.x, c.y, c.z, c.yaw); ev.push('fall')
-    }
-    CHECKPOINTS.forEach((z, i) => {
-      if (!this.passed[i] && this.z < z && this.onGround && this.y > 4) { this.passed[i] = true; this.checkpoint = { x: this.x, y: this.y, z: this.z, yaw: this.yaw } }
+    if (this.clock <= 0) return this.expire(ev)
+    finds.forEach((p, k) => {
+      if (this.bag[k] || distance(this, p) > 1.42 || Math.abs(this.y - p.y) > (k === 3 ? 3 : 2.3)) return
+      if (k === 3 && this.y - p.y < 0.54) return
+      this.bag[k] = true
+      ev.push(k)
+      if (k === 4) this.clock = Math.min(R.seconds, this.clock + 20)
     })
-    if (this.stickOnRoof && dist(this.x, this.y, this.z, STICK) < 1.3) { this.stickOnRoof = false; this.hasStick = true; ev.push('stick') }
-    if (dist(this.x, this.y, this.z, DRUMMER) < 3.4) {
-      if (this.hasStick && this.rhythm !== 'full') { this.hasStick = false; this.rhythm = 'full'; ev.push('drumFull') }
-      else if (!this.rhythm) { this.rhythm = 'single'; ev.push('drumSingle') }
+    if (this.z <= -56 && this.x <= -3 && this.rhythm !== (this.bag[0] ? 'full' : 'single')) {
+      this.rhythm = this.bag[0] ? 'full' : 'single'
+      ev.push('drum')
     }
-    if (dist(this.x, this.y, this.z, WINDOW) < 1.6) { this.done = true; this.vx = this.vy = this.vz = 0; ev.push('attic') }
+    if (this.z <= FINISH + 1.7) {
+      if (Math.abs(this.x - A) < 1.8 && this.onGround) {
+        this.won = this.done = true
+        this.vx = this.vy = this.vz = 0
+        ev.push('attic')
+      } else this.z = FINISH + 1.7
+    }
+  }
+  private expire(ev: Event[]) {
+    this.clock = 0
+    this.done = true
+    ev.push('out')
+  }
+  step(dt: number, i: Input, beat: number) {
+    const ev: Event[] = []
+    const n = Math.ceil(dt * 120)
+    for (let j = 0; j < n && !this.done; j++) this.advance(dt / n, i, beat - ((n - 1 - j) * dt) / n / SPB, ev)
     return ev
   }
 }
