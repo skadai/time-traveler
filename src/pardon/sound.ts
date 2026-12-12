@@ -1,3 +1,4 @@
+import {mediaPlayback,recoverAudio,resumeAudio} from '../audio/playback'
 import {recording} from '../audio/recording'
 import type { Line } from './text'
 import { deadline,type Cue,type Run } from './ride'
@@ -14,9 +15,18 @@ export class Sound {
   serial=0
   drum=0;hoof=0;foot=0
   volume=.82
-  start(){
+  private windLevel?: GainNode
+  paused=false
+  pause(){
+    this.paused=true
+    void this.ctx?.suspend()
+  }
+  start(test=false){
+    this.paused=false
+    if(this.volume>0)mediaPlayback()
     if(!this.ctx){
       const c=this.ctx=new AudioContext()
+      recoverAudio(c,()=>this.paused)
       this.bus=c.createGain()
       this.bus.gain.value=this.volume
       this.bus.connect(c.destination)
@@ -26,10 +36,11 @@ export class Sound {
       const wind=c.createBufferSource()
       wind.buffer=this.noise;wind.loop=true
       const f=c.createBiquadFilter(),g=c.createGain()
-      f.type='lowpass';f.frequency.value=345;g.gain.value=.056
+      f.type='lowpass';f.frequency.value=345;g.gain.value=0;this.windLevel=g
       wind.connect(f).connect(g).connect(this.bus);wind.start()
     }
-    void this.ctx.resume()
+    if (!test && this.windLevel) this.windLevel.gain.setTargetAtTime(.056,this.ctx.currentTime,.08)
+    resumeAudio(this.ctx)
   }
   setVolume(v:number){
     this.volume=v

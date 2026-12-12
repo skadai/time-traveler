@@ -1,3 +1,4 @@
+import {mediaPlayback,recoverAudio,resumeAudio} from './playback'
 import {recording} from '../audio/recording'
 // Recorded speech over a procedural soundscape: wind, ski hiss, breathing and impact thuds,
 // driven by speed, wind strength, whiteout and warmth (docs/gdd.md §9 sound rhythm).
@@ -102,11 +103,13 @@ export class Mixer {
   private paused = false
 
   start() {
-    if (this.ctx) return void this.ctx.resume()
+    if (!this.muted && this.volume>0) mediaPlayback()
+    if (this.ctx) return resumeAudio(this.ctx)
     const Ctx =
       window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     if (!Ctx) return
     const ctx = (this.ctx = new Ctx())
+    recoverAudio(ctx, () => this.paused)
     this.master = ctx.createGain()
     this.master.gain.value = this.muted || this.paused ? 0 : this.volume
     this.muffleFilter = ctx.createBiquadFilter()
@@ -155,7 +158,7 @@ export class Mixer {
     if (this.paused === paused) return
     this.paused = paused
     if (paused) void this.ctx?.suspend()
-    else void this.ctx?.resume()
+    else if (this.ctx) resumeAudio(this.ctx)
     this.applyGain()
   }
 

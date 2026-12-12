@@ -65,7 +65,7 @@ html.thumb-play body[data-mode=running] .tlfm-ui .tlfm-sub:not(.walker-line){lef
   html.thumb-play body[data-mode=running] .tlfm-ui .tlfm-prompt{top:175px;bottom:auto;white-space:normal;max-width:90vw}
 }
 @media(max-height:540px){
-  html.thumb-play.touch body.ride #stats{top:104px;padding:4px 7px;gap:1px}
+  html.thumb-play.touch body.ride #stats{top:104px}
   html.thumb-play.touch body.ride #satchel{top:72px;gap:2px}
   html.thumb-play.touch body.ride #toast{top:103px;max-width:44vw}
   html.thumb-play.touch body.ride #sub{bottom:76px}
@@ -76,7 +76,15 @@ html.thumb-play body[data-mode=running] .tlfm-ui .tlfm-sub:not(.walker-line){lef
   html.thumb-play body[data-mode=running] .tlfm-ui .tlfm-sub:not(.walker-line),html.thumb-play.touch body.ride #prompt,html.thumb-play.touch body.ride #sub{max-width:calc(100vw - 308px);left:48%;font-size:12px}
   html.thumb-play.touch body.ride #prompt,html.thumb-play body[data-mode=running] .tlfm-ui .tlfm-sub:not(.walker-line){bottom:12px}
 }
-html.thumb-play.touch body.ride #stats{bottom:auto;height:max-content}
+/* Explicit box instead of intrinsic grid sizing on mobile WebKit.
+   Two 14px lines, a 4px track, two 2px gaps, padding and borders. */
+html.thumb-play.touch body.ride #hud #stats{
+  bottom:auto;height:48px;max-height:48px;min-height:0;box-sizing:border-box;
+  min-width:98px;line-height:14px;gap:2px;padding:5px 8px;overflow:hidden;
+  font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;text-size-adjust:100%
+}
+html.thumb-play.touch body.ride #hud #stats.on-foot{height:26px}
+html.thumb-play.touch body.ride #stats i{height:4px;flex:0 0 4px}
 html.thumb-play.touch body.ride #satchel{flex-wrap:nowrap;gap:3px}
 html.thumb-play.touch body.ride #satchel span{white-space:nowrap}
 html.thumb-play.touch body.ride #satchel span:nth-child(n+4){font-size:0;gap:0}

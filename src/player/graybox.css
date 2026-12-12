@@ -209,3 +209,6 @@ body[data-mode=search] .tlfm-hud{justify-content:center}
 body[data-mode=search] .tlfm-hud .stat[data-k=time]{text-align:center;color:#fff3d9;background:#27253eb8;padding:8px 19px;border-radius:2px}
 body[data-mode=search] .tlfm-hud .stat[data-k=time] .value{color:inherit}
 @media(max-width:480px){.trail-choice{padding:16px 12px}.trail-choice small{font-size:11px}.trail-choice button{padding:9px 3px}.trail-choice span{font-size:13px}}
+#listen{margin-left:7px;color:#783924;background:transparent;box-shadow:inset 0 0 0 1px #84422e80}
+#listen:hover,#listen:focus-visible{background:#84422e12}
+body:not([data-mode=ready]) #listen{display:none}

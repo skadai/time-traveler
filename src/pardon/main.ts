@@ -131,7 +131,7 @@ function advanceIntro(){
 }
 function togglePause(){
   if(menu==='pause'){menu='';audio.start()}
-  else if(!menu&&['ride','witness'].includes(run.s.mode)){menu='pause';void audio.ctx?.suspend()}
+  else if(!menu&&['ride','witness'].includes(run.s.mode)){menu='pause';audio.pause()}
   else return
   renderUI()
 }
@@ -211,7 +211,7 @@ function renderUI(){
   $('recover').hidden=true
   $('hud').hidden=screen!=='ride'
   const lang=(['home','pause','epilogue','late','guide','early'].includes(screen)?'<a class="back-archive" href="/#pardon">‹ '+t('Chapters','章节')+'</a>':'')+button('lang',t('中文','English'))
-  $('tools').innerHTML=lang+(screen==='ride'?button('pause',t('Pause','暂停')):'')
+  $('tools').innerHTML=(screen==='home'?button('listen',audio.volume?t('Test sound','试听'):t('Unmute','开启声音')):'')+lang+(screen==='ride'?button('pause',t('Pause','暂停')):'')
   $('markers').replaceChildren();$('pad').replaceChildren()
   $('toast').textContent='';$('prompt').textContent=''
   let html=''
@@ -264,6 +264,11 @@ function act(id:string){
   if(id==='grey'||id==='black'){coat=id;home()}
   if(id==='guide'){menu='guide';renderUI()}
   if(id==='back'){if(menu==='pause')togglePause();else home()}
+  if(id==='listen'){
+    if(audio.volume===0){audio.setVolume(.82);renderUI()}
+    audio.start(true)
+    for(const [i,hz] of [523,659,784].entries())audio.tone(hz,hz,.42,.14,i*.12)
+  }
   if(id==='start')start()
   if(id==='next')advanceIntro()
   if(id==='skip'){introStep=2;advanceIntro()}
@@ -470,7 +475,12 @@ function hud(dt:number){
   $('timeline').classList.toggle('now',!w&&deadline-s.clock<=8)
   $('timeline').querySelector('span')!.style.transform='scaleX('+(w?s.seconds/60:s.clock/deadline)+')'
   $('status').innerHTML='<strong>'+(w?t('The square','校场'):stages()[s.stage])+'</strong>'+(w?s.cards.length+'/'+TOTAL_MOMENTS:Math.ceil(length-s.d)+t(' m to go',' 米')+' · '+Math.round(s.v*3.6)+t(' km/h',' 公里/时'))
-  $('stats').innerHTML=t('Kindness ','善意 ')+s.good+'　'+t('Cards ','瞬间 ')+s.cards.length+'/'+TOTAL_MOMENTS+(w?'':'<br>'+t('Stamina ','体力 ')+Math.round(s.stamina)+'%<i><span style="transform:scaleX('+s.stamina/100+')"></span></i>')
+  const totals=t('Kindness ','善意 ')+s.good+'　'+t('Cards ','瞬间 ')+s.cards.length+'/'+TOTAL_MOMENTS
+  const stamina=t('Stamina ','体力 ')+Math.round(s.stamina)+'%'
+  if($('ride-totals').textContent!==totals)$('ride-totals').textContent=totals
+  if($('ride-stamina').textContent!==stamina)$('ride-stamina').textContent=stamina
+  $('stats').classList.toggle('on-foot',w)
+  $('ride-fill').style.transform='scaleX('+clamp(s.stamina/100,0,1)+')'
   $('timeline').style.setProperty('--remaining',100*clamp(w?s.seconds/60:1-s.clock/deadline,0,1)+'%')
   $('stats').classList.toggle('low',s.stamina<22)
   if(!w)drawSatchel($('satchel'),s,run.usedWatch)

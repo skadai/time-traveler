@@ -69,7 +69,6 @@
  .touch #sub{bottom:calc(140px + env(safe-area-inset-bottom))}
 }
 @media(max-width:430px) and (orientation:portrait){
- .touch .ride #stats{bottom:calc(62px + env(safe-area-inset-bottom))}
  .touch .ride #prompt{bottom:calc(126px + env(safe-area-inset-bottom))}
  .touch .ride #sub{bottom:calc(172px + env(safe-area-inset-bottom))}
 }

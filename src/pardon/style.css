@@ -46,7 +46,9 @@ i span{display:block;height:100%;background:var(--red);transform-origin:left}
 #timeline.now{color:white;background:var(--red)}
 .now i span{background:#fbe2a0}
 #stats,#status{left:2.3vw;padding:10px 15px}
-#stats{bottom:4vh;min-width:170px;display:grid;gap:4px}
+#stats{bottom:4vh;min-width:170px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+#stats>*{flex:none;white-space:nowrap}
+#stats.on-foot #ride-stamina,#stats.on-foot i{display:none}
 #status{top:18px;border-left:3px solid #9f4934;max-width:27vw}
 #status strong{display:block;font:20px Georgia,'Songti SC',serif}
 #prompt,#toast,#sub{left:50%;transform:translateX(-50%);text-align:center;padding:8px 16px;max-width:58vw;width:max-content;border-radius:3px}
@@ -132,7 +134,7 @@ body:not(.ride):not(.witness) #toast{display:none}
  .touch #pad button{min-width:41px;padding:4px}
 }
 .late #panel{background:#272330e8;animation:late-fade .9s ease-out}@keyframes late-fade{from{opacity:0}to{opacity:1}}
-@media(max-width:369px) and (orientation:portrait){.touch.ride #stats{bottom:70px}.touch.ride #prompt{bottom:129px}.touch.ride #sub{bottom:181px}}
+@media(max-width:369px) and (orientation:portrait){.touch.ride #prompt{bottom:129px}.touch.ride #sub{bottom:181px}}
 .intro #panel{padding:0;place-items:end center;background:linear-gradient(transparent 54%,#26191540 70%,#180f0ddb 100%)}
 .film{width:100%;text-align:center;color:#fff7e6;font-size:clamp(20px,2.15vw,34px);text-shadow:0 1px 4px #150c06,0 2px 9px #201210d4;line-height:1.52;padding:0 8vw 7vh;text-wrap:balance}
 .film button{display:block;margin:2.6vh auto 0;background:transparent;color:#fff1d9;border:0;font:16px Georgia,serif;text-shadow:inherit}

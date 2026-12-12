@@ -1,3 +1,4 @@
+import {mediaPlayback} from './audio/playback'
 import chapters from '../chapters.json'
 import {language,restoreLanguage,selectLanguage} from './core/language'
 restoreLanguage()
@@ -23,9 +24,11 @@ function chime(index:number) {
   }
 }
 el('sound').onclick=async()=>{
+  if(el('sound').getAttribute('aria-pressed')!=='true')mediaPlayback()
   audio??=new AudioContext()
   if(el('sound').getAttribute('aria-pressed')==='true')await audio.suspend()
   else{await audio.resume();chime(current)}
+  audio.onstatechange=()=>el('sound').setAttribute('aria-pressed',String(audio?.state==='running'))
   el('sound').setAttribute('aria-pressed',String(audio.state==='running'))
 }
 if(!document.fullscreenEnabled)el('full').remove()

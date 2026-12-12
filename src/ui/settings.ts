@@ -56,6 +56,7 @@ export function setupSettings(camera: PerspectiveCamera, audio: Mixer, pipeline:
     audio.setVolume(values.volume / 100)
     fovValue.value = values.fov + '°'
     volumeValue.value = values.volume + '%'
+    document.getElementById('listen')!.textContent = values.volume ? t('Test sound','试听') : t('Unmute','开启声音')
     if (save) {
       try { localStorage.setItem(storageKey, JSON.stringify(values)) } catch { /* session settings still apply */ }
     }

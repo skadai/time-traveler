@@ -134,6 +134,16 @@ function launch() {
     }
   }
 
+  byId('listen').addEventListener('click', () => {
+    const volume = byId('volume') as HTMLInputElement
+    if (!volume.valueAsNumber) {
+      volume.value = '80'
+      volume.dispatchEvent(new Event('input'))
+    }
+    story.audio.setMuted(false)
+    story.audio.start()
+    story.audio.pickup()
+  })
   action.addEventListener('click', () => {
     if (story.state.snapshot.phase !== 'intro') return setMode('running')
     // Unlock Web Audio with the start gesture, before the first spoken card.
