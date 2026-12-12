@@ -53,7 +53,7 @@ export function run(r,expert,events=()=>{}){
    if(g!==r.gear)r.shift(Math.sign(g-r.gear))
    if(r.bump-r.m<8&&expert)r.hop()
    if(r.distanceToRider>0&&r.distanceToRider<5&&r.time-r.bell>5)r.ring()
-   if(r.time>=next&&!glide(r.m)){
+   if(r.time>=next&&(!glide(r.m)||r.speed<1)){
       r.pedal(r.foot===1?-1:1);next=r.time+(expert?.46:.91)
    }
    if(r.stamina<20&&r.bag.drink)r.use('drink')
@@ -135,7 +135,7 @@ assert(caring.thanks&&caring.flags.has('dry')&&caring.photos.includes('wheel')&&
 const asleep=run(new Adventure(),true,r=>{
  if(!r.task)return
  if(r.task==='comfort'||r.task==='signal')r.resolve('stop')
- else if(r.task==='pee')r.resolve(r.request.choice?'stop':'ahead')
+ else if(r.task==='pee')r.refuse()
  else if(r.task!=='sing')r.refuse()
 })
 assert.equal(asleep.ending,2)
