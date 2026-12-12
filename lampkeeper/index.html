@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="icon" href="/mark.svg">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>The Lamp-Keeper · Constantinople 1453 (demo)</title>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="ui">
+  <header id="goal"><small data-t="where"></small><strong id="goal-text"></strong></header>
+  <div id="oil" aria-label="oil"><i><b id="oil-fill"></b></i><span id="oil-flame"></span><em id="oil-pct"></em></div>
+  <div id="pouch"></div>
+  <canvas id="map" width="220" height="220" aria-label="map"></canvas>
+  <div id="sub"><p class="orig"></p><p class="tr"></p></div>
+  <div id="prompt"></div>
+  <div id="warn"></div>
+  <div id="pad"><div class="stick"><i></i></div></div>
+  <div id="buttons"><button id="b-act" type="button"></button><button id="b-duck" type="button"></button><button id="b-map" type="button"></button></div>
+  <section id="title">
+    <div class="card">
+      <small>Constantinople · 28 May 1453</small>
+      <h1 data-t="title"></h1>
+      <p data-t="intro"></p>
+      <div class="lang"><button data-lang="en">English</button><button data-lang="zh">中文</button></div>
+      <button id="start" type="button" data-t="start"></button>
+      <p class="keys" data-t="keys"></p>
+    </div>
+  </section>
+  <section id="bigmap" hidden><div class="sheet"><canvas id="bigmap-c" width="900" height="900"></canvas><ul id="legend"></ul><button type="button" id="bigmap-close" data-t="resume"></button></div></section>
+  <section id="end" hidden><div class="card"><h2 data-t="endTitle"></h2><p id="end-body"></p><button type="button" id="again" data-t="again"></button></div></section>
+</div>
+<script type="module" src="/src/lampkeeper/main.ts"></script>
+</body>
+</html>
