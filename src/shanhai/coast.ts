@@ -77,6 +77,10 @@ export function coast(scene:T.Scene,make:Studio){
  const wheel=group(scene)
  const dock=make(wheel,'Marina');lit(dock,0xc4977c,true)
  const base=make(wheel,'Pier'),rotor=make(wheel,'Truss'),glow=make(rotor,'Lights')
+ // A single broad ink stroke keeps the far rim readable at sub-pixel scale.
+ const rim=new T.Mesh(new T.RingGeometry(58.6,63.6,84),new T.MeshBasicMaterial({color:0x43607b,fog:false,transparent:true,depthWrite:false}))
+ rotor.add(rim)
+ const steel=new T.Color(0x57748b)
  const cabins=Array.from({length:28},()=>make(rotor,'Cabin'))
  rotor.position.y=65
  lit(glow,0xffffff,true);lit(rotor,0xf1e3cc,true);lit(base,0xeddfcc,true)
@@ -210,9 +214,21 @@ export function coast(scene:T.Scene,make:Studio){
      o.rotation.y=i?Math.sin(t*.25+i):.84
      wings.forEach((wing,k)=>wing.rotation.z=(k?-1:1)*(.16+.49*Math.sin(t*5+i)))
    }
-   wheel.visible=family||m>4350||r.ending===3
-   wheel.position.set(-17,height(6000)-.06,-6000/SCALE-135)
-   dock.visible=!family&&r.ending!==3
+   // Keep the same wheel within the camera's far plane. Its angular size still
+   // follows the remaining route distance, with the bay on the left of the path.
+   const distance=135+(6000-m)/SCALE
+   const range=Math.min(distance,290)
+   const far=T.MathUtils.smoothstep(distance,290,740)
+   const scale=range/distance
+   wheel.visible=family||m>=1470||r.ending===3
+   wheel.scale.setScalar(r.ending?1:scale)
+   wheel.position.set(-17*scale-.49*range*far,height(6000)-.06+(height(m)-height(6000)-1.65)*far,-m/SCALE-range)
+   const haze=r.ending?0:clamp((distance-430)/410)
+   rim.material.opacity=haze
+   rim.visible=haze>0
+   rotor.material.color.set(0xf1e3cc).lerp(steel,haze)
+   base.material.color.set(0xeddfcc).lerp(steel,haze)
+   dock.visible=!family&&r.ending!==3&&distance<400
    if(r.ending===3)wheel.position.set(-217,height(m)-7,-m/SCALE-180)
    rotor.rotation.z=t*.009
    for(const [i,o] of cabins.entries()){
