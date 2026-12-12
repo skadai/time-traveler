@@ -1,0 +1,117 @@
+import * as T from 'three'
+import {loadPaintedMeshes} from '../core/painted-meshes'
+import source from './ride.glb.gz?inline&url'
+import {Ride,clamp} from './ride'
+export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
+const up=V(0,1,0)
+export async function atelier(){
+ const sculpt=await loadPaintedMeshes(source)
+ const paint=new T.MeshLambertMaterial({vertexColors:true})
+ return (parent:T.Object3D,name:string,scale=1)=>{
+   const o=sculpt(name)
+   o.material=paint;o.scale.setScalar(scale)
+   parent.add(o);return o as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+ }
+}
+export type Studio=Awaited<ReturnType<typeof atelier>>
+export function group(parent:T.Object3D){
+ const o=new T.Group();parent.add(o);return o
+}
+function link(o:T.Object3D,a:T.Vector3,b:T.Vector3){
+ const v=b.clone().sub(a)
+ o.position.copy(a);o.scale.y=v.length()
+ o.quaternion.setFromUnitVectors(up,v.normalize())
+}
+// Analytic two-link IK. The pole is sideways for the elbows, forwards for the knees.
+export function joint(a:T.Vector3,b:T.Vector3,pole:T.Vector3,l:number,r:number){
+ const dir=b.clone().sub(a),d=Math.max(.001,dir.length());dir.normalize()
+ const run=clamp((d*d+l*l-r*r)/(2*d),0,d)
+ pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+ return a.clone().addScaledVector(dir,run).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-run*run)))
+}
+export const crank=(s:number,a:number)=>V(.143*s,.345-Math.sin(a)*.163*s,.065+.163*s*Math.cos(a))
+export function person(parent:T.Object3D,make:Studio,kid=false){
+ const root=group(parent)
+ const prefix=kid?'Little':'Big',k=kid?.61:1
+ const torso=make(root,prefix+'Body',k)
+ const head=group(root)
+ for(const part of ['Head','Cap','Vents']){
+   const mesh=make(head,prefix+part,kid?.92:1)
+   if(part==='Cap'){
+     mesh.material=mesh.material.clone()
+     mesh.material.color.set(kid?0xf2808f:0xffcf50)
+   }
+ }
+ const cap=head.children[1] as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+ const legs=[-1,1].map(s=>{
+   const thigh=make(root,'Shorts',k),shin=make(root,'Shin',k)
+   const shoe=make(root,'Shoe',kid?.59:1),palm=make(root,'Hand',k),oil=make(root,'Oil',k)
+   const sleeve=make(root,kid?'ArmKid':'Arm',k),arm=make(root,'Skin',k)
+   function pose(hip:T.Vector3,foot:T.Vector3,hand:T.Vector3,walking:boolean,bare:boolean,grease:boolean){
+     const start=hip.clone().add(V(s*.093*k,0,0))
+     const ankle=foot.clone().add(V(0,.041*k,.05*k))
+     const knee=joint(start,ankle,V(.36*s,0,-1),kid?.191:.439,kid?.195:.437)
+     link(thigh,start,knee);link(shin,knee,ankle)
+     shoe.position.copy(foot);shoe.visible=!bare
+     oil.position.copy(hand);oil.visible=grease
+     palm.position.copy(hand)
+     const shoulder=V(s*.174,.423,0).multiplyScalar(k).applyQuaternion(torso.quaternion).add(hip)
+     const elbow=joint(shoulder,hand,V(s*.52,-.52,1),.325*k,.337*k)
+     link(sleeve,shoulder,elbow);link(arm,elbow,hand)
+     if(walking)shoe.rotation.x=.08
+     else shoe.rotation.x=0
+   }
+   return {pose,s,palm,shoe,shin}
+ })
+ function posture(hip:T.Vector3,lean:number,turn:number,nod:number){
+   torso.position.copy(hip);torso.rotation.x=lean
+   head.position.copy(V(0,kid?.708:.655,0).multiplyScalar(k).applyQuaternion(torso.quaternion)).add(hip)
+   head.rotation.set(nod,turn,0,'YXZ')
+ }
+ function walk(a:number){
+   const hip=V(0,k*.91+.018*Math.abs(Math.cos(a)),0)
+   posture(hip,-.08,.1*Math.sin(a),0)
+   for(const {s,pose} of legs){
+     const q=s*Math.sin(a)
+     pose(hip,V(s*.115,.031+.132*Math.max(0,-s*Math.cos(a)),q*.30).multiplyScalar(k),
+       V(s*.24,.746,-q*.225).multiplyScalar(k),true,false,false)
+   }
+ }
+ return {root,head,cap,torso,legs,posture,walk}
+}
+export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
+ const root=group(parent),frame=group(root)
+ const rear=make(frame,'Wheel'),front=make(frame,'Wheel')
+ rear.position.set(0,.343,.55);front.position.set(0,.343,-.62)
+ make(frame,'Frame')
+ const axle=make(frame,'Crank');axle.position.set(0,.345,.065)
+ const adult=person(root,make),child=passenger?person(root,make,true):null
+ const pedals=[make(frame,'Pedal'),make(frame,'Pedal')]
+ function pose(r:Ride,a:number,spin:number,walk=false){
+   front.rotation.x=rear.rotation.x=-spin;axle.rotation.x=a
+   adult.root.position.x=walk?-.55:0
+   const pelvis=V(0,1+.006*Math.sin(a*2),.284)
+   const brake=passenger&&r.tilt>r.time
+   adult.posture(pelvis,brake?-.395:-.314,0,-.025)
+   for(const [i,{s,pose}] of adult.legs.entries()){
+     const foot=crank(s,a);pedals[i].position.copy(foot)
+     const up=passenger&&s<0&&r.oneHand>r.time
+     const hand=up?V(-.565,1.697,-.37):V(.331*s,1.078,-.55)
+     pose(pelvis,foot,hand,false,false,passenger&&r.oily)
+   }
+   if(walk)adult.walk(spin*1.22)
+   if(!child)return
+   child.root.position.x=walk&&r.pushing>0?-.94:0
+   child.cap.material.color.set([0xff849b,0x5ac6ff,0xffc22a,0x60da8b][r.helmet])
+   const seat=V(0,.994,-.21)
+   const asleep=r.sleeping, pointing=['bird','plane'].includes(r.request?.id||'')
+   child.posture(seat,asleep?-.34:brake?-.4:-.095,asleep?.49:pointing?-.9:.34*Math.sin(r.time*.85),asleep?-.55:pointing?.55:.05*Math.sin(1.5*r.time))
+   child.head.rotation.z=asleep?.48:.04*Math.sin(r.time)
+   for(const {s,pose} of child.legs){
+     const hand=pointing&&s===1?V(.224,1.437,-.47):V(.112*s,1.1,-.39)
+     pose(seat,V(.12*s,.766,-.383),hand,false,r.barefoot&&s===1,false)
+   }
+   if(walk&&r.pushing>0)child.walk(spin*1.7)
+ }
+ return {root,frame,pose,adult,child}
+}
