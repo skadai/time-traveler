@@ -1,0 +1,24 @@
+import {readFileSync,existsSync,readdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import chapters from '../chapters.json' with {type:'json'}
+const read=f=>readFileSync('dist/'+f,'utf8')
+const home=read('index.html')
+assert(home.includes('时间旅人')&&home.includes('href="/ski/"'))
+assert.equal(new Set(chapters.map(c=>c.id)).size,chapters.length)
+for(const c of chapters){
+ assert.match(c.id,/^[a-z0-9-]+$/)
+ assert(c.frames>1 && home.includes('href="/'+c.id+'/"') && home.includes(c.title[0]))
+ for(let i=0;i<c.frames;i++)assert(existsSync('dist/stills/'+c.id+'-'+i+'.webp'))
+}
+for(const page of ['index.html',...chapters.map(x=>x.id+'/index.html')]){
+ const html=read(page)
+ assert(html.includes('<title>')&&html.includes('type="module"'))
+ for(const [,path] of html.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g))assert(existsSync('dist'+path),path)
+}
+const js=readdirSync('dist/assets').filter(x=>x.endsWith('.js')).map(x=>read('assets/'+x)).join('')
+for(const dir of ['src/audio/lines/en','src/audio/lines/zh','src/pardon/ru']){
+ for(const name of readdirSync(dir).filter(x=>x.endsWith('.mp3')))assert(js.includes(readFileSync(dir+'/'+name).toString('base64')),name)
+}
+assert(readdirSync('dist/assets').some(s=>s.startsWith('corner.glb-')))
+assert(read('404.html').includes('noindex'))
+console.log('Checked HTML, entry links, scripts, chapter frames, audio and models.')

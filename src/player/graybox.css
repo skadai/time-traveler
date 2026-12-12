@@ -1,0 +1,189 @@
+:root { font: 15px/1.5 "Helvetica Neue", "PingFang SC", sans-serif; color: #293442; background: #c9d8e8 }
+* { box-sizing: border-box }
+body { margin: 0; overflow: hidden }
+[hidden] { display: none !important }
+canvas { display: block }
+#interface { position: fixed; inset: 0; pointer-events: none; padding: clamp(18px, 4vw, 62px) }
+header { display: flex; justify-content: space-between; align-items: center; letter-spacing: .13em; font-weight: 600 }
+header span:first-child { border-top: 2px solid #324153; padding-top: 5px }
+.panel { position: absolute; left: clamp(18px, 6vw, 110px); bottom: 17%; max-width: 75vw; padding: 1.4rem 2rem 1.6rem; background: #faf5e9ed; border-left: 3px solid #a3472c; box-shadow: 0 3px 24px #29344213 }
+#language { display: inline-flex; border: 1px solid #84422e80; padding: 2px; gap: 2px; border-radius: 4px }
+#language button { background: transparent; color: #693922; padding: 5px 14px; font: 600 13px/1.55 system-ui; border-radius: 2px }
+#language button:hover { background: #84422e14 }
+#language button[aria-pressed=true] { background: #84422e; color: #fff9ed }
+#language button:focus-visible { outline: 2px solid #253a53; outline-offset: 2px }
+:lang(en) .panel { max-width: min(84vw, 540px) }
+:lang(en) #title { font: 500 clamp(38px, 5vw, 58px)/1.03 Georgia, serif; letter-spacing: -.045em }
+#prologue .prologue-line { white-space: pre-line; text-wrap: balance }
+@media (max-height: 600px) {
+  :lang(en) .panel { max-width: min(65vw, 418px) }
+  :lang(en) #title { font-size: 32px; margin: .4rem 0 }
+}
+@media (max-width: 600px) {
+  #interface header { font-size: 12px; letter-spacing: .05em; gap: 8px }
+  #act { text-align: right }
+  #interface .panel { width: 88vw; max-width: none; padding: 1.2rem }
+  .touch-input #interface #gesture-hint { max-width: 90vw; font-size: 13px }
+}
+h1 { font: 600 clamp(32px, 5.4vw, 76px)/1.15 "Songti SC", "STSong", serif; margin: .55rem 0 1rem; letter-spacing: -.04em }
+p { margin: 0 0 1.35rem }
+button { pointer-events: auto; cursor: pointer; border: 0; padding: .65rem 1.1rem; font: inherit; color: #fff8ed; background: #84422e }
+button span { margin-left: 1.15rem }
+button:hover, button:focus-visible { background: #683021 }
+footer, #hud { position: absolute; left: clamp(18px, 4vw, 62px); display: flex; flex-wrap: wrap; align-items: center; gap: .45rem 1.3rem; font-size: .84rem }
+body[data-mode="running"] footer { display: none }
+footer { bottom: 3.5%; background: #f6f5eddb; padding: .4rem .65rem; color: #3a4350 }
+kbd { font: 600 .82rem ui-monospace, monospace }
+#hud { top: 83px; left: max(22px,env(safe-area-inset-left)); font-variant-numeric: tabular-nums; background: #faf5e9e8; border-left: 3px solid #a3472c; padding: .55rem .85rem }
+#progress { position: absolute; bottom: 0; left: 0; height: 3px; width: 100%; background: #a3472c; transform-origin: left; transform: scaleX(0) }
+#error { position: fixed; inset: 30% auto auto 8%; padding: 1rem; background: #fff8ed }
+
+#world, #touch-pad button { touch-action: none; user-select: none; -webkit-user-select: none }
+.panel { max-height: 87dvh; overflow-y: auto; pointer-events: auto }
+#settings { margin: 0 0 1.1rem; min-width: min(230px, 50vw) }
+#settings summary { cursor: pointer; padding: .35rem 0; color: #704a36 }
+.settings-grid { display: grid; gap: .25rem; margin: .5rem 0 1rem; padding-top: .6rem; border-top: 1px solid #b6aea599 }
+.settings-grid label { display: flex; justify-content: space-between; align-items: center }
+.settings-grid input { accent-color: #84422e; min-height: 24px }
+.settings-grid output { font-variant-numeric: tabular-nums }
+#run-controls { position: absolute; top: 83px; right: max(14px, env(safe-area-inset-right)); display: flex; gap: 6px }
+#run-controls button { min-height: 44px; touch-action: manipulation; padding: .5rem .8rem; background: #faf5e9ed; color: #374253; border: 1px solid #49536566 }
+#run-controls button:hover, #run-controls button:focus-visible { background: #fffaf0; border-color: #84422e }
+#touch-pad, #gesture-hint { display: none }
+.touch-input #interface footer { display: none }
+.touch-input #touch-pad:not([hidden]) { display: flex; position: absolute; gap: 10px; right: max(18px,env(safe-area-inset-right)); bottom: max(20px,env(safe-area-inset-bottom)) }
+.touch-input #touch-pad button { min-width: 66px; min-height: 50px; border: 1px solid #49536566; color: #374253; background: #faf5e9ed }
+.touch-input #touch-pad button:active { color: #fff; background: #84422e }
+.touch-input body[data-mode="ready"] #gesture-hint { display: block; position: absolute; bottom: 4%; left: 5%; padding: .35rem .7rem; background: #faf5e9e8 }
+#feedback:empty { display: none }
+.touch-input .tlfm-ui .tlfm-sub { bottom: 14vh; min-width: min(70vw, 460px) }
+.touch-input .tlfm-ui .tlfm-prompt { bottom: 30vh; white-space: nowrap }
+@media (max-height: 600px) {
+  footer { display: none }
+  .panel { bottom: 4%; padding: .7rem 1rem }
+  .panel h1 { font-size: 1.7rem }
+  .panel p { margin-bottom: .4rem }
+  .tlfm-ui .tlfm-end { overflow-y: auto }
+  .tlfm-ui .tlfm-end .card { margin: auto; max-height: 100%; overflow: auto }
+}
+body[data-mode="paused"] :is(.tlfm-sub, .tlfm-toast, .tlfm-prompt) { visibility: hidden }
+
+#prologue { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 8; margin: 0; padding: 8vw; display: grid; place-items: center; background: #202b39; color: #f5ecdb; text-align: center }
+#prologue .prologue-line { margin: 0; font: 500 clamp(22px, 3.9vw, 56px)/1.65 "Songti SC", "STSong", serif; animation: polar-card var(--card-duration, 2.4s) both }
+#prologue small { position: absolute; right: max(24px, 5vw); bottom: max(24px, 6vh); font: 14px/1.6 system-ui; color: #d7cbbb }
+@keyframes polar-card { 0%, 100% { opacity: 0 } 17%, 81% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { #prologue .prologue-line { animation: none } }
+body:is([data-mode="delivering"], [data-mode="finished"]) #interface, body[data-mode="delivering"] .tlfm-toast { visibility: hidden }
+.settings-grid select { min-width: 5rem; min-height: 2.25rem; color: #374253; background: #fbf6eb; border: 1px solid #9a8e7b; padding: .15rem .45rem; font: inherit }
+
+/* Let subtitles use the lower centre of compact viewports. */
+@media (max-width: 760px) {
+  #hud, .touch-input #hud {
+    top: 78px;
+    bottom: auto;
+    left: max(12px, env(safe-area-inset-left));
+    max-width: calc(100vw - 174px);
+    gap: .2rem .65rem;
+  }
+}
+@media (max-width: 760px) {
+  body .tlfm-toast { top: 123px; width: max-content; max-width: 80vw; text-align: center; font-size: 13px }
+}
+
+/* Keep the follow camera's skier clear of the caption on short screens. */
+@media (max-height: 520px) and (orientation: landscape) {
+  body[data-mode="running"] .tlfm-ui .tlfm-sub {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: min(68vw, 635px, calc(100vw - 360px));
+    min-width: 0;
+    padding: 4px 8px;
+    line-height: 1.25;
+  }
+  .tlfm-ui .tlfm-sub .en, .tlfm-ui .tlfm-sub .zh { font-size: 13px }
+  .tlfm-ui .tlfm-sub .who, .tlfm-ui .tlfm-sub .hist { font-size: 10px }
+  body[data-mode="running"] .tlfm-ui .tlfm-prompt {
+    bottom: auto;
+    top: 77px;
+    max-width: 48vw;
+    white-space: normal;
+    font-size: 13px;
+  }
+  #hud, .touch-input #hud { top: 78px; left: 12px; max-width: 26vw; padding: 4px 8px; gap: 2px 8px; font-size: 12px }
+  body[data-mode="running"] .tlfm-ui .tlfm-toast { top: 75px; max-width: 36vw; font-size: 12px }
+  .tlfm-ui:has(.tlfm-prompt:not(:empty)) .tlfm-toast { visibility: hidden }
+}
+@media (max-width: 520px) {
+  .tlfm-ui .tlfm-hud { left: 12px; right: 12px }
+  .tlfm-ui .tlfm-hud .group { gap: 12px }
+  .tlfm-ui .tlfm-hud .label { font-size: 10px; letter-spacing: 0 }
+  .tlfm-ui .tlfm-hud .stat { min-width: 0 }
+  .tlfm-ui .tlfm-hud .value { font-size: 17px }
+  #run-controls { top: 73px; right: 12px }
+  #run-controls button { padding: 5px 10px }
+  #hud, .touch-input #hud { top: 73px; max-width: calc(100vw - 162px); padding: 6px 8px; font-size: 12px }
+  body[data-mode="running"] .tlfm-ui .tlfm-toast { top: 130px }
+  body[data-mode="running"] .tlfm-ui .tlfm-sub { width: 90vw; bottom: max(82px, 10vh); padding: 6px 10px; line-height: 1.25 }
+  .tlfm-ui .tlfm-sub .en, .tlfm-ui .tlfm-sub .zh { font-size: 14px }
+  body[data-mode="running"] .tlfm-ui .tlfm-prompt { top: 164px; bottom: auto; white-space: normal; width: max-content; max-width: 90vw }
+}
+
+/* Keep the traveller's boots and tracks clear during the overtake. */
+body[data-mode="running"] .tlfm-ui .tlfm-sub.walker-line {
+  bottom: auto; top: max(78px, 10vh); width: max-content; min-width: 0;
+  max-width: min(48vw, 540px); padding: 5px 12px;
+}
+body[data-mode="running"] .tlfm-ui:has(.walker-line.on) .tlfm-toast {
+  top: auto; bottom: max(8vh, 24px); width: max-content; text-align: center;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body[data-mode="running"] .tlfm-ui .tlfm-sub.walker-line {
+    top: 142px; max-width: 90vw;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  /* Reserve 270px for the three left stats and 110px for remaining distance. */
+  body[data-mode="running"] .tlfm-ui .tlfm-sub.walker-line {
+    top: 9px; left: calc(50% + 80px); max-width: min(36vw, 100vw - 380px);
+    line-height: 1.15; padding: 4px 6px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) and (max-width: 559px) {
+  body[data-mode="running"] .tlfm-ui .tlfm-sub.walker-line {
+    top: auto; bottom: 10px; left: 10px; transform: none; max-width: calc(100vw - 268px);
+  }
+}
+@media (min-height: 521px) and (min-width: 761px) {
+  .tlfm-ui .tlfm-prompt { bottom: max(22vh, calc(9vh + 115px)) }
+}
+
+/* Fit the outcome and the restart action in a short landscape viewport. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .tlfm-ui .tlfm-end .card { max-width: 760px; padding: 8px 20px; font-size: 13px; line-height: 1.25 }
+  .tlfm-ui .tlfm-end .card :is(button.replay, .tag) { margin: 5px 0 1px }
+  .tlfm-ui .tlfm-end .card p { margin: 4px 0 }
+  .tlfm-ui .tlfm-end .card h1 { font-size: 25px }
+  .tlfm-ui .tlfm-end .card h2 { font-size: 14px; margin-bottom: 5px }
+  .tlfm-ui .tlfm-end .card .retry { margin-top: 9px }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .touch-input #interface #gesture-hint { left: auto; right: 3%; max-width: 35%; padding: 6px 9px; font-size: 12px }
+  .touch-input #interface .panel { max-width: 56vw }
+  .touch-input #interface .panel h1 { font-size: 28px }
+}
+@media (max-width: 520px) {
+  :lang(en) #run-controls button { font-size: 12px; padding: 5px 8px }
+  :lang(en) #hud { max-width: calc(100vw - 172px) }
+}
+
+.pace { position:relative; white-space:nowrap; padding-bottom:4px }
+.pace::before, #power { position:absolute; bottom:0; left:0; width:100%; height:3px; background:#39354e26; content:"" }
+#power { transform-origin:left; background:#26716c }
+#power.depleted { background:#b6532a }
+@media (max-width:640px) {
+  .touch-input #touch-pad:not([hidden]) { gap:6px; right:10px; bottom:10px }
+  .touch-input #touch-pad button { min-width:57px; padding:.45rem }
+  body[data-mode="running"] .tlfm-ui .tlfm-sub:not(.walker-line) { bottom:76px; width:88vw }
+}
+#language .back-archive{display:flex;align-items:center;padding:4px 10px;color:#66351e;text-decoration:none;font:600 13px/1.5 sans-serif;white-space:nowrap}
+#language .back-archive:hover{text-decoration:underline}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="icon" href="/mark.svg">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c9d8e8">
+  <title>The Last Five Miles</title>
+</head>
+<body>
+  <canvas id="world" aria-label="Skiing in Antarctica"></canvas>
+  <button type="button" id="prologue" hidden aria-label="Skip introduction">
+    <span class="prologue-line" data-zh="1912 年，南极。&#10;三名探险家被困在暴风雪中。">Antarctica, 1912.&#10;Three explorers are trapped in a blizzard.</span>
+    <span class="prologue-line" hidden data-zh="在真实的历史里，他们没能回家。">In the history we know, they never made it home.</span>
+    <span class="prologue-line" hidden data-zh="但这一次，你来了。">But this time, you're here.</span>
+    <small data-zh="点击跳过">Tap to skip</small>
+  </button>
+  <main id="interface">
+    <header><span data-zh="南极 · 1912">Antarctica · 1912</span><span id="act">The Last Depot</span></header>
+    <section class="panel" aria-labelledby="title">
+      <div id="language" role="group" aria-label="Language">
+        <a href="/#ski" data-zh="‹ 章节" class="back-archive">‹ Chapters</a>
+        <button type="button" lang="en" data-lang="en" aria-pressed="true">English</button>
+        <button type="button" lang="zh-CN" data-lang="zh" aria-pressed="false">中文</button>
+      </div>
+      <h1 id="title">The Last Five Miles</h1>
+      <p id="brief">Follow the tracks south. Avoid blue ice and jump off the snow ramps.</p>
+      <details id="settings">
+        <summary data-zh="滑行设置">Settings</summary>
+        <div class="settings-grid">
+          <label for="view"><span data-zh="滑行视角">Camera</span>
+            <select id="view">
+              <option value="first" data-zh="第一人称">First person</option>
+              <option value="third" data-zh="第三人称">Third person</option>
+            </select>
+          </label>
+          <label for="quality"><span data-zh="画质">Graphics</span>
+            <select id="quality">
+              <option value="low" data-zh="低">Low</option>
+              <option value="medium" data-zh="中">Medium</option>
+              <option value="high" data-zh="高">High</option>
+            </select>
+          </label>
+          <label class="toggle"><span data-zh="镜头晃动">Camera motion</span><input id="motion" type="checkbox"></label>
+          <label for="fov"><span data-zh="视野">Field of view</span><output id="fov-value" for="fov"></output></label>
+          <input id="fov" type="range" min="55" max="95" step="1">
+          <label for="volume"><span data-zh="音量">Volume</span><output id="volume-value" for="volume"></output></label>
+          <input id="volume" type="range" min="0" max="100" step="5">
+        </div>
+      </details>
+      <button id="action">Start →</button>
+    </section>
+    <aside id="hud" hidden>
+      <span id="distance"></span>
+      <span class="pace"><span id="speed"></span><i id="power" aria-hidden="true"></i></span>
+      <span id="feedback"></span>
+    </aside>
+    <div id="run-controls" hidden>
+      <button type="button" id="switch-view" aria-keyshortcuts="V"></button>
+      <button type="button" id="pause" data-zh="暂停">Pause</button>
+    </div>
+    <div id="touch-pad" hidden>
+      <button type="button" id="touch-push" data-zh="加速">Push</button>
+      <button type="button" id="touch-brake" data-zh="减速">Brake</button>
+    </div>
+    <div id="gesture-hint" data-zh="摇杆上推加速，下拉减速。右手点跳跃。">Left stick to steer, push or brake. Tap Jump on the right.</div>
+    <footer>
+      <span><kbd>A</kbd> <kbd>D</kbd> <span data-zh="转向">Steer</span></span>
+      <span><kbd data-zh="空格">Space</kbd> <span data-zh="跳跃 / 坡顶翻滚">Jump / Flip on a ramp</span></span>
+      <span><kbd>W</kbd> <span data-zh="加速">Push</span></span>
+      <span><kbd>S</kbd> <span data-zh="减速">Brake</span></span>
+      <span><kbd>V</kbd> <span data-zh="视角">Camera</span></span>
+      <span><kbd>Esc</kbd> <span data-zh="暂停">Pause</span></span>
+    </footer>
+    <div id="progress" aria-hidden="true"></div>
+  </main>
+  <p id="error" role="alert" hidden data-zh="无法启动 WebGL2。请开启浏览器硬件加速后刷新。">WebGL2 could not start. Enable hardware acceleration and reload.</p>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

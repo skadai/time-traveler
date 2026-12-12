@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>时间旅人 · Time Traveler</title>
+<meta name="description" content="一场穿越时光的历史冒险。滑过南极冰原，策马穿行圣彼得堡。从一张画面出发，走进历史的另一种可能。">
+<meta name="theme-color" content="#08131e">
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/src/gallery.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<header>
+  <h1><img src="/mark.svg" alt="" width="48" height="48"><span>时间旅人<small>TIME TRAVELER</small></span></h1>
+  <div class="options">
+    <button id="lang" title="English">EN</button>
+    <button id="sound" aria-label="环境音" aria-pressed="false" title="环境音"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-8v6"/><path class="off" d="M3 3l18 18" stroke-width="2.5"/></svg></button>
+    <button id="full" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg></button>
+  </div>
+</header>
+<main>
+  <div id="cosmos" role="group" aria-label="拖动时间球选择章节">
+    <div id="clock" aria-hidden="true"></div>
+    <div id="globe" aria-hidden="true"></div>
+    <div class="legend">
+      <svg viewBox="0 0 32 18"><path d="M6 4l-4 5 4 5m20-10 4 5-4 5M2 9h10m8 0h10"/><circle cx="16" cy="9" r="4"/></svg>
+      <span id="tip">拖动旋转 · 点击画面选章</span>
+    </div>
+  </div>
+  <article aria-live="polite">
+    <div class="chapter"><i></i><span id="order">第一章</span><b></b></div>
+    <h2 id="title">最后五英里</h2>
+    <div class="where"><span id="year">1912</span><i></i><span id="place">南极洲</span></div>
+    <p id="story">暴风雪封住了归途。沿着雪橇的旧辙，把最后一份补给送到三名探险家手中。</p>
+    <a id="enter" href="/ski/"><span>进入章节</span><svg viewBox="0 0 42 18"><path d="M1 9h38m-9-7 10 7-10 7"/></svg></a>
+  </article>
+</main>
+<footer>
+  <nav aria-label="章节"><!--chapters--></nav>
+  <div class="step"><button id="prev" aria-label="上一章"><svg viewBox="0 0 24 24"><path d="M16 5l-8 7 8 7"/></svg></button>
+  <span id="count">01</span><i></i><span id="total">02</span>
+  <button id="next" aria-label="下一章"><svg viewBox="0 0 24 24"><path d="M8 5l8 7-8 7"/></svg></button></div>
+</footer>
+<script type="module" src="/src/gallery.ts"></script>
+</body></html>
