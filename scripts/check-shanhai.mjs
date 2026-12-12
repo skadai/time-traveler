@@ -66,3 +66,73 @@ const fast=run(ride(),true),normal=run(ride(),false)
 assert(fast.m===6000&&normal.m===6000&&fast.time<normal.time&&fast.best>=3)
 assert(Math.abs(normal.time-360)<42&&Math.abs(fast.time-300)<32)
 console.log('Ride: 8 gears, load/release, 50 contacts, controls, lane discipline, 2 full routes, idle and unattended deadline OK')
+import {Adventure, wishes, pointables} from '../src/shanhai/story.ts'
+import {penalties,hhmm} from '../src/shanhai/ride.ts'
+import {lines} from '../src/shanhai/lines.ts'
+assert.equal(Object.keys(lines).length,80)
+assert.equal(Object.keys(penalties).length,15)
+for(const key of Object.keys(penalties)){
+ const r=new Adventure();r.penalize(key);assert(r.penalties.includes(key))
+}
+for(const key of 'pee play plane bird thirst hungry bell steer why sleep sing'.split(' ')){
+ const r=new Adventure();r.ask(key);r.ask('dog')
+ if(key==='sleep'){assert(r.sleeping&&!r.request);continue}
+ assert.equal(r.task,key)
+ if(pointables.includes(key)){
+   r.resolve('point');assert.equal(r.task,key);r.resolve('point');assert(r.finds.includes(key))
+ }
+}
+const pact=new Adventure();pact.ask('play');pact.resolve('later');assert.equal(pact.delta,25)
+pact.advance(25.1);assert.equal(pact.happy,50);assert(pact.banned>pact.time+59)
+const tears=new Adventure();tears.happy=0;tears.advance(.1);assert.equal(tears.task,'comfort')
+for(const n of ['0','1','2'])tears.resolve(n)
+assert.equal(tears.happy,30);assert(Math.abs(tears.elapsed-15)<.05)
+const fuel=new Adventure();fuel.penalize('chain');assert(!fuel.give('biscuit'));assert(fuel.oily)
+const wet=new Adventure();wet.ask('pee');wet.advance(40.05);assert(wet.penalties.includes('wet'));assert(wet.hold>19)
+const cheap=new Adventure();cheap.random=()=>.12;cheap.ask('fork');cheap.resolve('short');assert(cheap.pushing>0)
+const missed=new Adventure();missed.advance(LIMIT+.1);assert.equal(missed.ending,3)
+for(const [time,happy,end] of [[539,60,1],[539,59,2],[540,100,3]]){
+ const r=new Adventure();Object.assign(r,{elapsed:time,happy});r.finish();assert.equal(r.ending,end)
+}
+const memories=new Adventure()
+memories.finds.push('dog','rare');memories.thanks=true;memories.penalties.push('redlight','crash','wet')
+assert.equal(memories.recall.length,6)
+assert.equal(hhmm(0),'17:20');assert.equal(hhmm(540),'18:45')
+const chosen=new Set()
+function play(r){
+ const ask=r.request
+ if(!ask)return
+ const id=ask.id
+ chosen.add(id)
+ if(pointables.includes(id)){r.resolve('point');return}
+ if(['why','fish','helmetWhy'].includes(id))r.resolve(String(r.answer))
+ else if(id==='dog')r.resolve(ask.step?'pet':'ask')
+ else if(id==='climb'||id==='repair'||id==='comfort')r.resolve(String(ask.step%3===ask.step||id==='climb'?ask.step:ask.step%3))
+ else if(id==='sing'){if(r.cue>.5&&r.cue<.62)r.resolve('sing')}
+ else if(id==='steer'||id==='bell'||id==='help')r.resolve('yes')
+ else if(id==='thirst')r.give('water')
+ else if(id==='hungry')r.give('biscuit')
+ else if(id==='photo')r.resolve('wait')
+ else if(id==='pee')r.resolve(ask.choice?'stop':'ahead')
+ else if(['play','signal','slide'].includes(id))r.resolve('stop')
+ else if(id==='catch'){if(r.cue>.74)r.resolve('catch')}
+ else r.resolve('skip')
+}
+const caring=run(new Adventure(),true,play)
+console.log('Story:',[...chosen].join(' '),caring.stickers,caring.memory,caring.photos,caring.elapsed)
+assert.equal(caring.ending,1)
+assert(caring.thanks&&caring.flags.has('dry')&&caring.photos.includes('wheel')&&caring.photos.includes('climb'))
+const asleep=run(new Adventure(),true,r=>{
+ if(!r.task)return
+ if(r.task==='comfort'||r.task==='signal')r.resolve('stop')
+ else if(r.task==='pee')r.resolve(r.request.choice?'stop':'ahead')
+ else if(r.task!=='sing')r.refuse()
+})
+assert.equal(asleep.ending,2)
+const late=run(new Adventure(),false,r=>{
+ if(r.task==='again')r.resolve('stop')
+ else play(r)
+})
+console.log('Story: alternate runs',asleep.ending,asleep.happy,late.ending,late.elapsed)
+assert.equal(late.ending,3)
+console.log('Story: 80 lines, 11 wishes, deadlines, 15 consequences, 6 recalls, 3 ending conditions OK')
