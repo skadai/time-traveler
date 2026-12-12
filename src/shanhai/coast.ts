@@ -87,6 +87,30 @@ export function coast(scene:T.Scene,make:Studio){
    a.walk(0)
    return a
  })
+ // The couple stand beside the bicycle for a souvenir, away from moving riders.
+ const wedding=group(back),bride=person(wedding,make),groom=person(wedding,make)
+ for(const a of [bride,groom]){
+   const bridal=a===bride
+   a.head.children[2].visible=a.cap.visible=false
+   make(a.head,bridal?'Veil':'Fringe')
+   a.root.rotation.y=Math.PI+(bridal?.27:-.27)
+   a.root.position.set(bridal?0:.48,0,bridal?.05:-.08)
+   a.walk(.23)
+   a.torso.material=a.torso.material.clone()
+   a.torso.material.color.set(bridal?0xfff5d2:0x69354a)
+   if(bridal){
+     a.torso.visible=false
+     make(a.root,'Dress').position.y=.912
+     for(const {pose,s,shoe} of a.legs)pose(a.torso.position,shoe.position.clone(),V(s*.058,1.051,-.251),false,false,false)
+     make(a.root,'Bouquet').position.set(0,1.052,-.267)
+   }
+ }
+ const nap=person(back,make)
+ nap.walk(.06);nap.root.rotation.x=-Math.PI/2
+ nap.cap.visible=nap.head.children[2].visible=false
+ make(nap.head,'Fringe')
+ place(make(back,'Bench'),4920,2.7)
+ nap.root.position.set(2.7,height(4920)+.46,-4920/SCALE+.84)
  const climb=group(court)
  const parent=person(climb,make),little=person(climb,make,true)
  function onWall(r:Adventure,frame:number){
@@ -130,6 +154,12 @@ export function coast(scene:T.Scene,make:Studio){
    const family=!!r.ending&&r.ending<3
    landmarks.visible=back.visible=!family
    verge.visible=!family
+   if(photo==='photo'){
+     wedding.position.set(bend(m)+r.x-.93,height(m),-m/SCALE-.64)
+     wedding.rotation.y=Math.PI-.58
+   }else place(wedding,5191,1.63,.014,-.61)
+   wedding.visible=photo==='photo'||Math.abs(m-5191)<184
+   nap.root.visible=Math.abs(m-4920)<147
    const index=Math.floor(m/SCALE/9)-2
    patches.forEach((o,i)=>{
      const d=(index+i)*9*SCALE
@@ -172,13 +202,14 @@ export function coast(scene:T.Scene,make:Studio){
    wheel.visible=family||m>4350||r.ending===3
    wheel.position.set(-17,height(6000)-.06,-6000/SCALE-135)
    dock.visible=!family&&r.ending!==3
-   if(r.ending===3)wheel.position.set(-88,height(m)-5,-m/SCALE-147)
+   if(r.ending===3)wheel.position.set(-217,height(m)-7,-m/SCALE-180)
    rotor.rotation.z=t*.009
    for(const [i,o] of cabins.entries()){
      o.position.set(62*Math.cos(i*tau/28),62*Math.sin(i*tau/28),0);o.rotation.z=-rotor.rotation.z
    }
    wheel.rotation.y=0
    glow.visible=r.ending===3||family&&endingTime>=15
+   if(glow.visible)glow.material.color.setHSL((t*.083)%1,.29,.79)
    gondola.visible=family
    if(family){
      const up=clamp(endingTime/70)

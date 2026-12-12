@@ -46,6 +46,8 @@ function road(scene:T.Scene){
     float shade=clamp(.47*covered+.24*band-.49*shafts,0.,1.);
     diffuseColor.rgb*=mix(vec3(1.18,1.07,.91),vec3(.32,.48,.67),shade);
     diffuseColor.rgb*=1.-.14*min(1.,edges);
+    float glow=smoothstep(4480.,4630.,metres)*(1.-smoothstep(5390.,5500.,metres));
+    diffuseColor.rgb+=vec3(.48,.19,.045)*glow*(1.-band)*exp(-.17*(lane+2.45))*(.39+.61*shafts);
     if(metres>3918. && metres<3954.)diffuseColor.rgb=mix(vec3(.109,.13,.164),vec3(.87,.82,.71),step(.59,fract(lane*.79)));
    `)
  }
@@ -172,18 +174,18 @@ export async function world(canvas:HTMLCanvasElement){
      eye.copy(cabin).add(V(.39*Math.sin(t*.28),1.17,portrait?2.55:2.79))
      aim.copy(cabin).add(V(0,portrait?.719:.53,-.21))
    }else if(r.ending===3){
-     eye.set(x+3.62,h+.96,-m/SCALE+4.2);aim.set(x-.8,h+1.28,-m/SCALE)
+     eye.set(x+3.58,h+1.32,-m/SCALE+3.46);aim.set(x-1.55,h+.95,-m/SCALE-.06)
    }
    if(!view&&portrait&&!intro&&m<5450){
-     eye.x=x+1.12
-     aim.x=x*.9+.1*bend(m+22)-.28
+     eye.x=x+1.55
+     aim.x=x*.9+.1*bend(m+22)-.45
    }
    if(!view&&!intro&&!cabin&&m>4480&&m<5420){
      const f=clamp(Math.min(m-4480,5420-m)/148)
      eye.lerp(V(x+2.57,h+1.69,-m/SCALE+4.4),portrait?.48*f:f)
      aim.lerp(V(x-.94,h+1.05,-m/SCALE-1.15),portrait?.48*f:f)
    }
-   if(!cabin&&r.x>4.8){
+   if(!cabin&&!r.ending&&r.x>4.8){
      const y=clamp((r.x-4.8)/1.75)
      eye.lerp(V(x-1.14,h+2.45,-m/SCALE+4.21),y)
      aim.lerp(V(x,h+1,-m/SCALE-2.4),y)
@@ -199,8 +201,8 @@ export async function world(canvas:HTMLCanvasElement){
      eye.copy(base).add(V(-.56,1.65,portrait?4.1:3.61).applyAxisAngle(u,-1.42))
      aim.copy(base).add(V(photo||portrait?.09:-.94,portrait&&!photo?.51:1.19,.52).applyAxisAngle(u,-1.42))
    }else if(photo==='photo'){
-     eye.set(x+1.96,h+1.21,-m/SCALE-1.88)
-     aim.set(x,h+1.02,-m/SCALE)
+     eye.set(x+1.28,h+1.24,-m/SCALE-(portrait?5.2:3.14))
+     aim.set(x-.58,h+.952,-m/SCALE-.17)
    }
    camera.position.copy(eye);camera.lookAt(aim)
    seasideDraw(camera,t,r.elapsed,dusk)
