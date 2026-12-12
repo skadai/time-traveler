@@ -2,6 +2,8 @@ import { contact } from './finish'
 import { BufferGeometry, Float32BufferAttribute, Group, Vector3, Color } from 'three'
 import { model, type Paint, low, ball, gold, wood } from './paint'
 
+// 'tambour' is the 1792 French drummer: same kit, royal-blue coat.
+const drummer=(role:string)=>role==='drum'||role==='tambour'
 const soot=0x302734,boot=0x4e3938, linen=0xffeac6, flesh=0xf6ba8e, blush=0xda826b
 const wool=[0x973f33,0x375772,0x92725b,0xc38a48,0x5e4351,0x435e51]
 const scarves=[0xf7c47c,0xb14b37,0x325766,0x923227,0xb87941,0xf7d4a0]
@@ -36,7 +38,7 @@ function seam(p:Paint,c:number,size:number,...path:P[]){
   }
 }
 function portrait(p:Paint,n:number,role:string){
-  const kid=role==='child',scarf=role==='woman'||role==='washer'||role==='daughter', officer=role==='guard'||role==='general'||role==='drum'
+  const kid=role==='child',scarf=role==='woman'||role==='washer'||role==='daughter', officer=role==='guard'||role==='general'||drummer(role)
   const cap=officer?0x224337:scarf?(role==='washer'?0xa03b31:0x2e6070):kid?0x655043:[0x665046,0x433640,0x7e543a][n%3]
   const hair=role==='groom'?0xa89a8d:[0x6e3e2b,0x392731,0x915937,0x81412b][n%4]
   // Face, tapered chin and waves of hair beneath the hat. Origin at the scarf.
@@ -97,8 +99,8 @@ function portrait(p:Paint,n:number,role:string){
   }
 }
 function costume(p:Paint,n:number,role:string){
-  const dress=role==='woman'||role==='washer'||role==='daughter',uniform=role==='guard'||role==='general'||role==='drum',child=role==='child'
-  const coat=uniform?0x23463e:role==='white'?0xfff5e3:role==='student'?0x433948:wool[n%6]
+  const dress=role==='woman'||role==='washer'||role==='daughter',uniform=role==='guard'||role==='general'||drummer(role),child=role==='child'
+  const coat=uniform?(role==='tambour'?0x2b3f7a:0x23463e):role==='white'?0xfff5e3:role==='student'?0x433948:wool[n%6]
   const scarf=uniform?0x953929:role==='white'?0xd0ad90:scarves[n%6],edge=dye(coat,.52)
   const hem=dress?.14:child?.68:uniform?.39:.5
   const radius=dress?.383:child?.277:.322
@@ -128,7 +130,7 @@ function costume(p:Paint,n:number,role:string){
       for(let j=0;j<6;j++)p.b(scarf,.108+j*.014,1.033,.193,.008,.056,.013,0,0,.27)
     }
   }
-  if(role==='drum'){
+  if(drummer(role)){
     p.pole(0xb84d34,0,.88,.388,.542,.43)
     for(const h of [.67,1.097])p.pole(gold,0,h,.388,.555,.049)
     p.pole(linen,0,1.123,.388,.512,.013)
@@ -138,7 +140,7 @@ function costume(p:Paint,n:number,role:string){
 export function npc(n:number,role=''){
   const root=new Group(),body=new Group(),id=role+n,child=role==='child'
   root.name='citizen:'+id
-  const coat=role==='guard'||role==='general'||role==='drum'?0x23463e:role==='white'?0xfff5e3:role==='student'?0x433948:wool[n%6]
+  const coat=role==='guard'||role==='general'||drummer(role)?(role==='tambour'?0x2b3f7a:0x23463e):role==='white'?0xfff5e3:role==='student'?0x433948:wool[n%6]
   const face=model('portrait'+id,p=>portrait(p,n,role))
   face.position.y=1.4;face.scale.setScalar(child?1.31:1.08)
   root.add(body);body.add(model('coat'+id,p=>costume(p,n,role)),face)
@@ -164,7 +166,7 @@ export function npc(n:number,role=''){
       tailor(p,boot,[[-.564,.071,.076,0,.115],[-.506,.085,.088,0,.087]])
       p.o(boot,0,-.605,.137,.135,.189,.133)
       p.o(boot,-side*.051,-.579,.177,.058,.108,.067)
-      if(role==='drum')p.b(wood,-side*.085,-.792,.199,.026,.482,.026,0,0,-side*.41)
+      if(drummer(role))p.b(wood,-side*.085,-.792,.199,.026,.482,.026,0,0,-side*.41)
     })
     arm.position.set(side*.224,1.29,0);arm.rotation.z=side*.141;arms.push(arm);body.add(arm)
   }
@@ -178,7 +180,7 @@ export function npc(n:number,role=''){
     for(let j=0;j<2;j++){
       const s=j*2-1
       legs[j].rotation.x=step*s*.53
-      const beat=role==='drum'?-1.22+s*Math.sin(time*14)*.164:0
+      const beat=drummer(role)?-1.22+s*Math.sin(time*14)*.164:0
       arms[j].rotation.x=role==='general'&&!j&&reach>.65?-1.44:beat-.09-.036*sway-step*s*.36-(j===0?reach*1.55:reach*.37)
       arms[j].rotation.z=s*(.135+.06*Math.abs(step)+.09*reach)
     }
