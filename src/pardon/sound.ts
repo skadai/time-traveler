@@ -1,6 +1,7 @@
+import {recording} from '../audio/recording'
 import type { Line } from './text'
 import { deadline,type Cue,type Run } from './ride'
-const clips=import.meta.glob('./ru/*.mp3',{eager:true,query:'?inline',import:'default'}) as Record<string,string>
+const clips=import.meta.glob('./ru/*.mp3',{eager:true,query:'?url',import:'default'}) as Record<string,string>
 export class Sound {
   readonly canReplay=Boolean(clips['./ru/N03.mp3'])
   ctx?:AudioContext
@@ -50,8 +51,7 @@ export class Sound {
     if(!id||!c)return
     const url=clips['./ru/'+id+'.mp3']
     if(url)try{
-      const bytes=Uint8Array.from(atob(url.split(',')[1]),v=>v.charCodeAt(0))
-      const data=await c.decodeAudioData(bytes.buffer)
+      const data=await recording(c,url)
       if(this.serial!==serial)return
       const voice=this.voice=c.createBufferSource()
       voice.buffer=data;voice.connect(this.bus!)

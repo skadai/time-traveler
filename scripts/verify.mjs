@@ -8,6 +8,7 @@ assert.equal(new Set(chapters.map(c=>c.id)).size,chapters.length)
 for(const c of chapters){
  assert.match(c.id,/^[a-z0-9-]+$/)
  assert(c.frames>1 && home.includes('href="/'+c.id+'/"') && home.includes(c.title[0]))
+ if(['ski','pardon'].includes(c.id))for(let i=1;i<c.frames;i++)assert(existsSync('dist/frames/'+c.id+'-'+i+'.webp'))
  for(let i=0;i<c.frames;i++)assert(existsSync('dist/stills/'+c.id+'-'+i+'.webp'))
 }
 for(const page of ['index.html',...chapters.map(x=>x.id+'/index.html')]){
@@ -16,9 +17,12 @@ for(const page of ['index.html',...chapters.map(x=>x.id+'/index.html')]){
  for(const [,path] of html.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g))assert(existsSync('dist'+path),path)
 }
 const js=readdirSync('dist/assets').filter(x=>x.endsWith('.js')).map(x=>read('assets/'+x)).join('')
+const sounds=readdirSync('dist/assets').filter(file=>file.endsWith('.mp3')&&js.includes(file)).map(file=>readFileSync('dist/assets/'+file))
+assert(!js.includes('data:audio/mpeg;base64,'))
 for(const dir of ['src/audio/lines/en','src/audio/lines/zh','src/pardon/ru']){
- for(const name of readdirSync(dir).filter(x=>x.endsWith('.mp3')))assert(js.includes(readFileSync(dir+'/'+name).toString('base64')),name)
+ for(const name of readdirSync(dir).filter(x=>x.endsWith('.mp3')))assert(sounds.some(bytes=>bytes.equals(readFileSync(dir+'/'+name))),name)
 }
 assert(readdirSync('dist/assets').some(s=>s.startsWith('corner.glb-')))
+assert.equal(readdirSync('dist/scott').filter(s=>s.endsWith('.webp')).length,12)
 assert(read('404.html').includes('noindex'))
 console.log('Checked HTML, entry links, scripts, chapter frames, audio and models.')

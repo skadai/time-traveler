@@ -1,13 +1,12 @@
 <div id="arrival" role="status">
-  <img width="68" height="68" src="/mark.svg" alt="">
-  <strong>时间旅人</strong><span>正在载入章节 · Loading chapter</span>
+  <img width="46" height="46" src="/mark.svg" alt="">
+  <span>正在载入章节 · Loading chapter</span>
   <a href="/">‹ 返回目录 · Chapters</a>
 </div>
 <style>
-#arrival{position:fixed;inset:0;z-index:10000;background:radial-gradient(ellipse at 50% 45%,#18344a,#06121c);color:#e7c893;font:16px Georgia,serif;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:20px}
-#arrival strong{font:normal 26px 'Songti SC',serif;letter-spacing:.24em;padding-left:.24em}
-#arrival a{color:#cbbeaa;text-decoration:none;font-size:14px;padding:10px}
-#arrival span{color:#e2e9ed;letter-spacing:.05em}
+#arrival{position:fixed;inset:0;z-index:10000;background:linear-gradient(transparent 48%,#292125b8),#eee3cf url(/stills/CHAPTER_STILL.webp) center/cover;color:#fff3dc;font:16px Georgia,serif;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:10px;padding:0 5vw 6svh;text-align:center;text-shadow:0 1px 5px #352117}
+#arrival a{color:#fff3dc;text-decoration:none;font-size:14px;padding:10px}
+#arrival span{color:#fff3dc;letter-spacing:.05em}
 @media(prefers-reduced-motion:no-preference){#arrival img{animation:turn 2.2s ease-in-out infinite}@keyframes turn{0%,35%{transform:rotate(0)}85%,100%{transform:rotate(180deg)}}}
 </style>
 <script>

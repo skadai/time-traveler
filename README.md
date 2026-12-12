@@ -10,6 +10,12 @@
 
 两个入口使用独立的 Vite 页面，共用 Three.js、触控和语言设置。目录素材取自项目的六张概念画和三十张游戏截图。默认中文，可切换英文。桌面端用 WASD 或方向键及空格，骑马时 E 伸手。移动端用左侧摇杆和右侧动作键。暂停后可返回选章页。目录不会提前加载游戏引擎和全部录音。
 
+## 第一章
+
+在坡顶前按空格或点跳跃，腾空后连按方向键或拨动摇杆。↑↑ 展翅，↓↓ 抱膝，←→ 交叉，→→ 侧翻，↑↓ 双周空翻，←↑ 偏轴螺旋。每次腾空只能选一种连招。长坡还可以在翻滚后再按跳跃接转体。滑行速度上限为 45 公里/时，平地连续蹬地约 9 秒。
+
+靠近风雪中的奥茨即可得到指路提示。岔路方向每局随机，选错后继续滑到黑帐篷，搜索耗尽剩余时间。结局中的「幕后故事」可查看 12 张照片和文献，支持键盘、滑动翻页与点按放大。图片来自 Scott-1912.zip，原始出处见 public/scott/sources.txt。相册中标明了游戏虚构的部分。
+
 ## 本地运行
 
 使用 Node.js 24 或更高版本与 npm。在项目根目录依次运行以下命令。
@@ -24,7 +30,7 @@ npm run preview
 
 ## 发布
 
-本项目使用官方 cf CLI 1.0.0-beta.12 与对应的 Build Output v0。构建包由锁文件固定，无 Wrangler 依赖。升级 cf 时请同步升级 @cloudflare/config 和 @cloudflare/build-output-utils，并先做预检。部署到 cloudflare.config.ts 中的独立静态资源 Worker。未设置自定义域名。
+本项目使用官方 cf CLI 1.0.0-beta.12 与对应的 Build Output v0。构建包由锁文件固定，无 Wrangler 依赖。升级 cf 时请同步升级 @cloudflare/config 和 @cloudflare/build-output-utils，并先做预检。部署到 cloudflare.config.ts 中的独立静态资源 Worker。自定义域名为 <https://time-traveler.chengshu.space/>。
 
 ```sh
 npm run build
@@ -37,5 +43,5 @@ cf deploy --prebuilt
 ## 增加章节
 
 1. 在 chapters.json 中添加唯一的英文路径 id、年份 year、中文和英文的地点 place、标题 title、简介 story，以及图片数量 frames。
-2. 增加同名目录及 index.html，引用该章入口脚本。放入至少两张 public/stills/{id}-{序号}.webp，序号从 0 开始。第 0 张为主画面。
+2. 增加同名目录及 index.html，引用该章入口脚本。放入至少两张 public/stills/{id}-{序号}.webp，序号从 0 开始。第 0 张为主画面。其余图片可在 public/frames 下提供同名 244 像素宽缩略图，缺省时使用原图。
 3. 在章节主页与暂停菜单提供 /#{id} 链接。构建会自动加入选章列表、球面和多页入口。运行 npm test 和 npm run build，检查两个方向的触控、键盘、返回路径与陌生路径 404。

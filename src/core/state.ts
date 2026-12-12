@@ -21,7 +21,7 @@ export interface Snapshot {
   warmth: number // 0..100
   supplies: number // 0..100
   progress: number // 0..1
-  failure?: 'time' | 'cold' | 'supplies' | 'crevasse'
+  failure?: 'lost' | 'time' | 'cold' | 'supplies' | 'crevasse'
   stillSeconds: number // time spent (almost) stopped
   flags: Flags
   inventory: Record<PackItemId, PackSlot>
@@ -39,7 +39,7 @@ export interface GameEvents {
   arrive: Record<string, never>
   deliver: Record<string, never>
   start: Record<string, never>
-  end: { reason: 'time' | 'cold' | 'supplies' | 'crevasse' | 'delivered' }
+  end: { reason: 'lost' | 'time' | 'cold' | 'supplies' | 'crevasse' | 'delivered' }
 }
 
 type Handler<T> = (payload: T) => void
@@ -86,7 +86,11 @@ export class GameState {
     }
   }
 
+  // Reserve the last second of a mistaken route for the search at the empty camp.
+  emptyCamp = false
+
   reset() {
+    this.emptyCamp = false
     this.snapshot = GameState.initial()
   }
 
@@ -125,6 +129,7 @@ export class GameState {
   private checkFailure() {
     const s = this.snapshot
     if (s.phase !== 'playing') return
+    if (this.emptyCamp && s.timeLeft < 1) s.timeLeft = 1
     if (s.failure === 'crevasse') this.emit('end', { reason: 'crevasse' })
     else if (s.timeLeft <= 0) this.emit('end', { reason: 'time' })
     else if (s.warmth <= 0) this.emit('end', { reason: 'cold' })

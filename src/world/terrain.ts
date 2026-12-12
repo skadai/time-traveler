@@ -54,7 +54,7 @@ export function addCourse(scene: Scene, camera: PerspectiveCamera) {
     }
     for (let start=cuts[i-1]; start<cuts[i]; start+=128) {
       const size = Math.min(128, cuts[i]-start)
-      scene.add(new Mesh(snowPatch(0, start+size/2, 384, size, 64, Math.ceil(size/4)), snow))
+      scene.add(new Mesh(snowPatch(0, start+size/2, 384, size, 64, Math.ceil(size/1.5)), snow))
     }
   }
   sculptPlain(scene)

@@ -6,7 +6,7 @@ import { LENGTH } from '../world/course'
 import type { PackItemId, Snapshot } from '../core/state'
 import type { StoryUI } from '../story/director'
 import type { Mixer } from '../audio/mixer'
-import { ARCHIVE_ENTRIES } from '../story/archive'
+import { openAlbum } from './album'
 import { CREVASSE_ENDING, ENDINGS, ENDING_FATES, HISTORICAL_NOTE, type EndingId, type Line } from '../story/script'
 
 const CSS = `
@@ -371,6 +371,7 @@ export class Overlay implements StoryUI {
     this.els.toast.textContent = ''
     this.result = { id, watch, failure, supplies, timeLeft }
     const reason = failure && {
+      lost:t('The wrong trail · Time expired','误入旧营地 · 时间耗尽'),
       time: t('Time ran out before you reached the tent.', '时间耗尽，未能赶到帐篷。'),
       cold: t('Warmth reached zero in the blizzard.', '严寒耗尽了体温，未能抵达帐篷。'),
       supplies: t('All supplies were lost along the trail.', '沿途补给耗尽，无法支撑救援。'),
@@ -378,7 +379,7 @@ export class Overlay implements StoryUI {
     }[failure]
     this.stopLines()
     const isCrevasse = failure === 'crevasse'
-    const e = isCrevasse ? CREVASSE_ENDING : ENDINGS[id]
+    const e = failure==='lost'?{title:{zh:'黑帐篷里没有人',en:'The Empty Black Tent'},body:{zh:'你拂去门帘上的积雪，看见了挪威国旗。这是阿蒙森一行留下的空帐篷。你再回头时，来路已经被雪掩埋，救援时间耗尽。',en:'You brush snow from the flap. The Norwegian flag marks Amundsen’s abandoned tent. As you turn back, the trail vanishes and time runs out.'}}:isCrevasse ? CREVASSE_ENDING : ENDINGS[id]
     const fate = ENDING_FATES[id]
     const inscription = t('On the back of the pocket watch are the words “Waterloo, 1815.”','怀表背面刻着一行小字：“WATERLOO · 1815”。')
 
@@ -394,20 +395,6 @@ export class Overlay implements StoryUI {
       )
       .join('')
 
-    const archiveHtml = ARCHIVE_ENTRIES.map(
-      (entry) => `<article class="dossier">
-        <div class="frame">${entry.photoSrc
-          ? `<img src="${entry.photoSrc}" alt="${entry.name[language]}">`
-          : `<span>1912<br>${entry.id.toUpperCase()}</span>`}</div>
-        <div>
-          <div class="d-name">${entry.name[language]} <small style="font-weight:400;opacity:.7">(${entry.dates})</small></div>
-          <div class="d-role">${entry.role[language]}</div>
-          <p class="d-quote">${entry.quote[language]}</p>
-          <p class="d-bio">${entry.bio[language]}</p>
-        </div>
-      </article>`,
-    ).join('')
-
     const supPct = Math.round(supplies ?? this.lastSnapshot?.supplies ?? 0)
     const timeStr = fmtTime(Math.ceil(timeLeft ?? this.lastSnapshot?.timeLeft ?? 0))
 
@@ -416,7 +403,7 @@ export class Overlay implements StoryUI {
       <div class="top-row">
         <span class="kicker">${t('Chapter I · Rescue Outcome', '第一章 · 救援结局')}</span>
         <div style="display:flex;gap:8px;align-items:center">
-          <button class="replay" type="button" data-clip="${id}">${t('Narrate ending', '朗读结局')}</button>
+          <button ${failure==="lost"?"hidden":""} class="replay" type="button" data-clip="${id}">${t('Narrate ending', '朗读结局')}</button>
           <button type="button" class="change-lang" data-lang="${t('zh','en')}" lang="${t('zh-CN','en')}">${t('中文','English')}</button>
         </div>
       </div>
@@ -431,15 +418,11 @@ export class Overlay implements StoryUI {
       </div>
       <div class="roster">${rosterHtml}</div>
       ${watch ? `<div class="watch-note"><button class="replay" type="button" data-clip="inscription" style="margin-right:8px">${t('Pocket watch', '神秘怀表')}</button>${inscription}</div>` : ''}
-      <section class="archive-section">
-        <div class="archive-hd">
-          <span class="kicker">${t('1912 Terra Nova · Historical Archive', '1912 真实历史档案 · 特拉诺瓦探险队')}</span>
-          <button class="replay" type="button" data-clip="history">${t('Listen to record', '收听史实')}</button>
-        </div>
-        <p class="archive-lead">${HISTORICAL_NOTE[language]}</p>
-        <div class="archive-grid">${archiveHtml}</div>
-      </section>
-      <div class="actions"><button class="retry" type="button">${t('Try again','重新出发')}</button></div>`
+      <div class="actions"><button class="retry" type="button">${t('Try again','重新出发')}</button>
+        <button class="album" type="button">${t('Behind the story · 12 slides','幕后故事 · 12 张')}</button>
+        <button class="replay" type="button" data-clip="history">${t('Listen to history','收听史实')}</button>
+        <a href="/#ski">${t('Chapters','章节')}</a></div>`
+    card.querySelector<HTMLButtonElement>('.album')!.onclick=()=>{this.stopLines();highlight();openAlbum()}
     card.querySelector('.retry')!.addEventListener('click', () => this.onRetry?.())
     card.scrollTop = 0
     this.els.end.style.display = 'flex'
@@ -462,8 +445,8 @@ export class Overlay implements StoryUI {
         highlight()
       } else narrate([button.dataset.clip!])
     }
-    const sequence = [id, 'history', ...(watch ? ['inscription'] : [])]
-    narrate(sequence.slice(Math.max(0, sequence.indexOf(startAt))))
+    const sequence = [id, ...(watch ? ['inscription'] : [])]
+    if(failure!=="lost")narrate(sequence.slice(Math.max(0, sequence.indexOf(startAt))))
   }
 
   hideEnding() {

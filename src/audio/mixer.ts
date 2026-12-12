@@ -1,3 +1,4 @@
+import {recording} from '../audio/recording'
 // Recorded speech over a procedural soundscape: wind, ski hiss, breathing and impact thuds,
 // driven by speed, wind strength, whiteout and warmth (docs/gdd.md §9 sound rhythm).
 // The AudioContext is created on the first user gesture (story.start()).
@@ -31,7 +32,7 @@ function noiseBuffer(ctx: AudioContext, seconds = 2) {
   return buf
 }
 
-const recordings = import.meta.glob<string>('./lines/*/*.mp3', { eager: true, query: '?inline', import: 'default' })
+const recordings = import.meta.glob<string>('./lines/*/*.mp3', { eager: true, query: '?url', import: 'default' })
 
 export class Mixer {
   private ambience!: GainNode
@@ -60,8 +61,7 @@ export class Mixer {
     const url = recordings['./lines/' + language + '/' + key + '.mp3']
     if (ctx && url) {
       try {
-        const bytes = await (await fetch(url)).arrayBuffer()
-        const clip = await ctx.decodeAudioData(bytes)
+        const clip = await recording(ctx,url)
         if (id !== this.cueId) return
         const voice = this.voice = ctx.createBufferSource()
         voice.buffer = clip

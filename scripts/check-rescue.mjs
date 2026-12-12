@@ -91,7 +91,7 @@ try {
     const avg=LENGTH*3.6/elapsed
     console.log({push,seconds:elapsed.toFixed(1),average:avg.toFixed(1),peak:(peak*3.6).toFixed(1)})
     assert.equal(s.distance,LENGTH)
-    assert(peak<=maxSpeed && maxSpeed*3.6<46)
+    assert(peak<=maxSpeed && maxSpeed*3.6===45)
     assert.equal(exhausted,push)
     if (push) assert(peak*3.6>40)
     else assert(avg>=28 && avg<32 && elapsed<=205)

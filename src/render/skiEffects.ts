@@ -734,10 +734,10 @@ export class SkiEffectsSystem {
 
     // Dynamic high-speed FOV widening (respects #fov slider base & #motion toggle)
     if (effectsEnabled && dt > 0) {
-      const speedNorm = Math.max(0, Math.min(1, (this.smoothedSpeed - 10.5) / 10.5))
+      const speedNorm = Math.max(0, Math.min(1, (this.smoothedSpeed - 5.8) / 6.8))
       const smoothSpeed = speedNorm * speedNorm * (3 - 2 * speedNorm)
       const targetOffset = motionComfort
-        ? smoothSpeed * 7.5 + this.nearMissPulse * 2.4 - this.landDipPulse * 1.1
+        ? smoothSpeed * 9.5 + this.nearMissPulse * 2.4 - this.landDipPulse * 1.1
         : 0
 
       this.fovOffset += (targetOffset - this.fovOffset) * (1 - Math.exp(-dt * 5.2))
@@ -755,10 +755,10 @@ export class SkiEffectsSystem {
     }
 
     // Crisp comic speed-line intensity
-    const lineSpeedNorm = Math.max(0, Math.min(1, (this.smoothedSpeed - 11.8) / 9.2))
+    const lineSpeedNorm = Math.max(0, Math.min(1, (this.smoothedSpeed - 8.3) / 5.4))
     const lineCurve = lineSpeedNorm * lineSpeedNorm * (3 - 2 * lineSpeedNorm)
     const speedLineIntensity =
-      effectsEnabled && motionComfort && (this.smoothedSpeed > 11.2 || this.nearMissPulse > 0.02)
+      effectsEnabled && motionComfort && (this.smoothedSpeed > 8.3 || this.nearMissPulse > 0.02)
         ? Math.min(1, lineCurve * 0.84 + this.nearMissPulse * 0.45)
         : 0
 

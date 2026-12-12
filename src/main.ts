@@ -1,3 +1,6 @@
+import {TrailChoice, forkAt, forkScenery, steerTrail, chooseTrail} from './world/fork'
+import {direction, label, recordDirection, stickDirection} from './player/aerial'
+import {introSnow} from './world/intro-snow'
 import { language, restoreLanguage, t } from './core/language'
 import { bindLanguage, translateMenu, translatePage } from './ui/language'
 import { addNavigation, navigationSolids } from './world/navigation'
@@ -37,6 +40,8 @@ function launch() {
   scene.add(skier.root)
   const wildlife = createWildlife(scene)
   const landmarks = createLandmarks(scene)
+  const trail=new TrailChoice(), blackTent=forkScenery(scene), snow=introSnow(scene)
+  let lastStick='',searchTime=0,searchStart=0,pan=0
   let lastPrompt: string | null = null
   const closePass = createClosePassJudge()
   const state = startRun()
@@ -45,7 +50,7 @@ function launch() {
   story.deferDeliveryEnd(true)
   const preferences = setupSettings(camera, story.audio, pipeline)
   story.ui.setHudVisible(false)
-  type Mode = 'ready' | 'running' | 'paused' | 'delivering' | 'finished'
+  type Mode = 'fork' | 'search' | 'ready' | 'running' | 'paused' | 'delivering' | 'finished'
   let mode: Mode = 'ready'
   const keys = new Set<string>()
   let jump = false
@@ -71,7 +76,7 @@ function launch() {
     ski:true, jump:()=>{jump=true},pause:paused=>setMode(paused?'paused':'running'),
     pages:bag=>{
       if(!bag)return [
-        {title:t('On the trail','滑行要领'),body:t('Steer with the left thumb. Push up for speed and pull down to brake. Tap Jump at the lip. Tap again at the peak of a long jump to spin.','左拇指左右转向，上推加速，下拉减速。在坡顶点跳跃，长坡腾空到最高点时再点一次转体。')},
+        {title:t('On the trail','滑行要领'),body:t('Steer with the left thumb. Push up for speed and pull down to brake. Tap Jump at the lip. In the air try ↑↑, ↓↓, ←→, →→, ↑↓ or ←↑ on the stick or keys.','左拇指左右转向，上推加速，下拉减速。在坡顶点跳跃，腾空后拨摇杆或按方向键，试试 ↑↑ 展翅、↓↓ 抱膝、←→ 交叉、→→ 侧翻、↑↓ 双周、←↑ 螺旋。')},
         ...ARCHIVE_ENTRIES.map(e=>({title:e.name[language],body:e.role[language]+' · '+e.bio[language]}))
       ]
       const s=story.state.snapshot
@@ -179,6 +184,7 @@ function launch() {
     wildlife.reset()
     delivery.reset()
     landmarks.reset()
+    trail.reset();blackTent.visible=false;landmarks.tent.visible=true;lastStick='';searchTime=searchStart=0
     closePass.reset()
     lastPrompt = null
     calmStormTimer = 0
@@ -195,7 +201,7 @@ function launch() {
     delivery.start(preferences.motion, () => story.ui.showLines(DIALOGUE['arrive.tentFlap']), () => story.finishDelivery(), rescued)
   })
   story.state.on('end', () => setMode('finished'))
-  if (import.meta.env.DEV) Object.assign(window, { __game: { ski: state, story } }) // test hook, dev only
+  if (import.meta.env.DEV) Object.assign(window, { __game: { ski: state, story, trail, blackTent, landmarks } }) // test hook, dev only
   // dev only: ?shot=<name> freezes the camera at a concept-art pose (src/dev/shots.ts)
   const shot = import.meta.env.DEV ? requestedShot() : undefined
   if (shot) {
@@ -205,6 +211,7 @@ function launch() {
   }
   window.addEventListener('keydown', e => {
     if (mode === 'running' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if(direction[e.code])recordDirection(state,direction[e.code])
       if (e.code === 'KeyV') { viewButton.click(); return }
       if (e.code === 'Digit1') { usePackItem('photo'); return }
       if (e.code === 'Digit2') { usePackItem('fuel'); return }
@@ -242,6 +249,14 @@ function launch() {
     const frameTime = previous && !document.hidden ? Math.min(0.25, (time - previous) / 1000) : 0
     const dt = Math.min(0.05, frameTime)
     previous = time
+    if(mode==='search'){
+      // The empty camp is a separate ending. Never let the normal tent trigger run.
+      searchTime=Math.min(4,searchTime+frameTime)
+      const s=story.state.snapshot
+      s.timeLeft=Math.max(0,searchStart*(1-searchTime/4))
+      story.ui.update(s)
+      if(searchTime>=4)story.state.emit('end',{reason:'lost'})
+    }
     const env = environmentAt(state.distance / LENGTH)
     if (mode === 'running' && !shot) {
       if (calmStormTimer > 0) calmStormTimer = Math.max(0, calmStormTimer - dt)
@@ -256,6 +271,9 @@ function launch() {
     const crosswind = env.windStrength * stormScale * Math.sin(state.distance / 52)
     if (mode === 'running' && !shot) {
       const encounter = landmarks.update({ distance: state.distance, x: state.x, dt }, id => story.director.collect(id))
+      if(trail.meet(state.distance,state.x,landmarks.walker)) story.ui.toast(trail.instruction())
+      if(trail.clue&&state.distance<1152)encounter.prompt=trail.instruction()
+      else if(!trail.clue&&state.distance>1088&&state.distance<1122)encounter.prompt=t('Approach the traveller on the left','靠近左侧旅人，寻找线索')
       if (encounter.prompt !== lastPrompt) {
         lastPrompt = encounter.prompt
         story.ui.showPrompt(lastPrompt)
@@ -268,10 +286,24 @@ function launch() {
       } else accumulator += frameTime
       const keyboardSteer = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'))
       const steer = keyboardSteer || thumbs.axis.x || touch.state.steer
+      const stick=stickDirection(thumbs.axis.x,thumbs.axis.push,thumbs.axis.brake)
+      if(stick!==lastStick)recordDirection(state,stick)
+      lastStick=stick
       wildlife.update(state.distance, state.x, dt)
       while (accumulator >= step && story.state.snapshot.phase === 'playing') {
         const wasAirborne = state.altitude > 0
         const event = advance(state, { steer, push: keys.has('KeyW') || keys.has('ArrowUp') || touch.state.push || thumbs.axis.push || rationSprintTimer > 0, brake: keys.has('KeyS') || keys.has('ArrowDown') || touch.state.brake || thumbs.axis.brake, jump }, step, crosswind)
+        if(!trail.chosen && state.distance>=forkAt){
+          setMode('fork')
+          chooseTrail(trail,side=>{
+            trail.chosen=side
+            story.state.emptyCamp=trail.lost
+            blackTent.visible=trail.lost;landmarks.tent.visible=!trail.lost
+            setMode('running')
+          })
+          break
+        }
+        if(trail.chosen)steerTrail(state,trail.chosen)
         if (!event) {
           deflectFromProps(state, navigationSolids)
           deflectFromProps(state, landmarks.solids)
@@ -286,11 +318,11 @@ function launch() {
           const type = wasAirborne ? 'ski:land' : 'ski:takeoff'
           window.dispatchEvent(new CustomEvent(type, { detail: { speed: state.speed, ramp: state.rampFlight } }))
         }
-        if (wasAirborne && !state.altitude && state.flipTime && !event && story.state.snapshot.phase === 'playing') {
-          const combo = state.twistTime > 0
+        if (wasAirborne && !state.altitude && (state.flipTime||state.shape) && !event && story.state.snapshot.phase === 'playing') {
+          const combo = state.twistTime > 0 || !!state.shape
           story.state.emit('cleanFlip', { combo })
           const bonus = combo ? RULES.comboBonus : RULES.flipBonus
-          story.ui.toast((combo ? t('Flip + 360°', '翻滚接转体') : t('Clean flip', '翻滚落地')) + '  +' + bonus + t(' s',' 秒'))
+          story.ui.toast((state.shape?label(state.shape):combo ? t('Flip + 360°', '翻滚接转体') : t('Clean flip', '翻滚落地')) + '  +' + bonus + t(' s',' 秒'))
         }
         if (event) {
           window.dispatchEvent(new CustomEvent('ski:impact', { detail: event }))
@@ -325,12 +357,19 @@ function launch() {
       }
       const braking = keys.has('KeyS') || keys.has('ArrowDown') || touch.state.brake || thumbs.axis.brake
       story.audio.setCarve(Math.abs(steer) * 0.85 + (braking ? 0.7 : 0))
-      story.update(frameTime, state.distance / LENGTH, state.speed, state.altitude > 0.03)
+      if(trail.lost&&state.distance>=LENGTH&&story.state.snapshot.phase==='playing'){
+        searchStart=story.state.snapshot.timeLeft
+        story.state.snapshot.progress=1;state.speed=0;state.x=0;state.altitude=0
+        setMode('search')
+        story.ui.setHudVisible(true)
+        story.ui.stopLines()
+        story.ui.showPrompt(t('An empty black tent. You search the snow…','黑帐篷里空无一人。你在雪中寻找足迹……'))
+      }else if(document.body.dataset.mode==='running')story.update(frameTime, state.distance / LENGTH, state.speed, state.altitude > 0.03)
     }
     const progress = state.distance / LENGTH
     const currentAct = actAt(progress)
     const isBraking = mode === 'running' && (keys.has('KeyS') || keys.has('ArrowDown') || touch.state.brake || thumbs.axis.brake)
-    const follow = preferences.thirdPerson && !shot && (mode === 'running' || mode === 'paused' || mode === 'ready')
+    const follow = preferences.thirdPerson && !shot && (mode === 'running' || mode === 'paused' || mode === 'fork' || mode === 'ready')
     skiTips.visible = !follow && mode !== 'delivering'
     skier.root.visible = follow
     if (follow) {
@@ -343,6 +382,23 @@ function launch() {
       const lean = preferences.motion ? state.sideways : 0
       camera.rotation.set(shot?.pitch ?? -0.09, (shot?.yaw ?? -(centerAt(state.distance + 1) - centerAt(state.distance))) - lean * 0.009, -lean * 0.004 + slip*.19, 'YXZ')
     }
+    const inIntro=!byId('prologue').hidden
+    if(inIntro){
+      pan+=dt
+      const x=centerAt(0)-2.1+Math.min(1.7,pan*.14)
+      const h=elevation(x,0)
+      camera.position.set(x+1.8,h+2.4,5.4-Math.min(3.8,pan*.26))
+      camera.lookAt(-2.4+pan*.1,h+1,-8)
+      skier.root.visible=skiTips.visible=false
+    }else if(mode==='search'||(mode==='finished'&&trail.lost&&searchTime>0)){
+      const x=centerAt(LENGTH),h=elevation(x,LENGTH)
+      camera.position.set(x+1.8-searchTime*.32,h+1.7,-LENGTH+3.6-searchTime*.48)
+      camera.lookAt(x,h+1.96,-LENGTH-5)
+      skier.root.visible=skiTips.visible=false
+    }else if(!follow){
+      camera.rotation.x+=Math.atan2(elevation(centerAt(state.distance+12),state.distance+12,false)-elevation(centerAt(state.distance),state.distance,false),12)*.85
+    }
+    snow(inIntro||mode==='search',camera,dt)
     const signal = isBraking ? t('Braking','减速') : state.exhausted ? t('Recovering','恢复体力')
       : state.drive > .3 ? t('Power stride','蹬地加速') : state.surface === 'powder' ? t('Deep snow','深雪')
       : state.surface === 'crate' || state.surface === 'ridge' ? t('Impact','碰撞') : ''
@@ -357,7 +413,7 @@ function launch() {
     updateFlags(mode === 'running' && !shot ? dt : 0, state.distance)
     wind.set(state.wind, 0, 0)
     if (delivery.render(frameTime, renderer)) return
-    pipeline.render(scene, { dt: mode === 'running' || mode === 'ready' ? dt : 0, camera, progress, actIndex: currentAct.index, windVec: wind,
+    pipeline.render(scene, { dt: mode === 'running' || mode === 'search' || mode === 'ready' ? dt : 0, camera, progress, actIndex: currentAct.index, windVec: wind,
       whiteout: effectiveWhiteout, speed: state.speed, lateralVel: state.sideways, altitude: state.altitude,
       sprayOrigin: follow ? skier.sprayOrigin : undefined, braking: isBraking, surface: state.surface, motionComfort: preferences.motion })
   })

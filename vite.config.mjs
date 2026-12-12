@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import { defineConfig } from 'vite'
 import chapters from './chapters.json' with {type:'json'}
 const loading=readFileSync('src/arrival.html','utf8')
@@ -7,6 +7,7 @@ const nav = chapters.map(({id,title,year},i)=>
 ).join('')
 export default defineConfig({
   appType:'mpa',
-  plugins:[{name:'chapter-links',transformIndexHtml:html=>html.replace('<!--chapters-->',nav).replace('<!--arrival-->',loading)}],
-  build:{target:'esnext',rollupOptions:{input:['index.html',...chapters.map(c=>c.id+'/index.html')]}}
+  define:{'import.meta.env.VITE_PREVIEWS':JSON.stringify(readdirSync('public/frames').join(','))},
+  plugins:[{name:'chapter-links',transformIndexHtml:(html,ctx)=>html.replace('<!--chapters-->',nav).replace('<!--arrival-->',loading.replace('CHAPTER_STILL',ctx.path.includes('/pardon/')?'pardon-0':'polar'))}],
+  build:{target:'esnext',assetsInlineLimit:0,rollupOptions:{input:['index.html',...chapters.map(c=>c.id+'/index.html')]}}
 })

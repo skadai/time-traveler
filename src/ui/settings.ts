@@ -18,7 +18,7 @@ export function setupSettings(camera: PerspectiveCamera, audio: Mixer, pipeline:
   let saved: Record<string, unknown> = {}
   try { saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {} } catch { /* file previews can disable storage */ }
   const values = {
-    thirdPerson: saved.thirdPerson === true,
+    thirdPerson: saved.thirdPerson !== false,
     quality: isQuality(saved.quality) ? saved.quality : pipeline.getQuality(),
     motion: typeof saved.motion === 'boolean' ? saved.motion : !matchMedia('(prefers-reduced-motion: reduce)').matches,
     fov: inRange(saved.fov, 55, 95, camera.fov),

@@ -221,7 +221,7 @@ interface CairnApex {
 function addCairns(scene: Scene): CairnApex[] {
   const distances: number[] = []
   for (let d = 37; d < LENGTH - 12;) {
-    if (rifts.every(f => Math.abs(d - f.distance) > 16)) distances.push(d)
+    if ((d<1282||d>1374) && rifts.every(f => Math.abs(d - f.distance) > 16)) distances.push(d)
     const spacing = d < stormStart ? 56 : d < whiteoutStart ? 25 : 14
     d += spacing * (1 + .17 * Math.sin(d * .27))
   }
@@ -444,7 +444,7 @@ interface FlagActor {
 export function addNavigation(scene: Scene) {
   navigationSolids.length = 0
   const cairnStakes = addCairns(scene)
-  scene.add(sledgeTracks(0, LENGTH, routeOffset, true))
+  scene.add(sledgeTracks(0,1294,routeOffset,true),sledgeTracks(1370,LENGTH,routeOffset,true))
 
   const bambooMat = new MeshStandardMaterial({ color: 0x8b6240, flatShading: true, roughness: 0.92 })
   const lashingMat = new MeshStandardMaterial({ color: 0x473a35, flatShading: true, roughness: 0.95 })

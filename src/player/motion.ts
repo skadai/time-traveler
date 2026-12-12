@@ -1,3 +1,4 @@
+import { label, type Shape } from './aerial'
 import { t } from '../core/language'
 import { ramps, halfWidth } from '../world/ramps'
 import { EDGE, LENGTH, centerAt, elevation, features, iceOffset, riftSection, stormStart, whiteoutStart, type Feature } from '../world/course'
@@ -12,6 +13,10 @@ export interface SkiState {
   queuedLip: number
   flipTime: number
   bigAir: boolean
+  sequence: string
+  shape: Shape | null
+  shapeTime: number
+  sign: number
   twistTime: number
   drive: number
   energy: number
@@ -27,7 +32,7 @@ export interface SkiState {
 }
 
 export function startRun(): SkiState {
-  return { x: 0, distance: 0, speed: 0, sideways: 0, rampFlight: false, queuedLip: -1, flipTime: 0, bigAir: false, twistTime: 0, drive: 0, energy: 1, exhausted: false, stride: 0, altitude: 0, lift: 0, wind: 0, surface: 'snow', knockback: 0, recovery: 0 }
+  return { x: 0, distance: 0, speed: 0, sideways: 0, rampFlight: false, queuedLip: -1, flipTime: 0, bigAir: false, twistTime: 0, sequence:'', shape:null, shapeTime:0, sign:1, drive: 0, energy: 1, exhausted: false, stride: 0, altitude: 0, lift: 0, wind: 0, surface: 'snow', knockback: 0, recovery: 0 }
 }
 
 export type MotionEvent = 'lightHit' | 'heavyHit' | 'crevasseFall' | 'iceFall' | 'badLanding'
@@ -35,7 +40,7 @@ export type MotionEvent = 'lightHit' | 'heavyHit' | 'crevasseFall' | 'iceFall' |
 export const flipDuration = .92
 export const twistDuration = .76
 export const minLaunchSpeed = 6.2
-export const maxSpeed = 12.6
+export const maxSpeed = 45 / 3.6
 export const comboOpen = .35
 export function safeTwist(s: SkiState) {
   return s.altitude + s.lift * twistDuration - 6 * twistDuration**2 > .12
@@ -70,7 +75,9 @@ export function advance(s: SkiState, input: SkiInput, dt: number, wind: number):
   })
   const grounded = s.altitude <= 0
   s.surface = grounded && feature ? feature.kind : 'snow'
+  if(!grounded && s.shape)s.shapeTime+=dt
   if (grounded) {
+    s.shape=null; s.shapeTime=0; s.sequence=''
     const lip = ramps.find(r => Math.abs(s.x - r.lane) < halfWidth - .8
       && s.distance >= r.distance - trickWindow && s.distance <= r.distance)
     // Reserve an on-slope jump for the lip. Never turn a normal hop into a flip.
@@ -86,8 +93,8 @@ export function advance(s: SkiState, input: SkiInput, dt: number, wind: number):
     } else if (input.jump && s.queuedLip < 0) s.lift = 5.65
   } else if (s.flipTime > 0) {
     s.flipTime += dt
-    if (s.twistTime || (s.bigAir && input.jump && s.flipTime >= comboOpen)) s.twistTime += dt
-  } else if (s.rampFlight && input.jump && s.lift > 4.7) {
+    if (s.twistTime || (s.bigAir && !s.shape && input.jump && s.flipTime >= comboOpen)) s.twistTime += dt
+  } else if (s.rampFlight && !s.shape && input.jump && s.lift > 4.7) {
     s.flipTime = dt
     s.lift = s.bigAir ? 10.2 : 7.5
   }
@@ -96,13 +103,13 @@ export function advance(s: SkiState, input: SkiInput, dt: number, wind: number):
   const slope = elevation(xx, s.distance) - elevation(xx, s.distance + 1)
   const drift = Math.max(0, Math.abs(s.x) - 9.5)
   const pushing = grounded && input.push && !input.brake && !s.exhausted
-  s.energy = Math.max(0, Math.min(1, s.energy + dt * (pushing ? -1/3 : 1/7)))
+  s.energy = Math.max(0, Math.min(1, s.energy + dt * (pushing ? -1/9 : 1/5)))
   if (s.energy <= 0) s.exhausted = true
-  if (s.energy >= 1) s.exhausted = false
+  if (s.energy >= .65) s.exhausted = false
   s.drive += ((pushing ? 1 : 0) - s.drive) * (1 - Math.exp(-dt * 9))
   const cruise = drift ? 8.5 - 2.2*drift : s.surface === 'powder' ? 5.1 : 8.45
   const stormLimit = s.distance >= whiteoutStart - 18 ? 9 : s.distance >= stormStart ? 11 : maxSpeed
-  const target = input.brake ? 3 : Math.min(stormLimit, cruise + 8*slope + 3.5*s.drive)
+  const target = input.brake ? 3 : Math.min(stormLimit, cruise + (slope>0?10:5)*slope + 3.5*s.drive)
   // Momentum carries through the jump. Steering and braking take full effect on snow.
   if (grounded) {
     const adjustment = Math.min((input.brake ? 9 : pushing ? 7 : 4.5) * dt, Math.abs(target - s.speed))
@@ -164,6 +171,8 @@ export function advance(s: SkiState, input: SkiInput, dt: number, wind: number):
 
 export function actionHint(s: SkiState, touch: boolean) {
   if (s.recovery) return s.lastHit?.kind === 'ice' ? t('Slipped on ice','蓝冰滑倒') : t('Fall · Recovering','摔倒 · 重新起步')
+  if (s.shape) return s.sequence+'  '+label(s.shape)
+  if (s.sequence && s.altitude>0 && !s.twistTime) return s.sequence+' …'
   if (s.twistTime) return t('360° spin','空中转体 360°')
   if (s.bigAir && s.flipTime >= comboOpen) {
     if (!safeTwist(s)) return t('Land now · no spin','准备落地 · 勿再转体')
@@ -177,7 +186,7 @@ export function actionHint(s: SkiState, touch: boolean) {
   if (ramp) {
     const delta = ramp.lane - s.x
     if (Math.abs(delta) >= halfWidth - .8) return delta < 0 ? t('← Ramp','← 左侧跳台') : t('Ramp →','跳台在右 →')
-    if (ramp.runUp > 15 && ramp.distance - s.distance > trickWindow) return t('Long ramp · flip then spin','长坡 · 翻滚后可接转体')
+    if (ramp.runUp > 15 && ramp.distance - s.distance > trickWindow) return t('Air tricks · ← → / ↑ ↓ / → →','空中连招 · ← → / ↑ ↓ / → →')
     if (s.queuedLip >= 0) return t('Flip ready','准备翻滚')
     if (s.speed < minLaunchSpeed) return t('Release brake','松开减速再起跳')
     return ramp.distance - s.distance <= trickWindow ? t(jump + ' to flip!', jump + '翻滚！') : t(jump + ' at the lip', '到坡顶' + jump + '翻滚')

@@ -17,10 +17,20 @@ export function centerAt(distance: number) {
 }
 
 
+// Rounded, asymmetric bowls. The uphill shoulder feeds the next lip.
+export const bowls = [[112,177,217,12],[466,520,566,9],[596,626,652,6],[746,812,854,13],[1008,1050,1085,7],[1384,1448,1520,12]]
+export function relief(d:number){
+  for(const [start,bottom,end,drop] of bowls){
+    if(d<=start||d>=end)continue
+    const t=d<=bottom?(d-start)/(bottom-start):(end-d)/(end-bottom)
+    return -drop*t*t*(3-2*t)
+  }
+  return 0
+}
 export function elevation(x: number, distance: number, includeRamp = true) {
   const ramp = includeRamp && ramps.find(r => distance > r.distance - r.runUp && distance < r.distance + runOut)
   const lip = ramp ? lipHeight(distance - ramp.distance, x - centerAt(distance) - ramp.lane, ramp) : 0
-  return lip - 0.025 * distance + 1.6 * Math.sin(distance / 47) + 0.65 * Math.cos(distance / 17 + x / 19)
+  return relief(distance) + lip - 0.025 * distance + 1.6 * Math.sin(distance / 47) + 0.65 * Math.cos(distance / 17 + x / 19)
     + 0.24 * Math.sin(distance / 8 - x / 11) + 0.002 * Math.min(x * x, 600)
 }
 

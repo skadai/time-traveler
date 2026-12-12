@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createToonMaterial } from '../render/toon'
 import { ramps, halfWidth } from '../world/ramps'
 import { centerAt, elevation } from '../world/course'
+import { airTime, type Shape } from './aerial'
 import { flipDuration, twistDuration, minLaunchSpeed, iceRecovery, type SkiState } from './motion'
 
 const box = new BoxGeometry()
@@ -108,7 +109,7 @@ function makeSide(root: Group, torso: Group, side: number, skiShape: BufferGeome
   const basket = part(root, ring, leather, 0,0,0, .175,.175,.175)
   basket.rotation.x = Math.PI/2
   const bend = new Vector3(), axis = new Vector3()
-  return (turn: number, brake: number, kick: number, doublePole: number, tuck: number, flight: number, fall: number, drive: number) => {
+  return (turn: number, brake: number, kick: number, doublePole: number, tuck: number, flight: number, fall: number, drive: number, shape:Shape|null, pose:number) => {
     const stroke = side*kick
     const rear = Math.max(0, stroke)
     const heel = rear*rear
@@ -117,6 +118,20 @@ function makeSide(root: Group, torso: Group, side: number, skiShape: BufferGeome
     const tail = .182*heel
     ski.position.set(stance, .78*Math.sin(tail), .46*stroke + .086*rear - .103*inside + .17*side*fall)
     ski.rotation.set(-tail, side*(-drive*(.13+.14*rear) + .28*brake + .025*flight - .22*fall), -.38*turn)
+    if(shape==='star'){
+      ski.position.x+=side*.36*pose
+      ski.position.y+=.26*pose
+      ski.rotation.y-=side*.44*pose
+      ski.rotation.z+=side*.31*pose
+    }else if(shape==='cross'||shape==='cork'){
+      ski.rotation.y+=side*.64*pose
+      ski.position.y+=(side===1?.32:.16)*pose
+      ski.position.z+=side*.22*pose
+    }else if(shape==='rocket'||shape==='double'){
+      ski.position.y+=.31*pose
+      ski.position.z-=.3*pose
+      ski.rotation.x+=.33*pose
+    }
     boot.rotation.x = -.415*heel
     boot.updateMatrix()
     ski.updateMatrix()
@@ -138,6 +153,12 @@ function makeSide(root: Group, torso: Group, side: number, skiShape: BufferGeome
     elbow.set(side*(.362+.09*flight),.235+.085*push-.038*tuck,.098-.195*push+.011*tuck)
     mitten.position.set(side*(.411+.095*flight+.19*fall-.097*tuck),
       .156+.195*push+.206*tuck, -.19-.37*push+.14*flight-.052*tuck)
+    if(shape==='star'||shape==='barrel'){
+      elbow.x+=side*.08*pose;elbow.y+=.15*pose
+      mitten.position.x+=side*.26*pose;mitten.position.y+=.32*pose
+    }else if(shape==='rocket'||shape==='cross'){
+      elbow.y-=.14*pose;mitten.position.y-=.37*pose;mitten.position.z-=.12*pose
+    }
     if (fall && side > 0) {
       // Brace on the downhill hand rather than passing it through the ice.
       elbow.set(.362-.182*fall, .235+.445*fall, .098-.188*fall)
@@ -242,7 +263,10 @@ export function createSkier() {
     const preload = ramp && speed >= minLaunchSpeed ? Math.sin(Math.PI*(ramp.distance-distance)/5) : 0
     const fall = iceSlip(state)
     const rotation = Math.min(1, state.flipTime / flipDuration)
-    const spin = Math.PI*2 * (rotation - .62*Math.sin(rotation*Math.PI*2)/(Math.PI*2))
+    const u=Math.min(1,state.shapeTime/airTime)
+    const pose=Math.sin(Math.PI*u)*flight
+    const arc=u*u*(3-2*u)*Math.PI*2
+    const spin = (state.shape==='double'?arc*(state.flipTime?1:2):0)+Math.PI*2 * (rotation - .62*Math.sin(rotation*Math.PI*2)/(Math.PI*2))
     const curl = Math.sin(rotation * Math.PI)
     const absorb = MathUtils.clamp(grade*1.3 + .034*Math.sin(distance*.51), -.07, .075)
     const tuck = Math.min(1, .09 + (.42+absorb)*glide + .21*Math.abs(turn) + .29*braking + .34*press
@@ -256,6 +280,13 @@ export function createSkier() {
       root.position.z -= .74 * Math.sin(spin) * Math.cos(facing)
       root.position.x += .74 * Math.sin(spin) * Math.sin(facing)
     }
+    if(state.shape==='barrel'||state.shape==='cork'){
+      // Roll around the local hip joint so the boots do not orbit the snow.
+      const pivot=new Vector3(0,.74,0).applyQuaternion(root.quaternion)
+      root.rotateZ(state.sign*(state.shape==='barrel'?arc:pose*.93))
+      if(state.shape==='cork')root.rotateY(arc*state.sign)
+      root.position.add(pivot).sub(new Vector3(0,.74,0).applyQuaternion(root.quaternion))
+    }
     if (state.twistTime) {
       const u = Math.min(1, state.twistTime / twistDuration)
       root.rotateY(2*Math.PI*u*u*(3-2*u))
@@ -265,8 +296,8 @@ export function createSkier() {
     scarf.rotation.x = .14 + Math.sin(stride*2.3)*.125 + .22*flight
     scarf.rotation.y = .09*state.wind + .085*Math.sin(stride*1.7)
     torso.updateMatrix()
-    left(turn, braking, kick, doublePole, glide, flight, fall, drive)
-    right(turn, braking, kick, doublePole, glide, flight, fall, drive)
+    left(turn, braking, kick, doublePole, glide, flight, fall, drive, state.shape, pose)
+    right(turn, braking, kick, doublePole, glide, flight, fall, drive, state.shape, pose)
     root.updateMatrixWorld()
 
     // Frame the skier below the horizon, following only part of the jump arc.
@@ -277,7 +308,8 @@ export function createSkier() {
     const chaseD = distance - Math.cos(yaw)*back
     const cameraY = Math.max(y + 2.36 + altitude*.93, elevation(chaseX, chaseD) + 1.65)
     camera.position.set(chaseX, cameraY, -chaseD)
-    camera.rotation.set(-Math.atan2(1.24, back), -yaw + shoulder*.042, 0, 'YXZ')
+    const horizon = Math.atan2(elevation(centerAt(distance+13),distance+13,false)-elevation(x,distance,false),13)
+    camera.rotation.set(-Math.atan2(1.24, back)+horizon*.78, -yaw + shoulder*.042, 0, 'YXZ')
   }
 
   function reset() {

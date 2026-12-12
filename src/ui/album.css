@@ -1,0 +1,27 @@
+#scott-album{width:min(1040px,96vw);height:min(700px,93dvh);padding:0;color:#382d28;background:#f8f0dc;border:1px solid #906c4e;font:16px/1.72 'Songti SC',Georgia,serif}
+#scott-album::backdrop{background:#181e27ce}
+#scott-album .folio{height:100%;display:grid;grid-template-columns:58% 42%;grid-template-rows:minmax(0,1fr) auto}
+#scott-album .plate{background:#252931;grid-row:1/3;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);overflow:auto;padding:clamp(8px,2vw,25px)}
+#scott-album img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+#scott-album .plate.zoom{display:block}
+#scott-album .zoom img{width:max(880px,150%);height:auto;cursor:zoom-out}
+#scott-album section{align-self:center;max-height:100%;padding:clamp(14px,3.4vw,50px);overflow:auto}
+#scott-album h2{margin:12px 0;font-size:clamp(21px,2vw,29px);font-weight:600;line-height:1.28}
+#scott-album p{margin-bottom:16px}
+#scott-album :is(a,small){color:#874227;font-size:14px;letter-spacing:.045em}
+#scott-album nav{padding:12px;display:flex;gap:10px;align-items:center;justify-content:center;border-top:1px solid #80412255}
+#scott-album button,.tlfm-end button.album{border:0;border-radius:2px;color:#fff6df;background:#743b26;padding:9px 12px;font:15px/1.5 Georgia,'Songti SC',serif}
+#scott-album button{min-width:40px}
+#scott-album button:hover,.tlfm-end button.album:hover{background:#552917}
+.tlfm-end .actions{flex-wrap:wrap;align-items:center}
+.tlfm-end a{color:#77371b}
+@media(max-aspect-ratio:1/1){
+ #scott-album .folio{grid-template-columns:100%;grid-template-rows:48% minmax(0,1fr) auto}
+ #scott-album .plate{grid-row:1}
+}
+@media(max-height:510px){
+ #scott-album .folio{grid-template-columns:47% 53%}
+ #scott-album section{padding:10px 16px;font-size:14px}
+ #scott-album nav{padding:6px;gap:6px}
+ #scott-album h2,#scott-album p{margin:5px 0}
+}

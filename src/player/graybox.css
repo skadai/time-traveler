@@ -68,10 +68,10 @@ kbd { font: 600 .82rem ui-monospace, monospace }
 }
 body[data-mode="paused"] :is(.tlfm-sub, .tlfm-toast, .tlfm-prompt) { visibility: hidden }
 
-#prologue { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 8; margin: 0; padding: 8vw; display: grid; place-items: center; background: #202b39; color: #f5ecdb; text-align: center }
-#prologue .prologue-line { margin: 0; font: 500 clamp(22px, 3.9vw, 56px)/1.65 "Songti SC", "STSong", serif; animation: polar-card var(--card-duration, 2.4s) both }
-#prologue small { position: absolute; right: max(24px, 5vw); bottom: max(24px, 6vh); font: 14px/1.6 system-ui; color: #d7cbbb }
-@keyframes polar-card { 0%, 100% { opacity: 0 } 17%, 81% { opacity: 1 } }
+#prologue { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 8; margin: 0; padding: 8vw; display: grid; place-items: center; background:linear-gradient(transparent 51%,#162339a1 90%,#111827cc);color:#fff8df; text-align: center }
+#prologue .prologue-line { margin: 0; position:absolute;bottom:12%;left:7%;width:86%;text-shadow:0 2px 6px #122134;font: 500 clamp(17px, 2.1vw, 32px)/1.54 "Songti SC", "STSong", serif; animation: polar-card var(--card-duration, 2.4s) both }
+#prologue small { position: absolute; right: max(24px, 5vw); top: max(16px, 4vh);background:#243347c9;padding:6px 12px;border-radius:18px;font: 14px/1.6 system-ui; color: #d7cbbb }
+@keyframes polar-card { 0%, 100% { opacity: 0 } 7%, 91% { opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { #prologue .prologue-line { animation: none } }
 body:is([data-mode="delivering"], [data-mode="finished"]) #interface, body[data-mode="delivering"] .tlfm-toast { visibility: hidden }
 .settings-grid select { min-width: 5rem; min-height: 2.25rem; color: #374253; background: #fbf6eb; border: 1px solid #9a8e7b; padding: .15rem .45rem; font: inherit }
@@ -187,3 +187,25 @@ body[data-mode="running"] .tlfm-ui:has(.walker-line.on) .tlfm-toast {
 }
 #language .back-archive{display:flex;align-items:center;padding:4px 10px;color:#66351e;text-decoration:none;font:600 13px/1.5 sans-serif;white-space:nowrap}
 #language .back-archive:hover{text-decoration:underline}
+.pace{min-width:clamp(84px,9vw,150px);padding-bottom:8px}
+.pace::before,#power{height:5px;border-radius:3px}
+body:has(#prologue:not([hidden])) #interface{visibility:hidden}
+.trail-choice{position:fixed;inset:auto 0 7%;max-width:min(94vw,490px);padding:22px 26px;border:1px solid #bfa07a;outline:1px solid #fff1d5;outline-offset:-7px;background:#fff6e5f7;color:#392c26;font:16px/1.6 Georgia,'Songti SC',serif;box-shadow:0 14px 50px #21385352;text-align:center}
+.trail-choice::backdrop{background:linear-gradient(#1523340a,#14253b54)}
+.trail-choice small{letter-spacing:.18em;color:#83452c}
+.trail-choice h2{font-size:28px;margin:3px 0}
+.trail-choice p{margin:5px auto 15px}
+.trail-choice div{display:flex;gap:12px}
+.trail-choice button{flex:1;display:grid;gap:2px;background:#85452e;border-radius:2px;color:#fffaea;padding:10px 8px;font:inherit}
+.trail-choice button:focus-visible,.trail-choice button:hover{outline:2px solid #572d1d;outline-offset:2px}
+.trail-choice b{font-size:20px}
+.trail-choice span{font-size:14px}
+body[data-mode=fork] .tlfm-ui{display:none}
+body[data-mode=search] .tlfm-ui .tlfm-prompt{display:block;white-space:normal;top:auto;bottom:8%;width:max-content;max-width:86vw;text-align:center}
+@media(max-height:520px){.trail-choice{bottom:3%;padding:10px 20px;font-size:14px}.trail-choice h2{font-size:19px;margin:0}.trail-choice p{margin:2px 0 7px}.trail-choice button{padding:4px}.trail-choice b{font-size:16px}}
+body:is([data-mode=fork],[data-mode=search]) footer,
+body[data-mode=search] :is(.tlfm-pack,.tlfm-toast,.tlfm-sub,.tlfm-hud .stat:not([data-k=time]),.tlfm-hud .flags){display:none}
+body[data-mode=search] .tlfm-hud{justify-content:center}
+body[data-mode=search] .tlfm-hud .stat[data-k=time]{text-align:center;color:#fff3d9;background:#27253eb8;padding:8px 19px;border-radius:2px}
+body[data-mode=search] .tlfm-hud .stat[data-k=time] .value{color:inherit}
+@media(max-width:480px){.trail-choice{padding:16px 12px}.trail-choice small{font-size:11px}.trail-choice button{padding:9px 3px}.trail-choice span{font-size:13px}}

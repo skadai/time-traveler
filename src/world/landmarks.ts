@@ -202,5 +202,5 @@ export function createLandmarks(scene: Scene) {
     return { holding: false, prompt: null }
   }
 
-  return { reset, update, walker: echo.root, solids, openTent: () => setTentOpen(true) }
+  return { reset, update, tent, walker: echo.root, solids, openTent: () => setTentOpen(true) }
 }

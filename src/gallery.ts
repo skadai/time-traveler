@@ -2,6 +2,7 @@ import chapters from '../chapters.json'
 import {language,restoreLanguage,selectLanguage} from './core/language'
 restoreLanguage()
 const el=(id:string)=>document.getElementById(id)!
+const previews=new Set(import.meta.env.VITE_PREVIEWS?.split(',') ?? [])
 const hub=el('cosmos'), globe=el('globe')
 const links=Array.from(document.querySelectorAll<HTMLAnchorElement>('nav a'))
 const pi=Math.PI, tau=2*pi, clamp=(n:number,a:number,b:number)=>Math.min(b,Math.max(a,n))
@@ -40,18 +41,18 @@ function sky(){
  const box=hub.getBoundingClientRect(),x=box.x+box.width/2,y=box.y+box.height/2,r=box.width/2
  ctx.translate(x,y)
  for(const [radius,alpha] of [[1.14,.09],[1.17,.04],[1.48,.06],[1.82,.08],[2.15,.04]]){
-   ctx.strokeStyle='rgba(228,196,149,'+alpha+')';ctx.beginPath();ctx.arc(0,0,r*radius,0,tau);ctx.stroke()
+   ctx.strokeStyle='rgba(105,65,29,'+alpha+')';ctx.beginPath();ctx.arc(0,0,r*radius,0,tau);ctx.stroke()
  }
  for(const rot of [-.32,.41]){
-   ctx.beginPath();ctx.strokeStyle='#d5b67736';ctx.ellipse(0,0,r*1.53,r*.54,rot,0,tau);ctx.stroke()
+   ctx.beginPath();ctx.strokeStyle='#7e4f273d';ctx.ellipse(0,0,r*1.53,r*.54,rot,0,tau);ctx.stroke()
  }
  ctx.translate(-x,-y)
  for(let i=0;i<w*h/850;i++){
    const u=rand()*w,v=rand()*h,size=rand()**4*1.1+.3
-   ctx.globalAlpha=rand()*.66+.11;ctx.fillStyle=i%3?'#b4d2e6':'#e6b36c'
+   ctx.globalAlpha=rand()*.66+.11;ctx.fillStyle=i%3?'#fff9ed':'#a85e3b'
    ctx.beginPath();ctx.arc(u,v,size,0,tau);ctx.fill()
    if(i%37===0){
-     ctx.strokeStyle='#f6d7a9';ctx.lineWidth=.8
+     ctx.strokeStyle='#9c6446';ctx.lineWidth=.8
      ctx.beginPath();ctx.moveTo(u-4,v);ctx.lineTo(u+4,v);ctx.moveTo(u,v-4);ctx.lineTo(u,v+4);ctx.stroke()
    }
  }
@@ -81,7 +82,7 @@ for(let row=-5;row<=5;row++){
    const frame=home>=0?0:1+(col*5+(row+5)*7+Math.abs(row*3))%(c.frames-1)
    const node=document.createElement('div')
    node.className='frame'
-   node.innerHTML='<img draggable="false" alt="" src="/stills/'+c.id+'-'+frame+'.webp">'
+   node.innerHTML='<img draggable="false" alt="" data-src="/'+(frame&&previews.has(c.id+'-'+frame+'.webp')?'frames':'stills')+'/'+c.id+'-'+frame+'.webp">'
    const tile={node,lat,lon,chapter,frame}
    node.dataset.tile=String(tiles.length)
    globe.append(node);tiles.push(tile)
@@ -102,6 +103,8 @@ function draw(){
    if(depth<.18){node.hidden=true;continue}
    if(depth>best){best=depth;near=tile}
    node.hidden=false
+   const image=node.firstElementChild as HTMLImageElement
+   if(!image.hasAttribute('src'))image.src=image.dataset.src!
    const f=clamp((depth-.956)/.044,0,1),grow=f*f
    const k=radius*zoom*(1+grow*.17)
    const theta=Math.atan2(x,depth),phi=Math.asin(-top)
@@ -132,6 +135,7 @@ function layout(){
 }
 function describe(){
  const c=chapters[current],en=language==='en',lang=Number(en)
+ document.body.dataset.chapter=c.id
  document.documentElement.lang=en?'en':'zh-CN'
  el('lang').innerText=en?'中':'EN';el('lang').title=en?'中文':'English'
  el('order').textContent=en?'CHAPTER '+pad(current+1):'第'+(new Intl.NumberFormat('zh-CN-u-nu-hanidec').format(current+1))+'章'
