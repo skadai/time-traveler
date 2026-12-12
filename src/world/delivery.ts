@@ -114,9 +114,13 @@ export function createDelivery(camera: PerspectiveCamera) {
       }
 
       const lower = smooth(3.1, 4.6, elapsed)
-      interior.pack.visible = elapsed >= 3.05
-      interior.pack.position.set(0.32 - 0.16 * lower, 0.76 * (1 - lower) + 0.02, 1.72 - 1.56 * lower)
-      interior.pack.rotation.set(0.20 * (1 - lower), -0.22, -0.14 * (1 - lower))
+      // Enter from below the frame. Keep the roll below the explorers' chins
+      // even in portrait, where the camera retreats and used to clip the bag.
+      const reach = 1 - lower
+      interior.pack.visible = elapsed >= 3.1
+      interior.pack.position.set(.16 + .25 * reach, .005 + .17 * reach, .16 + (1.16 + retreat) * reach)
+      interior.pack.rotation.set(.2 * reach, -.22, -.14 * reach)
+      interior.packShade.visible = lower > .84
 
       // Temporarily clear exterior whiteout/dusk global uniforms so interior toon cel materials
       // keep full warm lantern saturation and zero blizzard fog washing.
