@@ -54,6 +54,13 @@ function drawUI(){
  if(paused){
    ui.innerHTML='<div class="veil"><section class="page"><small>SHENZHEN &nbsp; / &nbsp; 2026</small><h2>'+t('A quiet moment','歇一会儿')+'</h2><p>'+t('Alternate ← → to pedal. Steer A D, change gears Q E. Brake S, lift W, bell Space, point F. Switch view V.','左右方向键交替踩踏，A D 转向，Q E 变速。S 刹车，W 提车，空格按铃，F 指给她看，V 切换视角。')+'</p>'+btn('pause',t('Continue','继续骑行'),'primary')+btn('restart',t('Restart','重新出发'))+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></section></div>';return
  }
+ if(mode==='check'){
+   ui.innerHTML=top()+'<section class="intro gearCheck"><div class="eyebrow">'+t('01 · CHOOSE A HELMET','01　给敦敦挑顶头盔')+'</div>'+
+    '<div class="swatches">'+[t('Pink','桃粉'),t('Blue','海蓝'),t('Gold','蛋黄'),t('Dino','恐龙')].map((item,i)=>btn('cap:'+i,item,i===r.helmet?'chosen':'')).join('')+'</div>'+
+    '<div>'+btn('buckle',r.buckled?t('Buckled ✓','已扣紧 ✓'):t('Buckle helmet','扣紧头盔'))+btn('tyre',r.checked?t('Tyres checked ✓','胎压正常 ✓'):t('Hold 1 s · tyres','按住 1 秒捏车胎'))+'</div>'+
+    '<p>'+t('Alternate the pedals. Brake before bumps, lift at the stripe.','交替点按左右踏板，进坡前先减挡，过黄线时提车。')+'</p>'+
+    btn('ride',r.checked?t('Ride out →','出发 →'):t('Skip checks','跳过未完成检查'),'primary')+'</section>';return
+ }
  if(mode==='intro'){
    ui.innerHTML=top()+'<section class="intro"><div class="eyebrow">'+t('FINALE · SHENZHEN','终章 · 深圳')+'　2026</div><h1>'+t('By the Bay','山海连城')+'</h1><p>'+t('Six kilometres. One little passenger. Reach the wheel before the lights come on at 18:45.','带敦敦骑过六公里，赶在 18:45 摩天轮亮灯之前。')+'</p>'+btn('go',t('Ride together →','一起出发 →'),'primary')+btn('auto',gearText())+'</section>';return
  }
@@ -78,7 +85,7 @@ function text(id:string,v:string){
 function hud(){
  narrative()
  const zh=language==='zh'
- text('clock','☀ '+r.clock);text('place',parts[r.section][zh?0:1])
+ text('clock','☀ '+r.clock);$('clock').style.setProperty('--drop',Math.floor(r.elapsed/540*9)+'px');text('place',parts[r.section][zh?0:1])
  $('trail').style.width=r.m/60+'%';text('distance',r.km.toFixed(2)+' / 6 km')
  text('mood',(r.happy>80?'◕‿◕':r.happy>=60?'◠‿◠':r.happy>=40?'•_•':r.happy>0?'˘︵˘':'T﹏T')+'  '+Math.round(r.happy))
  $('energy').style.width=r.stamina+'%';text('fuel',t('Legs ','体力 ')+Math.ceil(r.stamina))
@@ -98,7 +105,7 @@ function hud(){
  else if(glide(r.m))prompt=t('Coast · tap brake','下坡停踩 · 点刹')
  else if(wind(r.m))prompt=t('Tailwind · 7–8','顺风 · 7–8 挡')
  else if(uphill(r.m))prompt=t('Ease off to shift','上坡 · 松脚再换挡')
- else if(r.speed<3||r.m<65)prompt=t('Alternate left & right to pedal','左右交替踩踏 · 键盘 ← →')
+ else if(r.speed<3&&!debug||r.m<65)prompt=t('Alternate left & right to pedal','左右交替踩踏 · 键盘 ← →')
  else if(r.m<130)prompt=t('Stay in blue · A / D','蓝道骑行 · A / D 转向')
  text('notice',prompt)
  ui.classList.toggle('gold',r.shining>r.time||r.combo>=3)
@@ -122,7 +129,11 @@ function act(id:string){
  if(id==='lang'){selectLanguage(language==='en'?'zh':'en');return}
  if(id==='audio'){mute=!mute;if(!mute){unlock();sound('bell')}return}
  if(id==='pause'){paused=!paused;resetKeys();return}
- if(id==='go'){mode='ride';sound('bell');return}
+ if(id==='go'){mode='check';r.buckled=false;angle=1;sound('bell');return}
+ if(id?.startsWith('cap:')){r.helmet=Number(id.slice(4));painted='';return}
+ if(id==='buckle'){r.buckled=true;painted='';sound('shift');return}
+ if(id==='tyre'){squeeze=performance.now();return}
+ if(id==='ride'){mode='ride';angle=0;r.say('X02');sound('bell');resetKeys();return}
  if(id==='auto'){r.automatic=!r.automatic;painted='';r.tip(gearText(),gearText());return}
  if(id==='view'){angle=(angle+1)%3;return}
  if(mode!=='ride'||paused)return
@@ -138,7 +149,7 @@ function act(id:string){
 
  }
 }
-let heldStick=0,braking=0
+let squeeze=0,heldStick=0,braking=0
 const keys=new Set<string>(),bindings:Record<string,string>={ArrowLeft:'left',ArrowRight:'right',KeyW:'hop',KeyQ:'lower',KeyE:'higher',KeyF:'point',KeyS:'brake',Space:'bell',KeyV:'view',Escape:'pause',KeyB:'bag',KeyM:'map'}
 function resetKeys(){heldStick=braking=r.side=0;r.brake=false;keys.clear()}
 function steer(){r.side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))}
@@ -166,6 +177,7 @@ document.addEventListener('pointerdown',e=>{
 })
 addEventListener('pointermove',drag)
 function release(e:PointerEvent){
+ squeeze=0
  if(e.pointerId===braking){braking=0;r.brake=false}
  if(e.pointerId===heldStick){heldStick=0;r.side=0}
  if(e.type==='pointerup'&&(swipes.get(e.pointerId)??0)-e.clientY>48&&mode==='ride'&&!paused)r.hop()
@@ -210,6 +222,7 @@ function finishView(){
 
 function loop(now:number){
  const dt=clamp((now-previous)/1000,0,.25);previous=now
+ if(squeeze&&mode==='check'&&now-squeeze>965){r.checked=true;squeeze=0;painted='';sound('bonus')}
  if(mode==='end'&&!paused){
    finalTime+=dt;finishView()
    if(finalTime>82)mode='diary'
@@ -221,7 +234,8 @@ function loop(now:number){
  }
  if(painted!==mode+language+paused+mute)drawUI()
  if(mode==='ride'&&!paused)hud()
- view.draw(r,(now-start)/1000,mode==='intro',mode==='end'?1:angle)
+ view.draw(r,(now-start)/1000,mode==='intro'||mode==='check',mode==='end'?1:angle)
+ if(mode==='intro')ui.classList.toggle('opening',now-start<4650)
  for(const tag of r.photos)if(!album.has(tag)){
    const photo=document.createElement('canvas')
    photo.width=384;photo.height=280
