@@ -44,5 +44,5 @@ export default defineConfig({
   appType:'mpa',
   define:{'import.meta.env.VITE_PREVIEWS':JSON.stringify(readdirSync('public/frames').join(','))},
   plugins:[gallery],
-  build:{target:['safari15','chrome89','firefox89','edge89'],assetsInlineLimit:0,rollupOptions:{input:['index.html',...chapters.map(c=>c.id+'/index.html')]}}
+  build:{target:['safari15','chrome89','firefox89','edge89'],assetsInlineLimit:0,rollupOptions:{input:['index.html','shanhai/index.html',...chapters.map(c=>c.id+'/index.html')]}}
 })

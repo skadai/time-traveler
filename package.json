@@ -12,8 +12,9 @@
     "preview": "vite preview",
     "test:pardon": "node scripts/check-pardon.mjs",
     "deploy": "npm run build && node scripts/package.mjs && cf deploy --prebuilt",
-    "test": "node scripts/check-boot.mjs && npm run test:language && npm run test:motion && npm run test:rescue && npm run test:route && npm run test:pardon && node scripts/check-expedition.mjs && npm run test:cat && node scripts/check-craft.mjs && node scripts/check-lampkeeper.mjs",
-    "test:cat": "node scripts/check-cat.mjs"
+    "test": "node scripts/check-boot.mjs && npm run test:language && npm run test:motion && npm run test:rescue && npm run test:route && npm run test:pardon && node scripts/check-expedition.mjs && npm run test:cat && node scripts/check-craft.mjs && node scripts/check-lampkeeper.mjs && npm run test:shanhai",
+    "test:cat": "node scripts/check-cat.mjs",
+    "test:shanhai": "node scripts/check-shanhai.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"
