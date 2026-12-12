@@ -74,6 +74,7 @@ export function createStory(parent: HTMLElement = document.body) {
     start() {
       audio.start()
       state.emit('start', {})
+      audio.prepare('brief-2','photo-1','photo-2','watch','oates','tent')
     },
     /** `airborne` silences ski hiss while jumping. */
     update(dt: number, progress: number, speed: number, airborne = false) {

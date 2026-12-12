@@ -43,6 +43,8 @@ const CSS = `
 
 .tlfm-sub{position:absolute;left:50%;bottom:9vh;transform:translateX(-50%);max-width:min(760px,86vw);text-align:center;
   background:#F4F1ECd9;border:1px solid #3A355033;border-radius:4px;padding:10px 18px;opacity:0;transition:opacity .4s}
+.tlfm-sub .retry-line{display:none}
+.tlfm-sub.on .retry-line:not([hidden]){display:inline-block;pointer-events:auto;padding:5px 10px;font:13px system-ui}
 .tlfm-sub.on{opacity:1}.tlfm-sub .who{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
 .tlfm-sub .en,.tlfm-sub .zh{font-size:17px}
 .tlfm-sub .hist{font-size:10px;letter-spacing:.1em;color:#8A5A3B;margin-top:4px}
@@ -210,7 +212,7 @@ export class Overlay implements StoryUI {
         <div class="pack-hd"><span class="pack-title"></span><span class="pack-count">0/4</span></div>
         <div class="pack-list"></div>
       </aside>
-      <div class="tlfm-sub"><div class="who"></div><div class="en"></div><div class="zh"></div><div class="hist"></div></div>
+      <div class="tlfm-sub"><div class="who"></div><div class="en"></div><div class="zh"></div><div class="hist"></div><button class="retry-line" type="button" hidden></button></div>
       <div class="tlfm-prompt"></div>
       <div class="tlfm-toast"></div>
       <div class="tlfm-end"><div class="card"></div></div>`
@@ -282,7 +284,7 @@ export class Overlay implements StoryUI {
     this.els.toast.textContent = ''
     this.showPrompt(null)
     this.renderPack(this.lastSnapshot)
-    if (this.pending.length) this.showLines(this.pending)
+    if (this.pending.length) this.caption(this.pending[0])
     if (this.result) {
       const key = this.els.end.querySelector<HTMLElement>('.playing')?.dataset.clip
       this.showEnding(this.result.id, this.result.watch, key, this.result.failure, this.result.supplies, this.result.timeLeft)
@@ -318,6 +320,16 @@ export class Overlay implements StoryUI {
     else done()
   }
 
+  private caption(l: Line) {
+    const sub = this.els.sub
+    sub.querySelector('.retry-line')!.textContent = t('Retry narration','重试旁白')
+    sub.classList.toggle('walker-line', l.speaker === 'Oates')
+    sub.querySelector('.who')!.textContent = t(l.speaker === '?' ? 'Inside the tent' : l.speaker === '…' ? 'Narrator' : l.speaker, speakers[l.speaker] ?? l.speaker)
+    sub.querySelector('.en')!.textContent = t(l.en, '')
+    sub.querySelector('.zh')!.textContent = t('', l.zh)
+    sub.querySelector('.hist')!.textContent = l.historical ? t('Historical record', '史实原话') : ''
+  }
+
   showLines(lines: Line[]) {
     const sub = this.els.sub
     const show = (i: number) => {
@@ -330,12 +342,11 @@ export class Overlay implements StoryUI {
         return
       }
       const l = lines[i]
-      void this.audio.speak(l.voice, 2200 + l.en.length * 45, () => {
-        sub.classList.toggle('walker-line', l.speaker === 'Oates')
-        sub.querySelector('.who')!.textContent = t(l.speaker === '?' ? 'Inside the tent' : l.speaker === '…' ? 'Narrator' : l.speaker, speakers[l.speaker] ?? l.speaker)
-        sub.querySelector('.en')!.textContent = t(l.en, '')
-        sub.querySelector('.zh')!.textContent = t('', l.zh)
-        sub.querySelector('.hist')!.textContent = l.historical ? t('Historical record', '史实原话') : ''
+      void this.audio.speak(l.voice, 2200 + l.en.length * 45, (_, missing) => {
+        this.caption(l)
+        const retry = sub.querySelector<HTMLButtonElement>('.retry-line')!
+        retry.hidden = !missing
+        retry.onclick = () => { retry.hidden=true; show(i) }
         sub.classList.add('on')
       }, () => show(i + 1))
     }

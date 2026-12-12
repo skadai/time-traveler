@@ -17,35 +17,139 @@ const slides=[
  ['These pages come from Volume I of Scott’s Last Expedition, published in 1913. Tap the page to read it at a larger size.','Scott repeatedly turned his thoughts to his companions and their families at home.','Unlike the handwritten facsimile, these pages were typeset and published after the expedition.','Early editions omitted parts of a letter. The Cambridge account linked below describes its full text.'][i],String(page),papers]),
  ['02-Observation-Hill','1990 · 12','观察山上','Observation Hill','1913 年一月，队友们在罗斯岛观察山上竖起十字架，纪念五名队员。这张照片由 Michael Van Woert 于 1990 年拍摄。','In January 1913, companions erected this cross on Ross Island in memory of the five men. Michael Van Woert took this photograph in 1990.','Cross_on_Observation_Hill_-_Scott_memorial.jpg']
 ]
+
+const two = (n:number) => String(n).padStart(2,'0')
+const file = (key:string,size='') => '/scott/'+size+key+'.webp'
+const icon = (path:string) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>'
 export function openAlbum(){
- const modal=document.createElement('dialog')
- modal.id='scott-album'
- modal.innerHTML='<div class="folio"><div class="plate"><img alt=""></div><section><small></small><h2></h2><p></p><div class="credits"></div></section><nav><button class="prev">←</button><span></span><button class="next">→</button><button class="close">'+t('Return to result','返回结局')+'</button></nav></div>'
- document.body.append(modal)
- const get=(q:string)=>modal.querySelector<HTMLElement>(q)!
- const image=modal.querySelector('img')!
- let index=0
- const zoom=()=>{get('.plate').classList.toggle('zoom')}
- function show(n:number){
-   index=(n+slides.length)%slides.length
-   const [key,date,cn,en,zh,us,ref,source]=slides[index]
-   get('.plate').classList.remove('zoom')
-   image.src='/scott/'+key+'.webp';image.alt=t(en,cn)
-   get('small').textContent=t('BEHIND THE STORY','幕后故事')+'   /   '+date
-   get('h2').textContent=image.alt;get('p').textContent=t(us,zh)
-   const url=key.startsWith('Letters')?'https://en.wikisource.org/wiki/Page:Scott%27s_Last_Expedition,_Volume_1.djvu/'+ref:'https://commons.wikimedia.org/wiki/File:'+ref
-   get('.credits').innerHTML='<a target="_blank" rel="noreferrer" href="'+url+'">'+t('Image source','图片出处')+' ↗</a>　<a target="_blank" rel="noreferrer" href="'+(source||cam)+'">'+t('Read more','延伸阅读')+' ↗</a>'
-   get('nav span').textContent=(index+1)+' / '+slides.length
-   get('section').scrollTop=0
- }
- get('.prev').onclick=()=>show(index-1);get('.next').onclick=()=>show(index+1)
- get('.prev').setAttribute('aria-label',t('Previous slide','上一张'));get('.next').setAttribute('aria-label',t('Next slide','下一张'))
- get('.close').onclick=()=>modal.close()
- image.onclick=zoom;image.tabIndex=0;image.title=t('Click to enlarge','点按放大')
- modal.onkeydown=e=>{e.stopPropagation();if(e.key==='ArrowLeft')show(index-1);if(e.key==='ArrowRight')show(index+1);if(e.target===image&&e.key==='Enter')zoom()}
- let start=0
- get('.plate').ontouchstart=e=>{start=e.touches[0].clientX}
- get('.plate').ontouchend=e=>{const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>55&&!get('.plate').classList.contains('zoom'))show(index+(dx<0?1:-1))}
- modal.onclose=()=>modal.remove()
- show(0);modal.showModal();get('.next').focus()
+  const modal=document.createElement('dialog')
+  modal.id='scott-album'
+  modal.setAttribute('aria-labelledby','archive-name')
+  const back=t('Back to result','返回结局')
+  const items=slides.map(([key,,zh,en],i)=>
+    '<button aria-label="'+two(i+1)+' '+t(en,zh)+'"><img src="'+file(key,'thumb/')+'" alt="" decoding="async" fetchpriority="low"></button>').join('')
+  modal.innerHTML=`<div class="folio">
+    <div class="mast"><img src="/mark.svg" alt=""><strong id="archive-name">${t('Antarctic archive','南极远征档案')}</strong>
+      <small>TERRA NOVA　/　1910–1913</small>
+      <button class="close">${back} ${icon('M5 5l14 14M19 5L5 19')}</button>
+    </div>
+    <div class="plate">
+      <button class="mount" aria-label="${t('Enlarge photograph','放大图片')}"><img alt="" draggable="false"></button>
+      <button class="zoom" aria-label="${t('Enlarge photograph','放大图片')}">${icon('M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14M15 15l6 6M7 10h6M10 7v6')}</button>
+      <button hidden class="reload"></button>
+    </div>
+    <section aria-live="polite"><div class="copy">
+      <div class="stamp"><span></span><time></time></div><h2></h2><p></p>
+      <div class="credits"><a target="_blank" rel="noreferrer">${t('Image credit','图片出处')} ↗</a><a target="_blank" rel="noreferrer">${t('Read more','延伸阅读')} ↗</a></div>
+    </div></section>
+    <div class="index">
+      <button class="prev" aria-label="${t('Previous slide','上一张')}">${icon('M21 12H3m7-7-7 7 7 7')}</button>
+      <div class="strip">${items}</div>
+      <div class="counter"><em></em>　/　${two(slides.length)}</div>
+      <button class="next" aria-label="${t('Next slide','下一张')}">${icon('M3 12h18m-7-7 7 7-7 7')}</button>
+    </div>
+  </div>`
+  document.body.append(modal)
+  const get=(q:string)=>modal.querySelector<HTMLElement>(q)!
+  const image=modal.querySelector<HTMLImageElement>('.mount img')!
+  const strip=get('.strip'), plate=get('.plate'), reload=get('.reload')
+  const tiles=Array.from(strip.querySelectorAll('button'))
+  let index=0, enlarged=false, failed=false, startX=0, startY=0
+  function center(){
+    const item=tiles[index]
+    strip.scrollLeft=item.offsetLeft-(strip.clientWidth-item.offsetWidth)/2
+  }
+  function loadImage(){
+    const key=slides[index][0]
+    const path=file(key,enlarged?'':'preview/')
+    failed=false
+    reload.hidden=true
+    image.onload=()=>{
+      plate.style.setProperty('--ratio',String(image.naturalWidth/image.naturalHeight))
+      plate.classList.remove('loading')
+      // Only warm up the next page. Full resolution is reserved for zoom.
+      if (!enlarged && index+1<slides.length) {
+        const next=new Image()
+        next.fetchPriority='low'
+        next.src=file(slides[index+1][0],'preview/')
+      }
+    }
+    image.onerror=()=>{
+      failed=true
+      reload.hidden=false
+      reload.textContent=t('Retry image','重新加载图片')
+    }
+    image.src=path
+  }
+  function retry(){
+    for(const thumbnail of Array.from(strip.querySelectorAll('img'))){
+      if(thumbnail.complete&&!thumbnail.naturalWidth)thumbnail.src=thumbnail.src
+    }
+    if(failed)loadImage()
+  }
+  function show(n:number){
+    index=(n+slides.length)%slides.length
+    const [key,date,cn,en,zh,us,ref,source]=slides[index]
+    enlarged=false
+    modal.classList.remove('enlarged')
+    get('.close').firstChild!.textContent=back+' '
+    plate.classList.add('loading')
+    plate.scrollTo(0,0)
+    plate.classList.toggle('document-page',key.startsWith('Letters') || key.startsWith('09'))
+    image.alt=t(en,cn)
+    get('.stamp span').textContent=key.startsWith('Letters')?t('LETTER','书信'):key.startsWith('09')?t('MANUSCRIPT','手迹'):t('PHOTOGRAPH','照片')
+    get('time').textContent=date
+    get('h2').textContent=image.alt
+    get('p').textContent=t(us,zh)
+    const url=key.startsWith('Letters')?'https://en.wikisource.org/wiki/Page:Scott%27s_Last_Expedition,_Volume_1.djvu/'+ref:'https://commons.wikimedia.org/wiki/File:'+ref
+    get('.credits a').setAttribute('href',url)
+    get('.credits a:last-child').setAttribute('href',source||cam)
+    get('.counter em').textContent=two(index+1)
+    get('section').scrollTop=0
+    tiles.forEach((item,i)=>item.setAttribute('aria-current',String(i===index)))
+    loadImage()
+    center()
+  }
+  function zoom(){
+    if(enlarged){show(index);return}
+    enlarged=true
+    modal.classList.add('enlarged')
+    get('.close').firstChild!.textContent=t('Fit image','收起大图')+' '
+    loadImage()
+    plate.scrollTo((plate.scrollWidth-plate.clientWidth)/2,0)
+    get('.close').focus({preventScroll:true})
+  }
+  get('.prev').onclick=()=>show(index-1)
+  get('.next').onclick=()=>show(index+1)
+  get('.close').onclick=()=>enlarged?show(index):modal.close()
+  get('.zoom').onclick=zoom
+  get('.mount').onclick=zoom
+  reload.onclick=retry
+  tiles.forEach((item,i)=>item.onclick=()=>show(i))
+  modal.oncancel=e=>{if(enlarged){e.preventDefault();show(index)}}
+  modal.onkeydown=e=>{
+    e.stopPropagation()
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      if(enlarged)return
+      e.preventDefault()
+      show(index+(e.key==='ArrowLeft'?-1:1))
+    }
+  }
+  plate.ontouchstart=e=>{startX=e.touches[0].clientX;startY=e.touches[0].clientY}
+  plate.ontouchend=e=>{
+    const dx=e.changedTouches[0].clientX-startX,dy=e.changedTouches[0].clientY-startY
+    if(!enlarged && Math.abs(dx)>Math.max(45,Math.abs(dy)*1.3)){
+      e.preventDefault()
+      show(index+(dx<0?1:-1))
+    }
+  }
+  window.addEventListener('online',retry)
+  window.addEventListener('resize',center)
+  modal.onclose=()=>{
+    window.removeEventListener('online',retry)
+    window.removeEventListener('resize',center)
+    modal.remove()
+  }
+  modal.showModal()
+  show(0)
 }

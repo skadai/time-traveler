@@ -17,8 +17,8 @@ export function showPrologue(audio: Mixer, onDone: () => void) {
       card.style.setProperty('--card-duration', duration + 'ms')
       for (const [i, line] of lines.entries()) line.hidden = i !== index
       card.setAttribute('aria-label', lines[index].textContent + t(' Tap to skip', ' 点击跳过开场'))
-      index++
-    }, next)
+      if (index === 0) audio.prepare('intro-2','intro-3','brief-1')
+    }, () => { index++; next() })
   }
   card.addEventListener('click', finish, { once: true })
   card.addEventListener('keydown', e => { if (e.key === 'Escape') finish() })

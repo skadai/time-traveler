@@ -34,6 +34,7 @@ export interface FrameContext {
   braking?: boolean
   surface?: string
   motionComfort?: boolean
+  directScene?: boolean
 }
 
 export interface RenderPipelineOptions {
@@ -172,7 +173,7 @@ export function createRenderPipeline(
       elapsed += dt
 
       const atmo = atmosphere.update(scene, frame, options.styleEnabled)
-      const isDirectRender = !options.outlineEnabled && preset.beaconBloomMode === 0
+      const isDirectRender = frame.directScene || (!options.outlineEnabled && preset.beaconBloomMode === 0)
       TOON_GLOBAL_UNIFORMS.uGlobalWhiteout.value = atmo.effectiveWhiteout
       TOON_GLOBAL_UNIFORMS.uGlobalTime.value = elapsed
       TOON_GLOBAL_UNIFORMS.uGlobalSunVisibility.value = atmo.sunVisibility

@@ -2,9 +2,7 @@ import {mediaPlayback,recoverAudio,resumeAudio} from './playback'
 import {recording} from '../audio/recording'
 // Recorded speech over a procedural soundscape: wind, ski hiss, breathing and impact thuds,
 // driven by speed, wind strength, whiteout and warmth (docs/gdd.md §9 sound rhythm).
-// The AudioContext is created on the first user gesture (story.start()).
-
-import { language } from '../core/language'
+// The AudioContext is created on the first user gesture.
 
 export interface AudioFrame {
   speed: number // m/s
@@ -33,7 +31,7 @@ function noiseBuffer(ctx: AudioContext, seconds = 2) {
   return buf
 }
 
-const recordings = import.meta.glob<string>('./lines/*/*.mp3', { eager: true, query: '?url', import: 'default' })
+const recordings = import.meta.glob<string>('./lines/en/*.mp3', { eager: true, query: '?url', import: 'default' })
 
 export class Mixer {
   private ambience!: GainNode
@@ -41,7 +39,39 @@ export class Mixer {
   private cueId = 0
   private fallback = 0
 
+  // Recorded dialogue is English in both UI languages. Decode once while
+  // travelling so a short loss of connectivity at the landmark is harmless.
+  private clips = new Map<string,Promise<AudioBuffer>>()
+  private waiting = new Set<string>()
+  private retryCurrent?: () => void
+  private reconnect = () => {
+    if (!this.ctx || document.hidden || !navigator.onLine) return
+    this.prepare(...this.waiting)
+    this.retryCurrent?.()
+  }
+  private clip(key: string) {
+    const pending = this.clips.get(key)
+    if (pending) return pending
+    const url = recordings['./lines/en/' + key + '.mp3']
+    if (!url || !this.ctx) return Promise.reject(new Error('Missing speech: ' + key))
+    const clip = recording(this.ctx, url).then(buffer => {
+      this.waiting.delete(key)
+      return buffer
+    }, error => {
+      this.clips.delete(key)
+      this.waiting.add(key)
+      throw error
+    })
+    this.clips.set(key, clip)
+    return clip
+  }
+
+  prepare(...keys:string[]) {
+    for (const key of keys) void this.clip(key).catch(() => { /* retry on cue */ })
+  }
+
   stopSpeech() {
+    this.retryCurrent = undefined
     this.cueId++
     clearTimeout(this.fallback)
     if (this.voice) {
@@ -55,14 +85,14 @@ export class Mixer {
 
   /** One channel for narrative and dialogue. Use the playback clock so
    * pausing during a word freezes its subtitle at the exact same point. */
-  async speak(key: string, fallbackMs: number, display: (ms: number) => void, next: () => void) {
+  async speak(key: string, fallbackMs: number, display: (ms: number, unavailable?: boolean) => void, next: () => void) {
     this.stopSpeech()
     const id = this.cueId
     const ctx = this.ctx
-    const url = recordings['./lines/' + language + '/' + key + '.mp3']
-    if (ctx && url) {
+    if (ctx) {
       try {
-        const clip = await recording(ctx,url)
+        if(!this.paused)resumeAudio(ctx)
+        const clip = await this.clip(key)
         if (id !== this.cueId) return
         const voice = this.voice = ctx.createBufferSource()
         voice.buffer = clip
@@ -83,8 +113,18 @@ export class Mixer {
       }
     }
     if (id !== this.cueId) return
-    display(fallbackMs)
-    this.fallback = window.setTimeout(next, Math.max(500, fallbackMs))
+    display(fallbackMs,true)
+    // Rejoin the current subtitle only. Restoring the network must never
+    // interrupt a later scene with an earlier line.
+    this.retryCurrent = () => {
+      void this.clip(key).then(() => {
+        if (id === this.cueId && this.retryCurrent) void this.speak(key, fallbackMs, display, next)
+      }, () => {})
+    }
+    this.fallback = window.setTimeout(() => {
+      this.retryCurrent = undefined
+      next()
+    }, Math.max(500, fallbackMs))
   }
 
   private ctx: AudioContext | null = null
@@ -110,6 +150,8 @@ export class Mixer {
     if (!Ctx) return
     const ctx = (this.ctx = new Ctx())
     recoverAudio(ctx, () => this.paused)
+    window.addEventListener('online', this.reconnect)
+    document.addEventListener('visibilitychange', this.reconnect)
     this.master = ctx.createGain()
     this.master.gain.value = this.muted || this.paused ? 0 : this.volume
     this.muffleFilter = ctx.createBiquadFilter()

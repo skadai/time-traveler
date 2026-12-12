@@ -19,10 +19,17 @@ for(const page of ['index.html',...chapters.map(x=>x.id+'/index.html')]){
 const js=readdirSync('dist/assets').filter(x=>x.endsWith('.js')).map(x=>read('assets/'+x)).join('')
 const sounds=readdirSync('dist/assets').filter(file=>file.endsWith('.mp3')&&js.includes(file)).map(file=>readFileSync('dist/assets/'+file))
 assert(!js.includes('data:audio/mpeg;base64,'))
-for(const dir of ['src/audio/lines/en','src/audio/lines/zh','src/pardon/ru']){
+for(const dir of ['src/audio/lines/en','src/pardon/ru']){
  for(const name of readdirSync(dir).filter(x=>x.endsWith('.mp3')))assert(sounds.some(bytes=>bytes.equals(readFileSync(dir+'/'+name))),name)
+}
+for(const name of readdirSync('src/audio/lines/zh').filter(x=>x.endsWith('.mp3'))){
+ const bytes=readFileSync('src/audio/lines/zh/'+name)
+ assert(!sounds.some(clip=>clip.equals(bytes)), 'Unexpected non-English ski line '+name)
 }
 assert(readdirSync('dist/assets').some(s=>s.startsWith('corner.glb-')))
 assert.equal(readdirSync('dist/scott').filter(s=>s.endsWith('.webp')).length,12)
+for(const name of readdirSync('dist/scott').filter(s=>s.endsWith('.webp'))){
+ for(const size of ['thumb','preview'])assert(existsSync('dist/scott/'+size+'/'+name))
+}
 assert(read('404.html').includes('noindex'))
 console.log('Checked HTML, entry links, scripts, chapter frames, audio and models.')

@@ -9,6 +9,8 @@ export function introSnow(scene:Scene){
   const geo=new BufferGeometry()
   const attr=new Float32BufferAttribute(positions,3);geo.setAttribute('position',attr)
   const flakes=new Points(geo,new PointsMaterial({size:.046,color:0xfffcf1,transparent:true,opacity:.87,depthWrite:false,fog:false}))
+  // The normal override shader is for triangle meshes, not point sprites.
+  flakes.userData.noOutline=true
   flakes.frustumCulled=false
   scene.add(flakes)
   return (active:boolean,camera:PerspectiveCamera,dt:number)=>{

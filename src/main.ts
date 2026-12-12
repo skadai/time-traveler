@@ -424,6 +424,8 @@ function launch() {
     wind.set(state.wind, 0, 0)
     if (delivery.render(frameTime, renderer)) return
     pipeline.render(scene, { dt: mode === 'running' || mode === 'search' || mode === 'ready' ? dt : 0, camera, progress, actIndex: currentAct.index, windVec: wind,
+      // Keep snow cutscenes out of the depth/normal post-process on mobile GPUs.
+      directScene: inIntro || mode === 'search',
       whiteout: effectiveWhiteout, speed: state.speed, lateralVel: state.sideways, altitude: state.altitude,
       sprayOrigin: follow ? skier.sprayOrigin : undefined, braking: isBraking, surface: state.surface, motionComfort: preferences.motion })
   })
