@@ -7,6 +7,7 @@
   <title>The Last Five Miles</title>
 </head>
 <body>
+<!--arrival-->
   <canvas id="world" aria-label="Skiing in Antarctica"></canvas>
   <button type="button" id="prologue" hidden aria-label="Skip introduction">
     <span class="prologue-line" data-zh="1912 年，南极。&#10;三名探险家被困在暴风雪中。">Antarctica, 1912.&#10;Three explorers are trapped in a blizzard.</span>
@@ -14,7 +15,7 @@
     <span class="prologue-line" hidden data-zh="但这一次，你来了。">But this time, you're here.</span>
     <small data-zh="点击跳过">Tap to skip</small>
   </button>
-  <main id="interface">
+  <main id="interface" inert>
     <header><span data-zh="南极 · 1912">Antarctica · 1912</span><span id="act">The Last Depot</span></header>
     <section class="panel" aria-labelledby="title">
       <div id="language" role="group" aria-label="Language">

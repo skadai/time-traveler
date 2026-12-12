@@ -21,6 +21,8 @@ const $=(id:string)=>document.getElementById(id)!
 const canvas=$('city') as HTMLCanvasElement
 const {renderer,scene,camera}=createScene(canvas)
 const asset=await loadModels().catch(err=>{
+  document.querySelector('#arrival')?.remove()
+  $('interface').inert=false
   $('panel').textContent='Unable to open the winter models. Please use a recent browser. / 无法打开冬晨模型，请用新版浏览器。'
   throw err
 })
@@ -505,6 +507,8 @@ function hud(dt:number){
   }
 }
 renderUI()
+document.querySelector('#arrival')?.remove()
+$('interface').inert=false
 renderer.setAnimationLoop(now=>{
   const dt=before?clamp((now-before)/1000,0,.2):0
   before=now

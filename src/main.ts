@@ -371,3 +371,6 @@ try { launch() } catch (error) {
   byId('error').hidden = false
   console.error(error)
 }
+
+document.querySelector('#arrival')?.remove()
+byId('interface').inert=false
