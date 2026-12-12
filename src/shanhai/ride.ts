@@ -18,7 +18,7 @@ export function zone(m:number,gear:number){
  return glide(m)?'green':gear<g-1?'blue':gear>g+1?'red':'green'
 }
 export function hhmm(t:number){
- const minutes=START+Math.floor(Math.min(t,LIMIT)*85/LIMIT)
+ const minutes=START+Math.floor(Math.min(t,LIMIT)*85/LIMIT+1e-8)
  return Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0')
 }
 export const traffic=[

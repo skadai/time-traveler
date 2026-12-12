@@ -1,6 +1,10 @@
 // Pure fixed-step checks. The test driver uses the same pedals, steering and gears as the UI.
 import assert from 'node:assert/strict'
-import {Ride,zone,hills,uphill,glide,bend,preferred,LIMIT,traffic} from '../src/shanhai/ride.ts'
+import {Ride,hhmm,START,zone,hills,uphill,glide,bend,preferred,LIMIT,traffic} from '../src/shanhai/ride.ts'
+for(let minute=0;minute<=85;minute++){
+ const time=START+minute
+ assert.equal(hhmm(minute/85*LIMIT),Math.floor(time/60)+':'+String(time%60).padStart(2,'0'))
+}
 const ride=(m=0)=>Object.assign(new Ride(),{m})
 for(const g of [4,5,6])assert.equal(zone(400,g),'green')
 for(const g of [1,2,3])assert.equal(zone(3505,g),'green')
@@ -77,7 +81,7 @@ assert(fast.m===6000&&normal.m===6000&&fast.time<normal.time&&fast.best>=3)
 assert(Math.abs(normal.time-360)<42&&Math.abs(fast.time-300)<32)
 console.log('Ride: 8 gears, load/release, 50 contacts, controls, lane discipline, 2 full routes, idle and unattended deadline OK')
 import {Adventure, wishes, pointables} from '../src/shanhai/story.ts'
-import {penalties,hhmm} from '../src/shanhai/ride.ts'
+import {penalties} from '../src/shanhai/ride.ts'
 import {lines} from '../src/shanhai/lines.ts'
 assert.equal(Object.keys(lines).length,80)
 assert.equal(Object.keys(penalties).length,15)
