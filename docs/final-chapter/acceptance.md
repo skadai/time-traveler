@@ -10,8 +10,8 @@
 
 ## 0. Git 流程
 
-1. 从最新的 `main` 开分支，名字用 `xin/shanhai-final`；先合并 `final-chapter-spec`，这样文档就在分支里。
-2. 分 4 个阶段，每个阶段提一个 PR 到 `main`。PR 描述里要有：
+1. 从最新的 `main` 开分支，名字用 `final-shanhai`；先合并 `final-chapter-spec`，这样文档就在分支里。
+2. 分 4 个阶段：M1–M3 各开一个阶段快照分支（`final-shanhai-m1` 等），M4 用 `final-shanhai` 本身，每个都提 PR 到 `main`。PR 描述里要有：
    - 本阶段完成了哪些条目（写编号）；
    - 截图：桌面 1280×720、手机竖屏 390×844、手机横屏 844×390；
    - 自测命令和输出：`npm run build`、`npm test`、本章的检查脚本。
