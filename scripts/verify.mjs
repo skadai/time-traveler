@@ -36,6 +36,12 @@ if(chapters.some(c=>c.id==='cat')){
  assert(read('cat/index.html').includes('id="chart"'))
  const march=readFileSync('src/cat/marseillaise.mp3')
  assert(sounds.some(clip=>clip.equals(march)), 'Missing La Marseillaise in chapter III')
+ const french=readdirSync('src/cat/fr').filter(file=>file.endsWith('.mp3'))
+ assert.equal(french.length,20)
+ for(const name of french) {
+   const line=readFileSync('src/cat/fr/'+name)
+   assert(line.length>5000 && sounds.some(clip=>clip.equals(line)), 'Missing French voice '+name)
+ }
  for(let i=0;i<3;i++)assert(readFileSync('dist/rouget/'+i+'.webp').length>1000)
  assert(readdirSync('dist/assets').some(s=>s.startsWith('minette.glb-')))
 }

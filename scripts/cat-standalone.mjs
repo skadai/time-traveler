@@ -1,6 +1,6 @@
 // Package the chapter for file:// playtests. All game data stays inside one HTML file.
 import { build } from 'esbuild'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 const target = process.argv[2] || 'standalone/rooftops.html'
 const read = (f) => readFileSync(f, 'utf8')
@@ -36,6 +36,10 @@ const html = read('cat/index.html')
   .replace('<a href="/">‹ 返回目录 · Chapters</a>', '')
 if (!html.includes(readFileSync('src/cat/marseillaise.mp3').toString('base64'))) {
   throw new Error('The offline edition is missing its soundtrack')
+}
+for (const name of readdirSync('src/cat/fr').filter((f) => f.endsWith('.mp3'))) {
+  if (!html.includes(readFileSync('src/cat/fr/' + name).toString('base64')))
+    throw new Error('Missing French voice ' + name)
 }
 mkdirSync(dirname(target), { recursive: true })
 writeFileSync(target, html)

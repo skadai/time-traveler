@@ -27,7 +27,11 @@ WASD 或方向键移动，A/D 直接横移，Shift 冲刺，空格按下即小�
 
 第三章沿斯特拉斯堡两岸展开。跟随金色路线取回五件信物，完成鼓手、印刷学徒、琴师、母亲、守钟人的委托，再去两岸召集四组合唱。右下角小地图标出任务点和可选的三只幼猫。按 M 或点地图可以停表、查看全部任务，错过路口后可返回当前路口。对话用数字键或点击选择，演奏可以重试。
 
-《马赛曲》使用 [United States Navy Band 的公版录音](https://commons.wikimedia.org/wiki/File:La_Marseillaise.ogg)，片头可试听，结局可播放全曲。Web Audio 另行合成鼓点、琴声、远处炮声、枪声和犬吠，浏览器可用的英语语音朗读对白。无英语语音包的设备可能只有字幕。运行 `node scripts/cat-standalone.mjs` 可另存独立的 `standalone/rooftops.html`，只含本章，无需本地服务器。需要支持 WebGL2 和 DecompressionStream 的浏览器。运行 `npm run test:cat` 检查跨屋面、变高跳、不同帧率的引导路线通关、互动、计时和幼猫支线。
+《马赛曲》使用 [United States Navy Band 的公版录音](https://commons.wikimedia.org/wiki/File:La_Marseillaise.ogg)，片头可试听，结局可播放全曲。Web Audio 另行合成鼓点、琴声、远处炮声、枪声和犬吠。20 句原创法语旁白和对白由 PowerPack SeedAudio 1.5 生成，已分句存入 `src/cat/fr`。法语原文和随当前语言切换的中英译文在 `src/cat/voices.ts`，通关后可逐句回听。
+
+鼓手的十二个音符按 Web Audio 时钟判定。D / K 或 1 / 2 对应低鼓和高鼓，触屏按下即判定。普通档需 8 分，慢速档需 7 分，每 3 次抢拍扣 1 分。印刷铺按河名排铅字，琴师的两小节五线谱可听示范，钟廊分三轮听完再回敲。演奏期间停表，可反复尝试。
+
+运行 `node scripts/cat-standalone.mjs` 可另存独立的 `standalone/rooftops.html`，只含本章，无需本地服务器。需要支持 WebGL2 和 DecompressionStream 的浏览器。运行 `npm run test:cat` 检查跨屋面、变高跳、不同帧率的引导路线通关、互动、计时和幼猫支线。
 
 ## 本地运行
 

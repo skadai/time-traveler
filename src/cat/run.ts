@@ -1,3 +1,4 @@
+import { Lesson } from './lesson'
 import {
   A,
   kittens,
@@ -91,7 +92,9 @@ export class Run {
     return this.rescued.filter(Boolean).length
   }
   // Each encounter leaves one piece of music. A wrong note never costs time.
-  phrase: number[] = []
+  lesson = new Lesson(0)
+  drumScore = 0
+  drumCombo = 0
   mistakes = 0
   keepsake = false
   get target() {
@@ -104,28 +107,29 @@ export class Run {
   get limit() {
     return -(ropes[this.quest] ?? Infinity)
   }
-  get pattern() {
-    return [[0, 1, 0], [1], [0, 0, 1, 1, 2], [0], [1, 0, 2, 1]][this.quest] ?? []
+  playNote(key: number, now: number) {
+    if (!this.talking) return 'idle'
+    const status = this.lesson.play(key, now)
+    if (status === 'retry') this.mistakes++
+    if (status === 'done') this.complete(key)
+    return status
   }
-  playNote(key: number) {
-    if (!this.talking || key < 0 || key > (this.quest === 2 || this.quest === 4 ? 2 : 1)) return 'idle'
-    if (this.quest !== 3 && this.pattern[this.phrase.length] !== key) {
-      this.mistakes++
-      this.phrase = []
-      return 'retry'
-    }
-    this.phrase.push(key)
-    if (this.phrase.length < this.pattern.length) return 'more'
-    if (this.quest === 0) this.rhythm = 'full'
+  acceptDrums() {
+    if (!this.talking || this.quest !== 0 || !this.lesson.passed) return false
+    this.rhythm = 'full'
+    this.drumScore = this.lesson.hits
+    this.drumCombo = this.lesson.best
+    this.complete(0)
+    return true
+  }
+  private complete(key: number) {
     if (this.quest === 3) {
       this.keepsake = key === 1
       if (this.keepsake) this.boost = 18
       else this.clock += 30
     }
     this.quest++
-    this.phrase = []
     this.talking = false
-    return 'done'
   }
   // The map can recall a lost player to a safe approach on the current roof.
   retrace() {
@@ -375,6 +379,7 @@ export class Run {
     })
     if (this.onGround && distance(this, this.target) < 2.05) {
       if (this.quest < finds.length && this.bag[this.quest]) {
+        this.lesson = new Lesson(this.quest)
         this.talking = true
         this.vx = this.vz = 0
         this.yaw = Math.atan2(this.x - this.target.x, this.z - this.target.z)

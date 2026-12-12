@@ -9,8 +9,10 @@ import { buildTown } from './town'
 import { loadMinette, type Minette } from './minette'
 import { night } from './night'
 import { Sound } from './sound'
+import { challenge, paintChallenge } from './recital'
 import { destination, drawMap } from './guide'
-import { controls, encounters, errands, lines, lore, notes, objective, pickup, stages, tokens, type Pair } from './text'
+import { controls, encounters, errands, opening, lore, notes, objective, pickup, stages, tokens } from './text'
+import { voices, type Voice } from './voices'
 import './style.css'
 
 const $ = (id: string) => document.getElementById(id)!
@@ -69,7 +71,7 @@ const landing = new T.Mesh(
 )
 landing.rotation.x = -Math.PI / 2
 scene.add(landing)
-type Mode = 'title' | 'play' | 'pause' | 'talk' | 'map' | 'attic' | 'end' | 'archive'
+type Mode = 'title' | 'play' | 'pause' | 'talk' | 'map' | 'attic' | 'end' | 'archive' | 'voices'
 let mode: Mode = 'title',
   run = new Run(),
   first = false,
@@ -81,7 +83,7 @@ let lastLand = -1,
   lastHud = '',
   subLeft = 0,
   toastLeft = 0,
-  lastLine: Pair | null = null
+  lastLine: Voice | null = null
 let thumbHeld = false,
   pressed = false
 const keys = new Set<string>()
@@ -132,12 +134,25 @@ addEventListener('keydown', (e) => {
     openMap()
     return
   }
-  if (mode === 'talk' && !e.repeat && /^Digit[123]$/.test(e.code)) {
-    play(+e.code.slice(-1) - 1)
+  if (mode === 'talk') {
+    if (e.repeat) return
+    const k = /^Digit[1-5]$/.test(e.code)
+      ? Number(e.code.slice(-1)) - 1
+      : run.quest === 0
+        ? ['KeyD', 'KeyK'].indexOf(e.code)
+        : -1
+    if (k >= 0) {
+      e.preventDefault()
+      play(k)
+    } else if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+      if (run.lesson.passed) acceptDrums()
+      else beginLesson(false)
+    }
     return
   }
   if (e.code === 'Escape' && !e.repeat) {
-    if (mode === 'archive') {
+    if (mode === 'archive' || mode === 'voices') {
+      if (mode === 'voices') audio.silence()
       mode = 'end'
       screen()
     } else pause()
@@ -168,25 +183,49 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code))
 function away() {
   if (mode === 'play') pause()
-  else if (mode === 'attic' || mode === 'talk' || mode === 'title' || mode === 'end' || mode === 'archive')
+  else if (
+    mode === 'attic' ||
+    mode === 'talk' ||
+    mode === 'title' ||
+    mode === 'end' ||
+    mode === 'voices' ||
+    mode === 'archive'
+  )
     audio.suspend(true)
   clear()
 }
 addEventListener('blur', away)
 addEventListener('focus', () => {
-  if (mode === 'attic' || mode === 'talk' || mode === 'title' || mode === 'end' || mode === 'archive')
+  if (
+    mode === 'attic' ||
+    mode === 'talk' ||
+    mode === 'title' ||
+    mode === 'end' ||
+    mode === 'voices' ||
+    mode === 'archive'
+  )
     audio.suspend(false)
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) away()
-  else if (mode === 'attic' || mode === 'talk' || mode === 'title' || mode === 'end' || mode === 'archive')
+  else if (
+    mode === 'attic' ||
+    mode === 'talk' ||
+    mode === 'title' ||
+    mode === 'end' ||
+    mode === 'voices' ||
+    mode === 'archive'
+  )
     audio.suspend(false)
 })
-function say(pair: Pair, secs = 3.5) {
-  lastLine = pair
-  subLeft = secs
-  $('sub').textContent = t(...pair)
-  audio.speak(pair[0])
+function caption(line: Voice) {
+  return '<span lang="fr">' + line.fr + '</span><span>' + t(...line.translation) + '</span>'
+}
+function say(line: Voice) {
+  lastLine = line
+  subLeft = Math.max(3.2, line.seconds + 0.42)
+  $('sub').innerHTML = caption(line)
+  audio.speak(line)
 }
 function toast(text: string, duration = 1.45) {
   $('toast').textContent = text
@@ -234,7 +273,6 @@ const btn = (id: string, name: string, cls = '') =>
 const lang = () => btn('lang', t('中文', 'English'), 'link')
 const chapters = () => (offline ? '' : '<a href="/#cat">‹ ' + t('Chapters', '选章') + '</a>')
 const sound = () => btn('sound', audio.muted ? t('Sound off', '已静音') : t('Sound on', '有声'), 'link')
-let retry = false
 function openMap() {
   if (mode !== 'play' && mode !== 'map') return
   clear()
@@ -242,23 +280,45 @@ function openMap() {
   audio.suspend(mode === 'map')
   screen()
 }
+function beginLesson(slow: boolean) {
+  if (mode !== 'talk' || !run.lesson.begin(audio.now(), slow)) return
+  audio.demo(run.lesson)
+  screen()
+}
+function acceptDrums() {
+  if (mode === 'talk' && run.acceptDrums()) depart(0)
+}
 function play(k: number) {
+  if (mode !== 'talk') return
   const q = run.quest
-  const result = run.playNote(k)
-  if (result === 'idle') return
-  audio.note(q, k)
-  retry = result === 'retry'
-  if (result === 'done') {
-    mode = 'play'
-    audio.conversation(false)
-    audio.setDrums(run.rhythm)
-    if (q === 2) audio.music(21, 17, 0.74)
-    if (q === 4) audio.music(0, 80, 0.72)
-    clear()
-    snap = true
-    say(encounters[q].after, 4)
-    toast(t(...tokens[q]) + t(' delivered', ' 已送达') + '  ·  ' + (q + 1) + '/5')
+  const phase = run.lesson.phase
+  const result = run.playNote(k, audio.now())
+  if (result === 'idle') {
+    if (phase !== run.lesson.phase) screen()
+    return
   }
+  audio.note(q, k)
+  if (result === 'done') return depart(q)
+  if (q !== 0 || phase !== run.lesson.phase) screen()
+  const pad = document.querySelector<HTMLElement>('[data-pad="' + k + '"]')
+  pad?.animate?.(
+    [
+      { filter: 'brightness(1.8)', transform: 'translateY(2px)' },
+      { filter: 'brightness(1)', transform: 'translateY(0)' },
+    ],
+    { duration: 130 },
+  )
+}
+function depart(q: number) {
+  mode = 'play'
+  audio.conversation(false)
+  audio.setDrums(run.rhythm)
+  if (q === 2) audio.music(21, 17, 0.74)
+  if (q === 4) audio.music(0, 80, 0.72)
+  clear()
+  snap = true
+  say(encounters[q].after)
+  toast(t(...tokens[q]) + t(' delivered', ' 已送达') + '  ·  ' + (q + 1) + '/5')
   screen()
 }
 function panel() {
@@ -266,40 +326,31 @@ function panel() {
   if (mode === 'talk') {
     const q = run.quest,
       e = encounters[q],
-      musical = q !== 1 && q !== 3
-    const notes = run.pattern
-      .map(
-        (n, i) =>
-          '<b class="' +
-          (run.phrase.length > i ? 'struck' : run.phrase.length === i ? 'current' : '') +
-          '">' +
-          t(...e.keys[n]) +
-          '</b>',
-      )
-      .join('')
+      l = run.lesson
+    const busy = l.phase === 'listen' || l.phase === 'drum'
     return (
-      '<article><small>' +
+      '<article class="recital part' +
+      q +
+      ' ' +
+      l.phase +
+      '">' +
+      '<header><small>' +
       t(...stages[q]) +
       '　/　' +
       t(...tokens[q]) +
-      '</small><h2>' +
+      '</small>' +
+      '<h2>' +
       t(...e.title) +
-      '</h2><p>' +
-      t(...e.line) +
-      '</p>' +
-      (musical ? '<div class="phrase">' + notes + '</div>' : '') +
-      '<div class="instruction">' +
-      (retry
-        ? q === 1
-          ? t('Luc said the Rhine. Try printing again.', '鼓手提到的是莱茵河，再印一次吧。')
-          : t('Try again from the first note.', '差一点，从第一拍再来。')
-        : musical
-          ? t('Play the highlighted notes in order.', '照上方顺序，点按下方的音。')
-          : t('Choose a reply.', '选择你的回应。')) +
-      '</div>' +
-      row(e.keys.map((k, i) => btn('key' + i, (touch() ? '' : i + 1 + '　') + t(...k), 'note')).join('')) +
-      row((musical ? btn('demo', t('▶ Listen', '▶ 示范'), 'link') : '') + sound() + lang()) +
-      '</article>'
+      '</h2></header>' +
+      '<p class="spoken">' +
+      caption(e.line) +
+      '</p><section class="instrument">' +
+      challenge(l, touch()) +
+      '</section><div class="extras">' +
+      (busy ? '' : btn('speak', t('↻ Voice', '↻ 重听法语'), 'link')) +
+      sound() +
+      lang() +
+      '</div></article>'
     )
   }
   if (mode === 'map') {
@@ -356,7 +407,7 @@ function panel() {
       '</h1><p class="place">' +
       t('25 April  ·  On the eve of a song', '四月二十五日夜　·　《马赛曲》诞生前夕') +
       '</p></article><footer><p>' +
-      t(...lines.opening) +
+      t(...opening) +
       '</p>' +
       row(
         btn('start', t('Take to the roofs', '跃上屋顶'), 'main') +
@@ -402,10 +453,7 @@ function panel() {
             'Rouget sets down the first notes of the War Song for the Army of the Rhine. The world will call it La Marseillaise.',
             '鲁热写下了《莱茵军战歌》开头的音符。后来，世界记住了它的另一个名字——《马赛曲》。',
           )
-        : t(
-            'The song is still unfinished. Try the wooden shortcut at the long gap.',
-            '笔尖停在谱纸上。再试一次，试试从长缺口左侧的木架绕行。',
-          )) +
+        : caption(voices.out)) +
       '</p><p class="stat">' +
       t('Errands ', '送达 ') +
       Math.min(5, run.quest) +
@@ -413,6 +461,9 @@ function panel() {
       t('Kittens ', '幼猫 ') +
       run.family +
       '/3　 ·　' +
+      t('Drum ', '鼓点 ') +
+      run.drumScore +
+      '/12　 ·　' +
       t('On beat ', '踩拍 ') +
       run.hits +
       '/' +
@@ -424,12 +475,50 @@ function panel() {
       row(
         btn('restart', t('Run again', '再跑一次'), 'main') +
           btn('history', t('Behind the story', '幕后故事')) +
+          (run.won ? btn('voices', t('French voices', '法语台词回听')) : '') +
           (run.won ? btn('replay', t('Full recording', '播放全曲')) : ''),
       ) +
       row(lang() + sound() + chapters()) +
       '<div class="credit">La Marseillaise · United States Navy Band</div>' +
       '</article>'
     )
+  if (mode === 'voices') {
+    const lines = [
+      voices.intro,
+      ...encounters.flatMap((e, i) => [pickup[i], e.line, e.after]),
+      voices.singing,
+      voices.few,
+      voices.all,
+      voices.out,
+    ]
+    return (
+      '<article><header><small>STRASBOURG　·　1792</small>' +
+      lang() +
+      sound() +
+      btn('back', t('Back', '返回')) +
+      '</header>' +
+      '<h2>' +
+      t('Voices of Strasbourg', '斯特拉斯堡的声音') +
+      '</h2><p class="credit">Français　 /　 PowerPack SeedAudio 1.5</p>' +
+      lines
+        .map((line, i) => {
+          const actor = encounters.find((e) => e.line === line || e.after === line)
+          return (
+            '<button class="track" data-voice="' +
+            Object.values(voices).indexOf(line) +
+            '"><b>▶ ' +
+            String(i + 1).padStart(2, '0') +
+            '</b><span><small>' +
+            (actor ? t(...actor.title) : t('Narrator', '旁白')) +
+            '</small>' +
+            caption(line) +
+            '</span></button>'
+          )
+        })
+        .join('') +
+      '</article>'
+    )
+  }
   if (mode === 'archive') {
     const [title, body, label] = lore[slide]
     return (
@@ -475,7 +564,7 @@ function screen() {
         : ''
   $('hud').hidden = mode !== 'play'
   $('whiskers').hidden = mode !== 'play' || !first
-  if (lastLine) $('sub').textContent = t(...lastLine)
+  if (lastLine) $('sub').innerHTML = caption(lastLine)
   thumbs.update(mode === 'play', viewName())
   if (mode !== 'attic' && mode !== 'play') {
     $('sub').classList.remove('on')
@@ -515,13 +604,36 @@ function start() {
   lastLand = -1
   snap = true
   screen()
-  say(lines.intro, 5.8)
+  say(voices.intro)
 }
 function advance(n: number) {
   slide = (slide + n + lore.length) % lore.length
   screen()
 }
+// Judge on contact. Keyboard-generated clicks still work with assistive input.
+document.addEventListener('pointerdown', (e) => {
+  const pad = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pad]')
+  if (!pad || pad.disabled || e.button !== 0 || run.quest !== 0) return
+  e.preventDefault()
+  play(Number(pad.dataset.pad))
+})
 document.addEventListener('click', (e) => {
+  const pad = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pad]')
+  if (pad) {
+    if (!pad.disabled && (run.quest !== 0 || e.detail === 0)) play(Number(pad.dataset.pad))
+    return
+  }
+  const line = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-voice]')
+  if (line && mode === 'voices') {
+    if (audio.muted) {
+      audio.mute(false)
+      $('panel').querySelector('[data-do=sound]')!.textContent = t('Sound on', '有声')
+    }
+    $('panel').querySelector('.track.active')?.classList.remove('active')
+    line.classList.add('active')
+    audio.speak(Object.values(voices)[Number(line.dataset.voice)])
+    return
+  }
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-do]')
   if (!b) return
   switch (b.dataset.do) {
@@ -539,14 +651,21 @@ document.addEventListener('click', (e) => {
         openMap()
       }
       return
-    case 'demo':
-      audio.silence()
-      audio.demo(run.quest, run.pattern)
+    case 'speak':
+      if (mode === 'talk') {
+        audio.mute(false)
+        audio.speak(encounters[run.quest].line)
+        screen()
+      }
       return
-    case 'key0':
-    case 'key1':
-    case 'key2':
-      play(Number(b.dataset.do.slice(-1)))
+    case 'slow':
+      beginLesson(true)
+      return
+    case 'begin':
+      beginLesson(false)
+      return
+    case 'accept':
+      acceptDrums()
       return
     case 'view':
       view()
@@ -569,6 +688,11 @@ document.addEventListener('click', (e) => {
       audio.mute(false)
       audio.music(0, 21)
       break
+    case 'voices':
+      audio.stopScore()
+      audio.silence()
+      mode = 'voices'
+      break
     case 'history':
       mode = 'archive'
       slide = 0
@@ -579,6 +703,7 @@ document.addEventListener('click', (e) => {
       mode = 'end'
       break
     case 'back':
+      audio.silence()
       mode = 'end'
       break
     case 'prev':
@@ -631,10 +756,9 @@ function react(e: Event) {
       mode = 'talk'
       subLeft = toastLeft = 0
       snap = true
-      retry = false
       clear()
       audio.conversation(true)
-      audio.speak(encounters[run.quest].line[0])
+      audio.speak(encounters[run.quest].line)
       screen()
       break
     case 'mew':
@@ -659,7 +783,7 @@ function react(e: Event) {
       first = false
       toastLeft = 0
       cinema = audio.opening()
-      say(lines.singing, 4)
+      say(voices.singing)
       snap = true
       screen()
       break
@@ -667,7 +791,7 @@ function react(e: Event) {
       mode = 'end'
       clear()
       audio.stopScore()
-      say(lines.out)
+      say(voices.out)
       screen()
       break
   }
@@ -788,15 +912,22 @@ function cameraStep(dt: number) {
   } else if (inside) {
     const shift = mode === 'end' && !narrow ? -0.75 : 0
     const pan = Math.min(1, finale / 11)
-    eye.set(80.77 - 0.88 * pan, 21.77 + pan * 0.29, narrow ? 5 + pan : 3.46 + pan * 0.75)
-    target.set(80.18 + shift, 21.23, 0.31)
+    // Frame both ends of the desk on narrow screens without raising the lens through the ceiling.
+    const width = 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect
+    const distance = Math.min(11, Math.max(3.46 + pan * 0.75, 0.96 + (3.72 + pan * 0.24) / width))
+    eye.set(narrow ? 79.98 : 80.77 - 0.88 * pan, narrow ? 22.12 + pan * 0.15 : 21.77 + pan * 0.29, distance)
+    target.set(narrow ? 79.96 : 80.18 + shift, narrow ? 21.35 : 21.23, 0.31)
   } else if (mode === 'talk') {
     const p = r.target
     const a = Math.atan2(r.x - p.x, r.z - p.z) + 0.85,
       back = narrow ? 5.35 : 3.36
     eye.set(p.x + Math.sin(a) * back, p.y + 1.52, p.z + Math.cos(a) * back)
     const side = narrow ? -0.89 : -1.42
-    target.set(p.x + Math.cos(a) * side, p.y + (narrow ? -0.76 : 0.9), p.z - Math.sin(a) * side)
+    target.set(
+      p.x + Math.cos(a) * side,
+      p.y + (narrow ? (innerHeight < 735 ? -1.66 : -0.76) : 0.9),
+      p.z - Math.sin(a) * side,
+    )
   } else if (first) {
     eye.set(r.x, Math.max(r.y + 0.52, baseY + 0.61), r.z - 0.24)
     target.set(r.x + r.vx * 0.095, eye.y - 0.76, r.z - 6)
@@ -835,20 +966,19 @@ function update(dt: number) {
   if (mode === 'play') for (const e of run.step(dt, input(), beat)) react(e)
   if (mode === 'attic') {
     finale += dt
-    if (finale >= 5 && finale - dt < 5 && run.family) {
+    if (finale >= 6 && finale - dt < 6 && run.family) {
       audio.meow()
-      say(
-        [
-          run.family === 3 ? 'Three small voices join the band.' : 'Even the kittens know the tune.',
-          run.family === 3 ? '三只小猫都到家了。听，它们也在唱。' : '连阁楼里的小猫也跟着哼了起来。',
-        ],
-        4,
-      )
+      say(run.family === 3 ? voices.all : voices.few)
     }
     if (finale > Math.min(13, cinema) + 0.6) {
       mode = 'end'
       screen()
     }
+  }
+  if (mode === 'talk') {
+    const t = audio.now()
+    if (run.lesson.tick(t)) screen()
+    paintChallenge($('panel'), run.lesson, t)
   }
   const display = mode === 'play' || mode === 'attic'
   $('sub').classList.toggle('on', display && subLeft > 0)

@@ -15,3 +15,8 @@ La Marseillaise — Claude Joseph Rouget de Lisle (1792), performed by the Unite
 Public domain recording, transcoded from Ogg Vorbis to MP3 for offline and mobile playback.
 https://commons.wikimedia.org/wiki/File:La_Marseillaise.ogg
 Original Web Audio cues, percussion, effects and violin arrangement for the night journey.
+
+Chapter III French dialogue and narration — original script and fictional performances,
+generated with PowerPack SeedAudio 1.5. Split into 20 voice lines, loudness-normalized
+and encoded as mono MP3. French and localized captions are maintained in src/cat/voices.ts.
+The two-bar exercise is a simplified arrangement for the game.

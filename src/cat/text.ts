@@ -1,5 +1,6 @@
 import { t } from '../core/language'
 import type { Run } from './run'
+import { voices, type Voice } from './voices'
 export type Pair = [en: string, zh: string]
 export const stages: Pair[] = [
   ['Petite France', '小法兰西区'],
@@ -50,94 +51,58 @@ export const errands: Pair[] = [
     '沿木桥往返两岸，唤醒四组合唱者，再把歌声送进鲁热亮灯的阁楼。',
   ],
 ]
-export const encounters: { title: Pair; line: Pair; keys: Pair[]; after: Pair }[] = [
+export const encounters: { title: Pair; line: Voice; after: Voice; keys: Pair[] }[] = [
   {
     title: ['Luc · the drummer', '小鼓手 · 吕西安'],
-    line: [
-      'You found it! My hands shake when I think of the Rhine. Play the first three beats with me?',
-      '你捡回来了！一想到明天要去莱茵河，我的手就发抖。陪我打头三拍好吗？',
-    ],
+    line: voices.luc,
+    after: voices.lucAfter,
     keys: [
-      ['Boom', '咚'],
-      ['Tap', '嗒'],
+      ['Low', '低鼓'],
+      ['High', '高鼓'],
     ],
-    after: ['The Rhine! Tell the printer where we march.', '记住，是莱茵河！替我告诉印刷铺的学徒。'],
   },
   {
     title: ['Émile · the apprentice', '印刷学徒 · 埃米尔'],
-    line: [
-      'Wet ink, tiny paw prints… You smudged the river! Where did Luc say he was marching?',
-      '油墨还没干，你这一脚把河名踩糊了！鼓手说他们明天去哪儿？',
-    ],
+    line: voices.emile,
+    after: voices.emileAfter,
     keys: [
-      ['The Seine', '塞纳河'],
-      ['The Rhine', '莱茵河'],
+      ['H', 'H'],
+      ['N', 'N'],
+      ['R', 'R'],
+      ['I', 'I'],
     ],
-    after: ['The Army of the Rhine! There’s a pianist above the high eaves.', '莱茵军！快，高檐上的琴师还等着谱纸呢。'],
   },
   {
     title: ['Adèle · the pianist', '琴师 · 阿黛尔'],
-    line: [
-      'My dog will only give up his paper to a cat. Walk your paws up the keys. I’ll write it down.',
-      '我的狗，偏肯把纸让给一只猫。来，用爪子踩琴键，我把你弹的写下来。',
-    ],
-    keys: [
-      ['D · Re', 'Re'],
-      ['G · Sol', 'Sol'],
-      ['A · La', 'La'],
-    ],
-    after: [
-      'Hear the tune rise? There’s a ribbon caught in the rigging.',
-      '听，旋律往上走了！码头的桅杆上还挂着一朵花结。',
-    ],
+    line: voices.adele,
+    after: voices.adeleAfter,
+    keys: ['Re', 'Sol', 'La', 'Si', 'Re′'].map((n) => [n, n]),
   },
   {
     title: ['Jeanne · at the quay', '码头的母亲 · 让娜'],
-    line: [
-      'His father wore those colours. Should I pin them over his heart, or tie them to the mast so he can see us from the river?',
-      '他父亲也戴过这朵花。别在他胸前，还是系到桅杆上，让他在船上也能看见我们？',
-    ],
+    line: voices.jeanne,
+    after: voices.jeanneAfter,
     keys: [
       ['On his coat · +30s', '别在胸口 · 加 30 秒'],
       ['On the mast · speed', '系到桅杆 · 加速'],
     ],
-    after: ['We’ll sing until his boat is out of sight.', '只要还能看见船，我们就一直唱。'],
   },
   {
     title: ['Baptiste · the bell keeper', '守钟人 · 巴蒂斯特'],
-    line: [
-      'One candle left. The singers across the water are waiting for the four bells of dawn. Will you call them?',
-      '只剩最后一点蜡了。两岸的歌手都在等四声晨钟。小家伙，你来叫醒他们吧。',
-    ],
+    line: voices.baptiste,
+    after: voices.baptisteAfter,
     keys: [
       ['Low', '低钟'],
       ['Mid', '中钟'],
       ['High', '高钟'],
     ],
-    after: [
-      'Four choirs, one song. Cross to the right for the first voice!',
-      '四处歌声，合成一首歌。过桥去右岸，找到第一组歌手！',
-    ],
   },
 ]
-export const lines = {
-  intro: [
-    'Strasbourg, April 1792. Rouget needs a song. Over the first bridge, a drumstick waits.',
-    '1792 年，斯特拉斯堡。鲁热正等着一首歌。先跳过两道屋檐，右转过桥找鼓槌。',
-  ],
-  opening: [
-    'Five errands, one song. Follow the gold trail to the first drumstick.',
-    '跑遍两岸，带回五件信物，为鲁热谱出《马赛曲》。先过桥找鼓槌。',
-  ],
-  stick: ['The boy on the left bank is missing a drumstick.', '左岸的小鼓手正缺这根鼓槌。'],
-  poster: ['A paw print on the wet ink. Better find the printer!', '哎呀，告示上多了个爪印。快去找印刷学徒！'],
-  paper: ['Paper for the pianist. Take the bridge back to the left.', '叼好谱纸，过桥回左岸找琴师。'],
-  ribbon: ['A keepsake for a son leaving at dawn.', '这朵花结，是母亲给明早启程的儿子准备的。'],
-  wax: ['Twenty more seconds of light. Find the keeper.', '烛头续了二十秒的光。去找守钟人。'],
-  singing: ['The first line of the song for the Army of the Rhine.', '听，写给莱茵军的战歌，有了第一句。'],
-  out: ['The last light has gone out.', '最后一点烛光熄灭了。'],
-} satisfies Record<string, Pair>
-export const pickup = [lines.stick, lines.poster, lines.paper, lines.ribbon, lines.wax]
+export const opening: Pair = [
+  'Five errands, one song. Follow the gold trail to the first drumstick.',
+  '跑遍两岸，带回五件信物，为鲁热谱出《马赛曲》。先过桥找鼓槌。',
+]
+export const pickup = [voices.stick, voices.poster, voices.paper, voices.ribbon, voices.wax]
 export const lore: Pair[][] = [
   [
     ['A night in Strasbourg', '斯特拉斯堡的一夜'],

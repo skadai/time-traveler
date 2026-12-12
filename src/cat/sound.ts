@@ -1,5 +1,7 @@
+import { pitch, type Lesson } from './lesson'
 // WebAudio score for the rooftops: night wind, Rouget's hesitant violin and the drum layer the cat brings back.
 // The melody of La Marseillaise (Rouget de Lisle, 1792) is in the public domain.
+import type { Voice } from './voices'
 import recording from './marseillaise.mp3?url'
 import { SPB, type Rhythm } from './run'
 import { mediaPlayback, recoverAudio, resumeAudio } from '../audio/playback'
@@ -57,19 +59,45 @@ export class Sound {
   setLayers(items: boolean[]) {
     this.layers = items.slice()
   }
-  speak(line: string) {
-    if (this.muted || !('speechSynthesis' in window)) return
-    speechSynthesis.cancel()
-    const text = new SpeechSynthesisUtterance(line)
-    const voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith('en') && v.localService)
-    if (voice) text.voice = voice
-    text.lang = voice?.lang || 'en-GB'
-    text.rate = 0.97
-    text.volume = 0.86
-    speechSynthesis.speak(text)
+  private clips = new Map<string, Promise<AudioBuffer>>()
+  private speech?: AudioBufferSourceNode
+  private speechId = 0
+  private backing!: GainNode
+  // No system TTS. The same dry French takes are used on the web and offline.
+  speak(line: Voice) {
+    this.silence()
+    const ac = this.ctx
+    if (!ac) return
+    const id = this.speechId
+    let buffer = this.clips.get(line.url)
+    if (!buffer) {
+      buffer = fetch(line.url)
+        .then((r) => r.arrayBuffer())
+        .then((b) => ac.decodeAudioData(b))
+      this.clips.set(line.url, buffer)
+    }
+    void buffer
+      .then((clip) => {
+        if (id !== this.speechId) return
+        const s = (this.speech = ac.createBufferSource())
+        s.buffer = clip
+        s.connect(this.master)
+        s.onended = () => {
+          if (id === this.speechId) this.silence()
+        }
+        this.backing.gain.setTargetAtTime(0.36, ac.currentTime, 0.04)
+        s.start()
+      })
+      .catch(() => {
+        this.clips.delete(line.url)
+        console.warn('Unable to load French voice', line.fr)
+      })
   }
   silence() {
-    if ('speechSynthesis' in window) speechSynthesis.cancel()
+    this.speechId++
+    this.speech?.stop()
+    this.speech = undefined
+    if (this.ctx) this.backing.gain.setTargetAtTime(1, this.ctx.currentTime, 0.12)
   }
 
   init() {
@@ -82,6 +110,8 @@ export class Sound {
     const ac = (this.ctx = new AudioContext())
     recoverAudio(ac, () => this.paused)
     this.master = ac.createGain()
+    this.backing = ac.createGain()
+    this.backing.connect(this.master)
     this.master.gain.value = this.muted ? 0 : 0.85
     const limiter = ac.createDynamicsCompressor()
     limiter.threshold.value = -9
@@ -100,19 +130,17 @@ export class Sound {
     const wet = ac.createGain()
     wet.gain.value = 0.25
     this.verb.connect(wet)
-    wet.connect(this.master)
+    wet.connect(this.backing)
     this.noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
     const d = this.noiseBuf.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   }
   mute(on: boolean) {
     this.muted = on
-    if (on) this.silence()
     if (this.ctx) this.master.gain.setTargetAtTime(on ? 0 : 0.85, this.ctx.currentTime, 0.05)
   }
   suspend(on: boolean) {
     this.paused = on
-    if (on) this.silence()
     if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume())
   }
   now() {
@@ -124,7 +152,7 @@ export class Sound {
   }
 
   private out(n: AudioNode, wet = true) {
-    n.connect(this.master)
+    n.connect(this.backing)
     if (wet) n.connect(this.verb)
   }
   private noise(when: number, len: number, vel: number, freq: number, type: BiquadFilterType = 'highpass', q = 1) {
@@ -266,7 +294,7 @@ export class Sound {
     this.windLfo = lfo
     s.connect(f)
     f.connect(g)
-    g.connect(this.master)
+    g.connect(this.backing)
     s.start()
     this.wind = s
     this.dialog = false
@@ -321,7 +349,7 @@ export class Sound {
         g.gain.setValueAtTime(volume, now + len - (duration + offset < buffer.duration ? 1.15 : 0.28))
         g.gain.linearRampToValueAtTime(0, now + len)
         s.connect(g)
-        g.connect(this.master)
+        g.connect(this.backing)
         s.onended = () => {
           if (this.bandSource === s) this.bandSource = undefined
         }
@@ -344,19 +372,47 @@ export class Sound {
     if (on) this.stopBand()
     this.silence()
   }
+  private struck(midi: number, when: number) {
+    const ac = this.ctx!
+    ;[1, 2.001, 3.006, 4.01, 6.035].forEach((ratio, i) => {
+      const o = ac.createOscillator(),
+        g = ac.createGain()
+      o.frequency.value = hz(midi) * ratio
+      const length = 1.25 / (1 + i * 0.62)
+      g.gain.setValueAtTime(0.0001, when)
+      g.gain.exponentialRampToValueAtTime(0.21 / (i + 1), when + 0.008)
+      g.gain.exponentialRampToValueAtTime(0.001, when + length)
+      o.connect(g)
+      this.out(g)
+      this.track(o)
+      o.start(when)
+      o.stop(when + length + 0.02)
+    })
+  }
   note(q: number, k: number, t = this.now()) {
     if (!this.ctx) return
     if (q === 0) {
-      if (k === 0) this.kick(t, 0.56)
-      else this.snare(t, 0.34)
+      if (k === 0) {
+        this.kick(t, 0.54)
+        this.noise(t, 0.22, 0.38, 330, 'bandpass', 1.6)
+      } else this.snare(t, 0.38)
     } else if (q === 2) {
-      this.bell([62, 67, 69][k], t, 0.22)
-      this.violin([62, 67, 69][k], t, 0.22, 0.09)
+      this.struck(pitch[k], t)
     } else if (q === 4) this.bell([50, 55, 62][k], t, 0.26)
     else this.chime()
   }
-  demo(q: number, pattern: number[]) {
-    pattern.forEach((k, i) => this.note(q, k, this.now() + 0.1 + i * 0.42))
+  demo(lesson: Lesson) {
+    this.silence()
+    if (lesson.q === 0) {
+      for (let j = -3; j <= 9; j++) {
+        const t = lesson.start + lesson.spacing * j
+        this.bell(j < 0 ? 79 : j % 4 === 0 ? 74 : 67, t, j < 0 ? 0.115 : 0.045)
+        this.noise(t, 0.095, 0.1, 1450, 'bandpass')
+      }
+    } else {
+      const times = lesson.times
+      lesson.pattern.forEach((key, i) => this.note(lesson.q, key, lesson.start + times[i]))
+    }
   }
   cannon(t = this.now()) {
     const ac = this.ctx!

@@ -10,6 +10,77 @@ try {
   const { path } = await server.ssrLoadModule('/src/cat/guide.ts')
   const { A, finds, floors, height, kittens, ropes, people, returns, chorus, FINISH } =
     await server.ssrLoadModule('/src/cat/course.ts')
+  const { Lesson, march, piano, bells } = await server.ssrLoadModule('/src/cat/lesson.ts')
+  // Use seconds on the audio clock, including long frames, pauses and extra taps.
+  function perform(a, choice = 0) {
+    const l = a.lesson
+    assert.equal(l.q, a.quest)
+    assert(a.talking)
+    if (l.q === 0) {
+      assert(!a.acceptDrums())
+      assert(l.begin(10))
+      assert(!l.begin(11))
+      for (const [i, [, key]] of march.entries()) a.playNote(key, l.due(i))
+      assert(!a.acceptDrums())
+      l.tick(l.end + 0.01)
+      assert(a.acceptDrums())
+      assert.equal(a.drumScore, 12)
+      assert(!a.acceptDrums())
+    } else if (l.q === 4) {
+      let t = 2
+      for (const pattern of bells) {
+        assert.equal(a.playNote(pattern[0], t), 'idle')
+        assert(l.begin(t))
+        assert.equal(a.playNote(pattern[0], t + 0.4), 'idle')
+        for (const [i, time] of l.times.entries()) assert.equal(l.sounding(l.start + time + 0.01), i)
+        t = l.end + 1
+        l.tick(t)
+        assert.equal(a.playNote((pattern[0] + 1) % 3, t), 'retry')
+        for (const key of pattern) a.playNote(key, t++)
+      }
+    } else if (l.q === 3) a.playNote(choice, 0)
+    else {
+      if (l.q === 2) {
+        assert(l.begin(1))
+        assert.equal(a.playNote(0, 1.2), 'idle')
+        l.tick(l.end + 1)
+      }
+      for (const key of l.pattern) a.playNote(key, 20)
+    }
+    assert(!a.talking)
+  }
+  const practice = new Lesson(0)
+  assert.equal(practice.play(0, 0), 'idle')
+  assert(practice.begin(0))
+  practice.tick(practice.end + 1)
+  assert(!practice.passed && practice.hits === 0 && practice.phase === 'result')
+  assert(practice.begin(20, true))
+  practice.play(0, practice.start + 0.1)
+  assert.equal(practice.feedback, 'good')
+  practice.play(0, practice.start + 0.32)
+  assert.equal(practice.feedback, 'early')
+  practice.play(0, practice.due(1))
+  assert.equal(practice.feedback, 'wrong')
+  for (let i = 2; i < 8; i++) practice.play(march[i][1], practice.due(i))
+  practice.tick(practice.end + 1)
+  assert(practice.passed && practice.best === 6 && practice.hits === 7)
+  for (const fps of [20, 30, 60, 120]) {
+    for (const hitCount of [7, 8, 12]) {
+      const drum = new Lesson(0)
+      drum.begin(0)
+      for (let frame = 0; frame < fps * 10; frame++) {
+        const s = frame / fps
+        drum.tick(s)
+        if (drum.next < hitCount && s >= drum.due(drum.next)) drum.play(march[drum.next][1], s)
+      }
+      assert.equal(drum.passed, hitCount >= 8)
+      assert.equal(drum.perfect, hitCount)
+    }
+  }
+  const staff = new Lesson(2)
+  assert.equal(staff.play(piano[0], 0), 'more')
+  assert.equal(staff.play(1, 0.4), 'retry')
+  assert.equal(staff.phrase.length, 1, 'Keep correct notes after a mistake')
   const idle = { side: 0, ahead: 0, jump: false, sprint: false }
   function drive(r, t, input = {}, rate = 60) {
     const events = []
@@ -125,8 +196,8 @@ try {
     const time = a.clock
     drive(a, 2, forward)
     assert.equal(a.clock, time)
-    if (q !== 3) assert.equal(a.playNote(1 - a.pattern[0]), 'retry')
-    for (const k of a.pattern) a.playNote(k)
+    if (q === 1 || q === 2) assert.equal(a.playNote(1, 0), 'retry')
+    perform(a)
     assert.equal(a.quest, q + 1)
     assert(!a.talking)
     if (q === 3) assert.equal(a.clock, time + 30)
@@ -141,7 +212,7 @@ try {
   r = fresh(-2.45, -57)
   r.bag[0] = true
   assert(drive(r, 0.1).includes('talk'))
-  for (const key of r.pattern) r.playNote(key)
+  perform(r)
   assert.equal(path(r)[0].x, A)
   assert.equal(path(r)[0].z, r.z)
   // A player follows the actual gold waypoints, pausing at each lip. No position resets.
@@ -156,8 +227,7 @@ try {
         for (let tick = 0; tick < hz * 210 && !r.done; tick++) {
           if (r.talking) {
             seen.push(r.quest)
-            if (r.quest === 3) r.playNote(1)
-            else for (const k of r.pattern) r.playNote(k)
+            perform(r, 1)
             continue
           }
           let p = path(r)[0]
