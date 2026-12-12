@@ -31,5 +31,10 @@ assert.equal(readdirSync('dist/scott').filter(s=>s.endsWith('.webp')).length,12)
 for(const name of readdirSync('dist/scott').filter(s=>s.endsWith('.webp'))){
  for(const size of ['thumb','preview'])assert(existsSync('dist/scott/'+size+'/'+name))
 }
+for(const id of ['notes','crime','demons','idiot','brothers']){
+ const scan=readFileSync('dist/books/'+id+'.webp')
+ assert.equal(scan.toString('ascii',8,12),'WEBP')
+ assert(scan.length<120000)
+}
 assert(read('404.html').includes('noindex'))
 console.log('Checked HTML, entry links, scripts, chapter frames, audio and models.')

@@ -1,4 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
+import { booksButton } from './books'
 import { t } from '../core/language'
 import { TOTAL_MOMENTS, road, score, type Run } from './ride'
 import { letter, source, titles } from './text'
@@ -735,6 +736,7 @@ export function renderEpilogue(
           ? `<button type="button" data-do="replay" class="ghost-link">▶ ${t('Hear Russian voice', '聆听俄语原声')}</button>`
           : ''
       }
+      ${booksButton()}
     </div>
     <div class="folio-body ${ctrl.heroImage ? '' : 'single'}">
       ${heroHtml}
