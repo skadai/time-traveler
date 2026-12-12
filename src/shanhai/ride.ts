@@ -1,6 +1,8 @@
 // Route metres are compressed along the path, lateral coordinates stay in metres.
 // The physics clock advances in real seconds, independent of render refresh rate.
 export const SCALE=3.3, LIMIT=540, START=17*60+20
+// The observation car runs in front of the A-frame. Keep its entire shell clear.
+export const GONDOLA_OFFSET=18
 export const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x))
 export const sections=[0,1500,2500,3500,4500,5500,6000]
 export const bumps=[180,520,1010,1490,2320,2700,3020,3440,3710,4140,4590,4970,5130,5610,5830]

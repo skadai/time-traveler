@@ -48,18 +48,20 @@ export function moments(scene:Object3D,make:Studio){
  function together(r:Adventure,at:number){
    stage.position.set(2.96,height(6000),-6000/SCALE-1.24*at)
    stage.rotation.y=.1
-   dad.root.position.set(-.33,0,0)
-   kid.root.position.set(.3,0,0)
+   dad.root.position.set(-.473,0,0)
+   kid.root.position.set(.397,0,0)
    kid.root.rotation.y=0
    // Grounded half-strides of .60 and .366 metres. Both palms follow one point.
-   const step=at*1.24*Math.PI/.6,handY=.765+.026*Math.sin(step)
+   const step=at*1.24*Math.PI/.6,handY=.814+.052*Math.sin(step*.5)
    dad.walk(step);kid.walk(step/.61)
    dad.head.rotation.y=-.34*Math.sin(at*.91)
    kid.head.rotation.set(.4,.29*Math.cos(at*1.7),0)
    for(const actor of [dad,kid]){
      const child=actor===kid
      for(const {s,pose,palm,shoe} of actor.legs){
-       const hand=s===(child?-1:1)?V(-actor.root.position.x,handY,-.134):palm.position.clone()
+       const clasp=s===(child?-1:1)
+       const hand=clasp?V(-actor.root.position.x,handY,-.065+.084*Math.sin(step*.5)):palm.position.clone()
+       if(clasp)palm.rotation.z=child?-.72:.48
        pose(actor.torso.position,shoe.position.clone(),hand,true,child&&r.barefoot&&s===1,!child&&r.oily)
      }
    }
@@ -82,8 +84,9 @@ export function moments(scene:Object3D,make:Studio){
      }
    }else{
      together(r,at)
-     eye.set(.91,1.02,tall?4.26:aspect>1.95?4.72:4.21)
-     aim.set(-.18,tall?.55:.53,-.18)
+     const pullBack=clamp(at/3.8)
+     eye.set(.13+.59*pullBack,.96,tall?3.26+pullBack:aspect>1.95?4.1+.62*pullBack:3.54+.67*pullBack)
+     aim.set(-.085,tall?.62:.56,-.18)
    }
    for(const v of [eye,aim])v.applyAxisAngle(V(0,1,0),stage.rotation.y).add(stage.position)
    return true

@@ -1,6 +1,6 @@
 // Pure fixed-step checks. The test driver uses the same pedals, steering and gears as the UI.
 import assert from 'node:assert/strict'
-import {Ride,hhmm,START,zone,hills,uphill,glide,bend,preferred,LIMIT,traffic} from '../src/shanhai/ride.ts'
+import {Ride,hhmm,START,GONDOLA_OFFSET,zone,hills,uphill,glide,bend,preferred,LIMIT,traffic} from '../src/shanhai/ride.ts'
 for(let minute=0;minute<=85;minute++){
  const time=START+minute
  assert.equal(hhmm(minute/85*LIMIT),Math.floor(time/60)+':'+String(time%60).padStart(2,'0'))
@@ -192,4 +192,14 @@ for(const n of parts){
  const node=glb.nodes.find(x=>x.name===n)
  assert(glb.meshes[node.mesh].primitives.every(x=>x.attributes.COLOR_0!=null),n+' lost baked colours')
 }
+// The camera looks through the car from +Z. A front strut used to cover
+// the whole image near 7.8s. Test the exported extents, including the back wall.
+function bounds(name){
+ const node=glb.nodes.find(x=>x.name===name)
+ return glb.meshes[node.mesh].primitives.map(p=>glb.accessors[p.attributes.POSITION])
+}
+const front=Math.max(...bounds('Pier').map(a=>a.max[2]))
+const rear=GONDOLA_OFFSET+Math.min(...bounds('Gondola').map(a=>a.min[2]))
+assert(rear>front,'Observation car intersects the wheel support')
+console.log('Gondola clearance:',(rear-front).toFixed(2),'m')
 console.log('Stage:',parts.length,'painted parts including both rigs and the wheel')

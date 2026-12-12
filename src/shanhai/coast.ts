@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Adventure} from './story'
-import {clamp,SCALE,height,bend} from './ride'
+import {clamp,SCALE,height,bend,GONDOLA_OFFSET} from './ride'
 import {V,group,person,type Studio} from './actors'
 import {ink} from './shore'
 import {slideSite} from './moments'
@@ -241,7 +241,7 @@ export function coast(scene:T.Scene,make:Studio){
    gondola.visible=family
    if(family){
      const up=clamp(endingTime/70)
-     gondola.position.set(-17+62*Math.sin(up*Math.PI),4+122*(.5-.5*Math.cos(up*Math.PI)),-6000/SCALE-125)
+     gondola.position.set(-17+62*Math.sin(up*Math.PI),4+122*(.5-.5*Math.cos(up*Math.PI)),wheel.position.z+GONDOLA_OFFSET)
      sit(father,false,0,r);sit(daughter,true,r.ending===2?.68:.68*clamp((endingTime-43)/5)+.029*Math.sin(t*1.4),r)
      daughter.marks(r)
      return gondola.position
