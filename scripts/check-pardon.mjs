@@ -2,6 +2,33 @@ import {createServer} from 'vite'
 import assert from 'node:assert/strict'
 const vite=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',optimizeDeps:{noDiscovery:true,include:[]}})
 try{
+ const {npc}=await vite.ssrLoadModule('/src/pardon/people.ts')
+ const {ridingGlove,courierHead,greatcoat,skirt}=await vite.ssrLoadModule('/src/pardon/uniform.ts')
+ const general=npc(0,'general'),order=general.getObjectByName('order')
+ assert.equal(order.parent.name,'sleevegeneral0-1')
+ const local=order.position.clone()
+ for (const reach of [0,1,.86,0]) {
+   general.userData.pose(2.5,.3,reach)
+   general.updateMatrixWorld(true)
+   assert.equal(order.visible,reach>.65)
+   assert(order.position.equals(local))
+   assert(order.matrixWorld.elements.every(Number.isFinite))
+ }
+ const composer=npc(2,'rouget')
+ assert(composer.userData.hand?.parent)
+ const drummer=npc(1,'tambour')
+ for(const role of [composer,drummer,npc(2,'white'),npc(3,'groom'),npc(4,'child')]) {
+   role.userData.pose(3,.7,.15)
+   role.traverse(piece=>{
+     if(!piece.isMesh)return
+     piece.geometry.computeBoundingSphere()
+     assert(Number.isFinite(piece.geometry.boundingSphere.radius),piece.name)
+   })
+ }
+ for(const mesh of [ridingGlove(-1),ridingGlove(1),greatcoat(),courierHead(),skirt(-1),skirt(1)]){
+   assert(mesh.geometry.attributes.position.array.every(Number.isFinite),mesh.name)
+ }
+ console.log('Pass: courier costume, handoff joint, crowd poses, composer and drummer.')
  const {Ride,rest,items,gate,events,arrivalState,score,deadline,length,lane}=await vite.ssrLoadModule('/src/pardon/ride.ts')
  const drive=(r,sec,key=rest)=>{for(let i=0;i<Math.round(sec*90);i++)r.step(1/90,key)}
  for (const [at,mode,n] of [[84,'early',20],[95,'witness',20],[109,'witness',57.333],[110,'witness',60],[117.9,'witness',60],[118,'late',0]]) {

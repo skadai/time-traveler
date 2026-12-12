@@ -1,9 +1,11 @@
 import {
   AmbientLight, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
-  Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, Scene,
+  Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, Scene, PlaneGeometry, ShaderMaterial,
   SphereGeometry, TorusGeometry, Vector3, type Material,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import camp from './camp.glb.gz?url'
+import { loadPaintedMeshes } from '../core/painted-meshes'
 import { createToonMaterial } from '../render/toon'
 
 const box = new BoxGeometry()
@@ -76,8 +78,8 @@ function buildPyramidGore(
   sag = 0.14,
   insetTop = 0.08,
 ): BufferGeometry {
-  const rows = 5
-  const cols = 4
+  const rows = sag < 0 ? 12 : 5
+  const cols = sag < 0 ? 28 : 4
   const positions: number[] = []
   const indices: number[] = []
   const mx = (ax + bx) * 0.5
@@ -96,8 +98,10 @@ function buildPyramidGore(
       const baseZ = az + (bz - az) * u
       // Subtle taut wind-sag inward across the middle of each canvas panel
       const sagAmount = sag * Math.sin(Math.PI * v) * Math.sin(Math.PI * u)
-      const x = baseX * topFactor + inX * sagAmount
-      const z = baseZ * topFactor + inZ * sagAmount
+      const fold = sag < 0 ? .042 * Math.sin(Math.PI * u) * (1 - v)
+        * (Math.cos(11 * Math.PI * u + v) + .52 * Math.cos(21 * Math.PI * u - 3 * v)) : 0
+      const x = baseX * topFactor + inX * (sagAmount + fold)
+      const z = baseZ * topFactor + inZ * (sagAmount + fold)
       positions.push(x, y, z)
     }
   }
@@ -279,10 +283,8 @@ export function createExpeditionTent(): Group {
 }
 
 // ============================================================================
-// 2. UNIFIED LIGNE-CLAIRE PYRAMID TENT INTERIOR & THREE EXPLORERS
-//    - Uses the exact same createToonMaterial + RoundedBoxGeometry Moebius style
-//      as skier.ts, rendered through OutlineCompositePass with crisp #3A3550 ink
-//      outlines and warm golden lantern bloom.
+// 2. Tent interior. Keep a lightweight procedural cast for offline play and
+// devices without gzip streams. The painted cast uses these exact joint frames.
 // ============================================================================
 
 interface ExplorerSpec {
@@ -404,7 +406,7 @@ function buildExplorer(spec: ExplorerSpec) {
 
   head.rotation.x = spec.headTiltX
   body.rotation.y = spec.yaw
-  return { body, head, rightArm }
+  return { body, torso, head, rightArm }
 }
 
 function buildSupplyPack(): Group {
@@ -429,9 +431,60 @@ function buildSupplyPack(): Group {
   return pack
 }
 
+// One shared, soft contact ellipse. Exclude it from the depth/ink prepass.
+const shadePlane = new PlaneGeometry(1, 1)
+const shadePaint = new ShaderMaterial({
+  transparent: true, depthWrite: false,
+  vertexShader: `varying vec2 v;
+    void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `varying vec2 v;
+    void main(){gl_FragColor=vec4(.036,.018,.04,.78*(1.-smoothstep(.16,.5,length(v))));}`,
+})
+
+function ground(parent: Group | Scene, x: number, z: number, w: number, d: number) {
+  const shadow = placePart(parent, shadePlane, shadePaint, x, .007, z, w, d, 1)
+  shadow.rotation.x = -Math.PI / 2
+  shadow.userData.noOutline = true
+  return shadow
+}
+
+// Resolve all pieces before touching the live scene. A failed or slow download
+// must leave both the rescue choreography and the original props intact.
+async function dressCamp(room: Scene, cast: ReturnType<typeof buildExplorer>[], pack: Group, props: Group) {
+  const model = await loadPaintedMeshes(camp)
+  const paint = createToonMaterial({
+    color: 0xffffff, shadowColor: 0x322837, shadowTint: .085, bands: 3, vertexColors: true,
+  })
+  function part(name: string) {
+    const mesh = model(name)
+    mesh.material = paint
+    return mesh
+  }
+  const outfits = cast.map((_, i) => ({
+    quilt: part('Quilt' + i), jacket: part('Jacket' + i),
+    face: part('Face' + i), sleeve: part('Sleeve' + i),
+  }))
+  const gear = part('Camp')
+  const supplies = part('Provisions')
+  cast.forEach(({body, torso, head, rightArm}, i) => {
+    const {quilt, jacket, face, sleeve} = outfits[i]
+    body.clear().add(quilt, torso)
+    torso.clear().add(jacket, head, rightArm)
+    head.clear().add(face)
+    rightArm.clear().add(sleeve)
+    ground(body, 0, .336, 1.22, 1.82)
+  })
+  props.clear().add(gear)
+  pack.clear().add(supplies)
+  ground(room, -1.24, .14, .98, .74)
+  ground(room, 1.45, -.37, 1.04, .77)
+  ground(room, -.508, .115, .61, .49)
+}
+
 export interface TentInteriorRig {
   room: Scene
   pack: Group
+  packShade: Mesh
   centerHead: Group
   centerArm: Group
   leftHead: Group
@@ -444,11 +497,13 @@ export function buildTentInterior(): TentInteriorRig {
   const room = new Scene()
   room.background = new Color(0x4b3838)
 
-  const canvasWall = toonPaint(0xd8ab74, 0x7b5448, { side: DoubleSide, shadowTint: 0.72 })
-  const canvasDark = toonPaint(0xa97d57, 0x5c3f41, { side: DoubleSide, shadowTint: 0.72 })
+  const lining = createToonMaterial({
+    color: 0xffffff, shadowColor: 0x452e39, shadowTint: .18, bands: 3,
+    side: DoubleSide, vertexColors: true,
+  })
   const woodPole = toonPaint(0x7c5137, 0x452d2a)
-  const floorMat = toonPaint(0x766558, 0x463a42)
-  const frostEdgeMat = toonPaint(0xd9e1ec, 0x9aa4bf)
+  const floorMat = toonPaint(0x5c4940, 0x332637)
+  const frostEdgeMat = toonPaint(0x848295, 0x474463)
   const ironMat = toonPaint(0x47454d, 0x2b2834)
   const brassMat = toonPaint(0xe8b962, 0x9b6d33)
   const crateMat = toonPaint(0x9a6a44, 0x5c3e32)
@@ -470,8 +525,21 @@ export function buildTentInterior(): TentInteriorRig {
     const [bx, bz] = corners[(i + 1) % sides]
     // Keep front +Z doorway panel (i === sides - 1) open behind the entering camera
     if (i !== sides - 1) {
-      const goreMat = i % 2 === 0 ? canvasWall : canvasDark
-      room.add(new Mesh(buildPyramidGore(ax, az, bx, bz, peakH, -0.10), goreMat))
+      const panel = buildPyramidGore(ax, az, bx, bz, peakH, -0.10)
+      const position = panel.getAttribute('position')
+      const dye: number[] = []
+      const lamp = new Color(0xb56e3d)
+      for (let j = 0; j < position.count; j++) {
+        const x = position.getX(j), y = position.getY(j), z = position.getZ(j)
+        const distance = Math.hypot(x+1.18, (y-.69)*1.52, (z-.18)*.59)
+        const shade = new Color(i % 2 ? 0x61404a : 0x755050)
+        shade.lerp(lamp, Math.min(1, 1.52/(distance*distance+.57)))
+        const ripple = .095*Math.sin(13*x + 16*z + 3*y) + .034*Math.sin(26*x - 19*z)
+        shade.multiplyScalar((.45+.55*Math.min(1,y*1.25))*(1+ripple))
+        dye.push(shade.r, shade.g, shade.b)
+      }
+      panel.setAttribute('color', new Float32BufferAttribute(dye, 3))
+      room.add(new Mesh(panel, lining))
       const s = 0.56
       addRod(room, woodPole, [ax * s, peakH * 0.44, az * s], [bx * s, peakH * 0.44, bz * s], 0.036)
     }
@@ -485,7 +553,7 @@ export function buildTentInterior(): TentInteriorRig {
   placePart(room, new CylinderGeometry(baseR * 1.05, baseR * 1.05, 0.16, 6), floorMat, 0, -0.08, 0, 1, 1, 1).rotation.y = Math.PI / 6
   placePart(room, new TorusGeometry(baseR * 0.90, 0.16, 5, 12), frostEdgeMat, 0, 0.03, 0, 1, 1, 1).rotation.x = Math.PI / 2
 
-  // 2. Three distinct French ligne-claire explorers with natural, non-uniform human postures
+  // 2. Three explorers with natural, non-uniform human postures
   const wilson = buildExplorer({
     coat: 0x5d7166, coatShadow: 0x384648,
     hood: 0xe3d3b8, hoodShadow: 0x998c82,
@@ -528,26 +596,28 @@ export function buildTentInterior(): TentInteriorRig {
   bowers.body.position.set(0.98, 0, -0.74)
   room.add(bowers.body)
 
+  const props = new Group()
+  room.add(props)
   // 3. Authentic 1912 camp storytelling props (hurricane lantern, Primus stove, Scott's open diary, ration crate)
   // Wooden ration crate on left supporting the glowing brass hurricane lantern
-  placePart(room, padded, crateMat, -1.24, 0.16, 0.14, 0.54, 0.32, 0.42).rotation.y = 0.28
+  placePart(props, padded, crateMat, -1.24, 0.16, 0.14, 0.54, 0.32, 0.42).rotation.y = 0.28
 
   // Glowing brass hurricane lantern (MeshBasicMaterial with HDR warm colour > 1.0 triggers crisp bloom in OutlineCompositePass!)
   const lanternGroup = new Group()
   lanternGroup.position.set(-1.18, 0.32, 0.18)
   room.add(lanternGroup)
-  placePart(lanternGroup, cyl, ironMat, 0, 0.09, 0, 0.28, 0.18, 0.28)
+  placePart(props, cyl, ironMat, -1.18, .41, .18, 0.28, 0.18, 0.28)
   const flameMat = new MeshBasicMaterial({ color: new Color(1.45, 1.02, 0.46) })
   const lanternFlame = placePart(lanternGroup, cyl, flameMat, 0, 0.30, 0, 0.19, 0.28, 0.19)
-  placePart(lanternGroup, cyl, ironMat, 0, 0.48, 0, 0.28, 0.08, 0.28)
-  placePart(lanternGroup, cyl, brassMat, 0, 0.56, 0, 0.15, 0.09, 0.15)
+  placePart(props, cyl, ironMat, -1.18, .80, .18, 0.28, 0.08, 0.28)
+  placePart(props, cyl, brassMat, -1.18, .88, .18, 0.15, 0.09, 0.15)
   for (const side of [-1, 1]) {
-    addRod(lanternGroup, brassMat, [side * 0.13, 0.15, 0], [side * 0.13, 0.48, 0], 0.022)
+    addRod(props, brassMat, [-1.18 + side * 0.13, .47, .18], [-1.18 + side * 0.13, .80, .18], 0.022)
   }
 
   // Brass Primus kerosene stove + blackened billy pot in center-left foreground
-  placePart(room, cyl, brassMat, -0.46, 0.09, 0.10, 0.28, 0.18, 0.28)
-  placePart(room, cyl, ironMat, -0.46, 0.24, 0.10, 0.23, 0.14, 0.23)
+  placePart(props, cyl, brassMat, -0.46, 0.09, 0.10, 0.28, 0.18, 0.28)
+  placePart(props, cyl, ironMat, -0.46, 0.24, 0.10, 0.23, 0.14, 0.23)
 
   // Open expedition journal resting beside Captain Scott
   const diary = new Group()
@@ -556,10 +626,10 @@ export function buildTentInterior(): TentInteriorRig {
   placePart(diary, box, toonPaint(0x5d3d30, 0x392625), 0, 0, 0, 0.34, 0.025, 0.24)
   placePart(diary, box, paperMat, -0.075, 0.018, 0, 0.14, 0.018, 0.21)
   placePart(diary, box, paperMat, 0.075, 0.018, 0, 0.14, 0.018, 0.21)
-  room.add(diary)
+  props.add(diary)
 
   // Spare provision crate tucked along the back-right wall
-  placePart(room, padded, crateMat, 1.38, 0.20, -0.22, 0.56, 0.40, 0.44).rotation.y = -0.42
+  placePart(props, padded, crateMat, 1.38, 0.20, -0.22, 0.56, 0.40, 0.44).rotation.y = -0.42
 
   // 4. Balanced warm lantern lighting so 3-band cel shading stays rich & matte without clipping
   const lanternLight = new PointLight(0xffa747, 0.85, 6, 2)
@@ -574,10 +644,14 @@ export function buildTentInterior(): TentInteriorRig {
   const pack = buildSupplyPack()
   pack.visible = false
   room.add(pack)
+  const packShade = ground(room, .16, .16, 1.08, .86)
+  void dressCamp(room, [wilson, scott, bowers], pack, props)
+    .catch(error => console.warn('Using the procedural camp', error))
 
   return {
     room,
     pack,
+    packShade,
     centerHead: scott.head,
     centerArm: scott.rightArm,
     leftHead: wilson.head,

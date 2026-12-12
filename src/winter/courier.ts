@@ -9,7 +9,7 @@ export function courier(cape:T.Mesh,coat:'black'|'grey'){
    if(!(o instanceof T.Mesh))return
    const m=o.material as T.MeshToonMaterial
    if(!materials.has(m)){
-     const fresh=pigment('rig',m.color.getHex(),false)
+     const fresh=pigment('rig',m.color.getHex(),m.vertexColors)
      fresh.side=m.side;fresh.transparent=m.transparent;fresh.opacity=m.opacity
      materials.set(m,fresh)
    }

@@ -1,3 +1,4 @@
+import { courierHead, greatcoat as uniform, skirt } from './uniform'
 import {
   BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
   MathUtils, Matrix4, Mesh, SphereGeometry, TorusGeometry, Vector3, type Material,
@@ -326,12 +327,7 @@ export function createRider(coat: HorseCoat): RiderRig {
   // 1849 Imperial Russian winter courier uniform (deep charcoal-navy shinel greatcoat, astrakhan fur hat)
   const greatcoat = paint(0x364252, 0x212939, 0.66, { side: DoubleSide })
   const capeMat = paint(0x2d3847, 0x1b2231, 0.66, { side: DoubleSide })
-  const furHatMat = paint(0x292932, 0x181821, 0.68)
-  const capCrownMat = paint(0x455770, 0x2a364b, 0.64)
-  const collarFur = paint(0x454048, 0x292630, 0.66)
-  const hairMat = paint(0x3d302a, 0x251d1f, 0.68)
   const bootMat = paint(0x25232c, 0x15141d, 0.7)
-  const skinMat = paint(0xe2b38f, 0xa37364, 0.58)
   const scarfMat = paint(0xaa3d33, 0x692427, 0.62, { side: DoubleSide })
   const paperMat = paint(0xf4ede0, 0xc3bbb4, 0.55)
   const sealMat = paint(0xc9352b, 0x822022, 0.6)
@@ -474,8 +470,7 @@ export function createRider(coat: HorseCoat): RiderRig {
   for (const side of [-1, 1]) {
     const tail = new Group()
     tail.position.set(side * 0.16, 0.08, 0.14)
-    const panel = addPart(tail, padGeo, greatcoat, side * 0.05, -0.22, 0.22, 0.30, 0.54, 0.065)
-    panel.rotation.set(0.76, side * 0.22, side * 0.14)
+    tail.add(skirt(side))
     riderRoot.add(tail)
     coatTails.push(tail)
   }
@@ -485,17 +480,7 @@ export function createRider(coat: HorseCoat): RiderRig {
   torso.position.set(0, 0.12, 0.0)
   riderRoot.add(torso)
 
-  addPart(torso, padGeo, greatcoat, 0, 0.27, 0.0, 0.46, 0.56, 0.30)
-  addPart(torso, padGeo, capeMat, 0, 0.42, 0.01, 0.58, 0.27, 0.36)
-  addPart(torso, padGeo, collarFur, 0, 0.565, 0.0, 0.42, 0.14, 0.35)
-  addPart(torso, padGeo, scarfMat, 0, 0.54, -0.02, 0.33, 0.09, 0.30)
-  addPart(torso, padGeo, tackDark, 0, 0.11, 0.0, 0.48, 0.075, 0.32)
-  addPart(torso, boxGeo, brassMat, 0, 0.11, -0.165, 0.08, 0.065, 0.02)
-  for (const side of [-1, 1]) {
-    addPart(torso, padGeo, brassMat, side * 0.255, 0.55, 0.0, 0.125, 0.045, 0.16)
-  }
-  const crossStrap = addPart(torso, boxGeo, tackDark, 0, 0.30, 0.0, 0.055, 0.64, 0.33)
-  crossStrap.rotation.z = 0.58
+  torso.add(uniform())
 
   // Hip dispatch satchel holding the cream parchment Imperial reprieve & crimson wax seal
   const satchel = new Group()
@@ -503,8 +488,13 @@ export function createRider(coat: HorseCoat): RiderRig {
   satchel.rotation.y = 0.35
   addPart(satchel, padGeo, saddleLeather, 0, 0, 0, 0.12, 0.24, 0.28)
   addPart(satchel, padGeo, tackDark, 0, 0.06, 0, 0.13, 0.11, 0.29)
-  addPart(satchel, boxGeo, paperMat, 0.02, 0.14, 0.02, 0.035, 0.13, 0.18).rotation.z = -0.12
-  addPart(satchel, cylGeo, sealMat, 0.045, 0.14, 0.02, 0.055, 0.018, 0.055).rotation.z = Math.PI / 2
+  const letter = new Group()
+  satchel.add(letter)
+  addPart(letter, boxGeo, paperMat, .021, .148, .02, .035, .13, .18).rotation.z = -.12
+  addPart(letter, cylGeo, sealMat, .045, .165, .02, .055, .018, .055).rotation.z = Math.PI / 2
+  addPart(satchel, padGeo, saddleLeather, .067, .019, 0, .016, .136, .056)
+  addPart(satchel, boxGeo, brassMat, .081, .017, 0, .012, .049, .069)
+  addPart(satchel, boxGeo, tackDark, .088, .017, 0, .009, .029, .047)
   torso.add(satchel)
 
   // Seamless curved crimson scarf ribbon anchored directly inside the fur collar
@@ -527,12 +517,7 @@ export function createRider(coat: HorseCoat): RiderRig {
   const riderHead = new Group()
   riderHead.position.set(0, 0.63, -0.01)
   torso.add(riderHead)
-  addPart(riderHead, sphereGeo, skinMat, 0, 0.11, -0.03, 0.24, 0.26, 0.24)
-  addPart(riderHead, sphereGeo, hairMat, 0, 0.12, 0.02, 0.255, 0.265, 0.245) // hair covering back of head
-  addPart(riderHead, padGeo, skinMat, 0, 0.10, -0.15, 0.046, 0.065, 0.048) // nose
-  addPart(riderHead, cylGeo, furHatMat, 0, 0.25, -0.01, 0.31, 0.21, 0.31)
-  addPart(riderHead, cylGeo, capCrownMat, 0, 0.35, -0.01, 0.25, 0.06, 0.25)
-  addPart(riderHead, cylGeo, brassMat, 0, 0.25, -0.158, 0.06, 0.02, 0.06).rotation.x = Math.PI / 2
+  riderHead.add(courierHead())
 
   // Articulated rider arms + gloved hands holding the reins
   const riderArms: Array<{
@@ -788,7 +773,7 @@ export function createRider(coat: HorseCoat): RiderRig {
 
     const urgeBob = Math.sin(cycle * twoPi + 0.6) * (0.065 * gallopWeight + 0.05 * smoothTired * moveBlend) * groundedFactor
     const torsoPitch = -(0.06 + 0.34 * racingCrouch + 0.24 * smoothJump + 0.16 * smoothTired * moveBlend) + urgeBob
-    satchel.children[2].visible=satchel.children[3].visible=carrying
+    letter.visible = carrying
     torso.rotation.set(torsoPitch-.18*Math.abs(reach), -smoothTurn * 0.14, -smoothTurn * 0.18-.62*reach, 'YXZ')
     riderHead.rotation.set(-torsoPitch * 0.72, -smoothTurn * 0.22, smoothTurn * 0.08, 'YXZ')
 

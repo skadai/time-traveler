@@ -1,10 +1,24 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { Group } from 'three'
 import { createServer } from 'vite'
 
 const server = await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',optimizeDeps:{noDiscovery:true,include:[]}})
 try {
   const load = name => server.ssrLoadModule('/src/'+name+'.ts')
+  const { loadPaintedMeshes } = await load('core/painted-meshes')
+  const payload = readFileSync(new URL('../src/world/camp.glb.gz', import.meta.url))
+  const camp = await loadPaintedMeshes('data:application/gzip;base64,' + payload.toString('base64'))
+  const parts = ['Camp', 'Provisions']
+  for (const n of [0, 1, 2]) for (const name of ['Face', 'Quilt', 'Sleeve', 'Jacket']) parts.push(name + n)
+  for (const name of parts) {
+    const { geometry } = camp(name)
+    const { position, color, normal } = geometry.attributes
+    assert(position.count > 0 && position.count === color.count && normal.count === color.count, name)
+    geometry.computeBoundingSphere()
+    assert(Number.isFinite(geometry.boundingSphere.radius), name)
+  }
+  console.log('Loaded all 14 painted polar camp meshes, including separate animated heads and sleeves.')
   const { TrailChoice, forkAt, steerTrail } = await load('world/fork')
   const { GameState } = await load('core/state')
   const { centerAt, bowls, relief } = await load('world/course')
