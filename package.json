@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "test:pardon": "node scripts/check-pardon.mjs",
     "deploy": "npm run build && node scripts/package.mjs && cf deploy --prebuilt",
-    "test": "npm run test:language && npm run test:motion && npm run test:rescue && npm run test:route && npm run test:pardon && node scripts/check-expedition.mjs && npm run test:cat",
+    "test": "npm run test:language && npm run test:motion && npm run test:rescue && npm run test:route && npm run test:pardon && node scripts/check-expedition.mjs && npm run test:cat && node scripts/check-craft.mjs",
     "test:cat": "node scripts/check-cat.mjs"
   },
   "dependencies": {
