@@ -77,7 +77,9 @@ button{padding:0 9px}
 .chart path{stroke:#795234;stroke-width:3;fill:none}
 .chart text{font:5px 'PingFang SC',sans-serif;fill:#463734}
 .chart .you{fill:#d94d29;stroke:white;stroke-width:1.5}
-.chart .nextStop{fill:#efa723}.chart .wc{fill:#3595b9}.chart .flash{fill:#f4351b;animation:pulse .48s infinite alternate}
+.chart .nextStop{fill:#efa723}.chart .wc{fill:#3595b9}.chart .flash{fill:#f4351b;stroke:#fff7cd;stroke-width:2;animation:targetPulse .5s infinite alternate}
+@keyframes targetPulse{from{stroke-width:1}to{stroke-width:6;stroke:#ffb420}}
+#final.entering :is(.eyebrow,h2){display:none}
 #mini small{position:absolute;right:11px;top:23px}
 #speech{top:calc(var(--top) + 87px);border-radius:16px 16px 16px 3px;background:#fff3d9ed;color:#332f38;min-width:160px;max-width:min(89%,470px);padding:8px 16px}
 #speech small,.diary small,#final small{display:block;font:italic 13px/1.22 Georgia;opacity:.88;margin-top:4px}
@@ -93,7 +95,7 @@ button.lit{background:#fabc46;color:#363042;animation:pulse .6s infinite alterna
 button.past{opacity:.45}
 @keyframes pulse{from{box-shadow:0 0 0 3px #f9f5cb66;opacity:.7}to{box-shadow:0 0 0 6px #f9f5cbab;opacity:1}}
 .beat,.slide{position:relative;width:90%;height:15px;border-radius:22px;background:linear-gradient(90deg,#578390 35%,#fabc46 35% 77%,#578390 77%);margin:20px auto}
-.slide{margin:45px auto;transform:rotate(14deg);background:linear-gradient(90deg,#9d78c0 69%,#fabc46 69% 96%,#9d78c0 96%)}
+.slide{margin:16px auto 10px;background:linear-gradient(90deg,#9d78c0 69%,#fabc46 69% 96%,#9d78c0 96%)}
 .beat b,.slide b{position:absolute;background:var(--ink);color:#fff;font:20px Georgia;top:50%;left:var(--cue);transform:translate(-50%,-50%);padding:5px;border-radius:12px}
 .bag{margin:15px 0}
 button.item{display:flex;width:100%;margin:8px auto;text-align:left;justify-content:space-between;min-height:52px;background:#366979;box-shadow:0 3px #193840}
@@ -145,7 +147,7 @@ button[data-act=tyre]:active{background:linear-gradient(90deg,#ffce67 50%,#fff3d
 .diary figure{cursor:zoom-in;touch-action:pan-y}
 .diary figure.enlarged,.diary figure:only-of-type{width:96%;transform:none}
 .diary figure.enlarged{cursor:zoom-out}
-.onWall :is(#actions,#feet,#shifts,#meters,#pack,#pad,#mini,#speech){display:none}
+:is(.onWall,.onSlide) :is(#actions,#feet,#shifts,#meters,#pack,#pad,#mini,#speech){display:none}
 .onWall .activity{left:3vw;width:min(415px,44vw);transform:translateY(-50%);top:55%}
 @media(orientation:portrait){.onWall .activity{top:auto;bottom:6vh;left:4vw;width:92vw;transform:none}}
 .question,.audition{font:16px/1.5 'Songti SC',serif}
@@ -154,3 +156,10 @@ button[data-act=tyre]:active{background:linear-gradient(90deg,#ffce67 50%,#fff3d
 .audition button{margin:6px 2px 0}
 #resume-audio[hidden]{display:none}
 @media(max-height:510px){.question{font-size:14px}.question small{font-size:12px}}
+
+.onSlide .activity{left:3vw;top:55%;width:min(335px,35vw);transform:translateY(-50%);padding:14px}
+.onSlide .slide b{width:20px;height:20px;border:3px solid #fff0db;box-shadow:0 2px 4px #43195355}
+.onSlide .primary{min-width:132px}
+.urgency{height:6px;border-radius:8px;margin:3px 12px;background:#e6bb93;overflow:hidden}
+.urgency i{display:block;width:var(--urgency);height:100%;background:#c13a24}
+@media(orientation:portrait){.onSlide .activity{top:auto;bottom:max(5vh,var(--bottom));left:5vw;width:90vw;max-width:90vw;transform:none}}

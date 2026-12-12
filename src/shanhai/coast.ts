@@ -3,6 +3,7 @@ import {Adventure} from './story'
 import {clamp,SCALE,height,bend} from './ride'
 import {V,group,person,type Studio} from './actors'
 import {ink} from './shore'
+import {slideSite} from './moments'
 const tau=2*Math.PI
 const lit=(mesh:T.Mesh,color=0xffffff,vertexColors=false)=>mesh.material=new T.MeshBasicMaterial({color,vertexColors,fog:false})
 function board(parent:T.Object3D,text:string,accent:string,width:number,height:number,road=false){
@@ -48,12 +49,12 @@ export function coast(scene:T.Scene,make:Studio){
  const court=make(landmarks,'Climb')
  place(court,2915,9,.04,-1.42)
  for(const [type,m,x,rot] of [
-   ['Slide',2790,-5,1.18],['Slide',2960,-5,1.12],['Slide',5810,4,.08],['Slide',5860,6,.63],
+   ['Slide',2790,-5,1.18],['Slide',2960,-5,1.12],['Slide',slideSite.m,slideSite.x,slideSite.yaw],['Slide',5860,6,.63],
    ['Ping',3200,3.76,-1],['Ping',3162,4.8,-1],['Hoop',2650,8,-1],['Hoop',2740,8,2],
    ['Lounge',4940,4.6,1.3],['Lounge',4960,4.64,1.26],['Lounge',4980,4.76,1.2],
    ['Sails',5620,8,-1.4],['Sails',5850,15,1.6]
  ] as const)place(make(landmarks,type),m,x,0,rot)
- const signs:[number,string,number][]=[[2580,'运动公园',2.54],[2893,'攀岩墙',6.5],[3070,'WC ①',3],[3665,'施工 →',2.67],[3860,'慢行',-2.7],[4490,'WC ②',2.5],[5810,'WC ③',2.5]]
+ const signs:[number,string,number][]=[[2580,'运动公园',2.54],[2893,'攀岩墙',6.5],[3070,'WC ①',3],[3665,'施工 →',2.67],[3860,'慢行',-2.7],[4490,'WC ②',2.5],[5830,'WC ③',2.5]]
  for(const [m,text,x] of signs){
    place(make(landmarks,'Post',.72),m,x)
    place(board(landmarks,text,text==='施工 →'?'#b6482e':'#21627c',1.84,.92),m,x,1.55)
@@ -161,10 +162,10 @@ export function coast(scene:T.Scene,make:Studio){
    }
  }
  return (r:Adventure,t:number,endingTime:number,opening:boolean,photo:string)=>{
-   const m=r.m
+   const m=r.sliding?slideSite.m:r.m
    climb.visible=photo==='climb'||r.task==='climb'
    if(climb.visible)onWall(r,photo==='climb'?5:r.request?.step??0)
-   const family=!!r.ending&&r.ending<3
+   const family=!!r.ending&&r.ending<3&&(photo==='wheel'||!r.entering(endingTime))
    landmarks.visible=back.visible=!family&&r.ending!==3
    verge.visible=!family
    if(photo==='photo'){

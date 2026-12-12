@@ -1,5 +1,6 @@
 import {mural, groundShadow} from './paint'
 import {coast} from './coast'
+import {moments,slideSite} from './moments'
 import {seaside} from './shore'
 import type {Adventure} from './story'
 import * as T from 'three'
@@ -70,7 +71,7 @@ export async function world(canvas:HTMLCanvasElement){
  sun.position.set(-7,9,5);scene.add(sun,ambient)
  const make=await atelier()
  const seasideDraw=seaside(scene),coastDraw=coast(scene,make)
- const ribbon=road(scene)
+ const ribbon=road(scene),offBike=moments(scene,make)
  const hero=bicycle(scene,make,true),rider=bicycle(scene,make,false)
  const shadow=groundShadow(scene)
  const artwork=[mural(0),mural(1),mural(2)]
@@ -101,9 +102,10 @@ export async function world(canvas:HTMLCanvasElement){
  resize();addEventListener('resize',resize)
  const eye=V(),aim=V()
  function draw(r:Adventure,t:number,intro=false,angle=0,endTime=0,check=false,photo=''){
-   ribbon(r.m)
+   const m=r.sliding?slideSite.m:r.m
+   ribbon(m)
    const cabin=coastDraw(r,t,endTime,intro,photo)
-   const covered=r.m<1500||r.m>=2500&&r.m<5480
+   const covered=m<1500||m>=2500&&m<5480
    const warmth=clamp((r.elapsed-300)/140)
    const dusk=r.ending===3?1:cabin?clamp((endTime-11)/10):0
    hero.root.visible=shadow.visible=!cabin
@@ -114,7 +116,7 @@ export async function world(canvas:HTMLCanvasElement){
    ambient.intensity=(covered?2.03:1.9)-dusk*.32
    ;(scene.fog as T.FogExp2).color.set(0xaccdd4).lerp(new T.Color(0xffb180),warmth).lerp(new T.Color(0x483563),dusk)
    ;(scene.fog as T.FogExp2).density=cabin?.004:.0145
-   const m=r.m,portrait=!photo&&camera.aspect<.8
+   const portrait=!photo&&camera.aspect<.8
    const first=Math.floor((m/SCALE+10)/20)-1
    for(let i=0;i<spans.length;i++){
      const {pier,rail}=spans[(first+i+24)%spans.length],z=(first+i)*20*SCALE
@@ -211,6 +213,7 @@ export async function world(canvas:HTMLCanvasElement){
      eye.set(x+1.28,h+1.24,-m/SCALE-(3.14))
      aim.set(x-.58,h+.952,-m/SCALE-.17)
    }
+   if(offBike(r,endTime,photo,eye,aim,camera.aspect))hero.root.visible=shadow.visible=false
    camera.position.copy(eye);camera.lookAt(aim)
    seasideDraw(camera,t,r.elapsed,dusk)
    renderer.info.reset()

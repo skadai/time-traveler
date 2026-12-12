@@ -51,7 +51,7 @@ footer{bottom:max(3.7svh,env(safe-area-inset-bottom));gap:3vw}
 nav{display:flex;pointer-events:auto;align-items:stretch;flex:1;min-width:0;overflow:auto;scrollbar-width:none;
   background:#fff8e9ed;box-shadow:0 3px 0 #fff8e977,0 10px 21px -14px #47291580;border-block:1px solid var(--hair);
   counter-reset:chapter}
-nav a{display:flex;gap:clamp(9px,1.13vw,22px);align-items:center;flex:1 0 24%;min-width:0;position:relative;
+nav a{display:flex;gap:clamp(9px,1vw,22px);align-items:center;flex:1 0 24%;min-width:0;position:relative;
   color:var(--paper);padding:clamp(8px,1.3svh,17px) 1vw;counter-increment:chapter;transition:background .2s ease-out}
 nav a+a:before{content:"";position:absolute;left:0;height:62%;width:1px;background:var(--hair)}
 nav a:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--gold);transform:scaleX(0);transition:transform .36s}
@@ -65,14 +65,15 @@ nav a:hover img{transform:scale(1.08)}
 nav small{font:clamp(11px,.88vw,16px) Georgia,'Songti SC',serif;letter-spacing:.075em;display:block;margin-bottom:.43em;color:var(--gold)}
 nav strong{display:block;line-height:1.17;font-size:clamp(15px,1.3vw,26px);font-weight:600;letter-spacing:.075em}
 :lang(en) nav strong{letter-spacing:-.016em}
-nav svg{width:clamp(13px,1.2vw,21px);color:var(--gold);margin-left:auto;flex:none}
+/* Four chapter titles share the strip with the paging controls. */
+nav svg{display:none}
 .step{color:var(--gold);font:18px Georgia,serif;gap:11px}
 .step i{width:5px;height:5px}
 #total{opacity:.8}
 @media(max-width:1200px){
  :root{--edge:4vw;--hub:69%;--dial:min(54vw,63svh)}
  article{width:35vw}#story{margin:2.8svh 0 3.8svh}
- nav svg{display:none}.step{gap:7px}
+ .step{gap:7px}
  .print{width:7.7vw}nav small{letter-spacing:0}
 }
 @media(max-width:1050px), (max-aspect-ratio: 5/4){
@@ -116,7 +117,7 @@ nav svg{width:clamp(13px,1.2vw,21px);color:var(--gold);margin-left:auto;flex:non
  nav{max-width:680px;margin:auto}nav a{display:grid;gap:.7svh;justify-items:center;align-content:center;grid-template-columns:1fr;padding:1svh 2vw 1.15svh}
  .print{width:100%;height:clamp(36px,6.6svh,104px);aspect-ratio:auto}
  .print:after{min-width:1.6em;font-size:11px}nav strong{text-align:center;font-size:clamp(12px,3.45vw,18px);letter-spacing:.015em}
- nav small,nav svg{display:none} :lang(en) nav strong{font-size:clamp(11px,3vw,17px)}
+ nav small{display:none} :lang(en) nav strong{font-size:clamp(11px,3vw,17px)}
  .frame{border-radius:2px}.frame.focused{box-shadow:0 0 0 2px #ebcb8b,0 0 0 4px #71351f,0 12px 27px #36201f66}
 }
 @media(max-aspect-ratio:11/10) and (max-height:760px){

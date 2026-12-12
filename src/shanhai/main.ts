@@ -97,7 +97,8 @@ function hud(){
  text('streak',r.combo?'×'+r.combo+(r.combo>=3?' +10%':''):'')
  $('dial').style.setProperty('--needle',({red:61,blue:-63,green:0}[r.zone]+clamp((r.cadence-65)/2,-14,14))+'deg')
  let prompt=''
- if(r.hold>0)prompt=r.message[zh?0:1]+' · '+Math.ceil(r.hold)+'s'
+ if(r.sliding)prompt=r.task==='catch'?'':t('Got you! · +15','接住啦！开心 +15')
+ else if(r.hold>0)prompt=r.message[zh?0:1]+' · '+Math.ceil(r.hold)+'s'
  else if(r.oneHand>r.time&&r.bump-r.m<40)prompt=t('One hand · slow for the bump','前方有坎 · 单手请减速')
  else if(r.time<r.messageUntil)prompt=r.message[zh?0:1]
  else if(r.bump-r.m<34)prompt=t('Lift before the stripe · W','接近黄线时提车 · W')
@@ -222,8 +223,10 @@ function narrative(){
  const speech=$('speech'),line=r.call?subtitles(r.line):''
  if(speech.innerHTML!==line)speech.innerHTML=line
  ui.classList.toggle('onWall',r.task==='climb')
+ ui.classList.toggle('onSlide',r.sliding)
+ if(r.task==='pee')mini.style.setProperty('--urgency',(100-clamp(r.delta/40)*100)+'%')
  ui.classList.toggle('busy',!!a||!!line)
- const route=$('mini'),tick=String(Math.floor(r.m/20))+r.task
+ const route=$('mini'),tick=String(Math.floor(r.m/20))+r.task+(a?.choice||'')
  if(route.dataset.tick!==tick){
    route.dataset.tick=tick;route.innerHTML=map(r)+'<small>'+(Math.min(6,Math.floor(r.m/500)*.5+.5)).toFixed(1)+'</small>'
  }
@@ -233,6 +236,7 @@ function finishView(){
  const e=r.ending
  const title=[t('Tomorrow, Daddy','爸爸，明天还来'),t('Fast asleep','她睡着了'),t('The lights are on','摩天轮已经亮了')][e-1]
  const at=finalTime,mem=r.memory
+ $('final').classList.toggle('entering',r.entering(at))
  const said=at<5?(e===3?'B14':'P08'):at<15&&mem.length?mem[Math.floor((at-5)/3)%mem.length]:e===3?'':e===2?'':at<15?'X32':at<28?'X36':at<43?'X37':reply&&at<47?'B13':'X38'
  if(said!==lastLine){lastLine=said;void score.speak(said)}
  const detail=said?subtitles(said):e===3?t('It’s all right, we saw it.','没关系，我们看到了呀。'):t('She slept through the lights.','她一上轿厢就睡着了。')

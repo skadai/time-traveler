@@ -20,10 +20,11 @@ export function map(r:Adventure,big=false){
    const [x,y]=p(m)
    return '<circle cx="'+x+'" cy="'+y+'" r="'+(cls==='you'?5:3.6)+'" class="'+cls+'"/>'
  }
- const target=r.task==='play'?2890:r.task==='slide'?5790:r.task==='pee'?(r.rest||4490):0
+ const targets=r.task==='play'?[2915]:r.task==='slide'?[5810]:r.task!=='pee'?[]:
+   r.request?.choice==='back'?[3070]:r.request?.choice==='ahead'?[4490]:[3070,4490]
  const pips=[3070,4490,5810]
  const next=Math.min(6000,Math.floor(r.m/500+1)*500)
- return '<svg viewBox="0 0 106 100" class="chart"><path d="'+path+'"/>'+pips.map(x=>pin(x,'wc')).join('')+pin(next,'nextStop')+(target?pin(target,'flash'):'')+pin(r.m,'you')+
+ return '<svg viewBox="0 0 106 100" class="chart"><path d="'+path+'"/>'+pips.map(x=>pin(x,'wc')).join('')+pin(next,'nextStop')+targets.map(x=>pin(x,'flash')).join('')+pin(r.m,'you')+
  (big?[[8,'西乡','Xixiang'],[30,'西乡河','River'],[49,'运动公园','Sports park'],[65,'红绿灯','Crossing'],[77,'前海','Qianhai'],[96,'欢乐港湾','Bay Glory']].map(([y,zh,en])=>'<text x="38" y="'+y+'">'+t(String(en),String(zh))+'</text>').join(''):'')+'</svg>'
 }
 export function bag(r:Adventure){
@@ -57,7 +58,7 @@ export function prompt(r:Adventure){
  }else if(id==='climb'){
    html='<h2>'+t('Tap in order on the gold beat','金色亮起时，按顺序托她向上爬')+'</h2><div class="grip"><i></i></div><div class="wall">'+(r.played?[1,3,0,2,4]:[0,2,1,3,4]).map(i=>choose(String(i),i<a.step?'✓':String(i+1),i<a.step?'past':a.step===i?'hold':'')).join('')+'</div>'
  }else if(id==='catch'){
-   html='<h2>'+t('Catch her at the bottom','滑到金色区间时接住她')+'</h2><div class="slide"><div></div><b>◕‿◕</b></div>'+choose('catch',t('Catch','接住'),'primary')
+   html='<strong>'+t('Catch her in the gold zone','滑到金色区间时接住她')+'</strong><div class="slide"><b></b></div>'+choose('catch',t('Catch','接住'),'primary')
  }else if(id==='steer'||id==='bell'){
    html=a.step?(id==='bell'?t('Listen to that bell!','敦敦按铃中'):t('Counter-steer to stay centred','反向稳住 · 守住蓝道中心')):choose('yes',id==='bell'?t('Lend bell','让她按铃'):t('Help her steer','让她扶车把'),'primary')+skip
  }else if(id==='thirst'||id==='hungry'){
@@ -75,6 +76,7 @@ export function prompt(r:Adventure){
  }else if(id==='pee'){
    html=!a.choice?choose('back',t('Turn back · 30s','掉头找 ① · 30秒'))+choose('ahead',t('Ahead · refill','前往 ② · 补水'),'primary'):
     r.m<r.rest?t('Restroom in ','距洗手间 ')+Math.ceil(r.rest-r.m)+' m':choose('stop',t('Stop here','停车上洗手间'),'primary')
+   html+='<div class="urgency"><i></i></div>'
  }else if(['why','fish','helmetWhy'].includes(id)){
    html=a.step?choose('answer',t('Listen to her','听她的回答'),'primary'):reason(id).map((x,i)=>choose(String(i),x)).join('')
  }else if(id==='fork'){

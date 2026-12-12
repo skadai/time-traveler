@@ -24,6 +24,9 @@ export const pointables=['plane','bird','rare','ping','boat']
 export class Adventure extends Ride {
  line='';lineUntil=0;lineQueue:string[]=[];captionTime=0
  missed:string[]=[]; promises=0; rest=0; sunTime=0; lastClang=0; seat='ride'
+ caughtAt=-10; arrived=false
+ get sliding(){return !this.ending&&(this.task==='catch'||this.time-this.caughtAt<.9)}
+ entering(seconds:number){return this.arrived&&seconds<3.8}
  mini=false; gearHeld=0; played=0; tickets=false; signal='red'; shortcut=false; thanks=false
  memory:string[]=[]; sketch=''; trail:number[]=[]; echo=0; notes=0
  onSpeak=(id:string)=>{}
@@ -93,6 +96,7 @@ export class Adventure extends Ride {
    if(this.ending)return
    this.memory=this.recall
    super.finish(id);this.clear()
+   this.arrived=id===0&&this.ending!==3
    if(this.ending!==3)this.photos.push('wheel')
    this.history.push([this.elapsed,this.happy])
  }
@@ -156,7 +160,12 @@ export class Adventure extends Ride {
      return
    }
    if(id==='catch'){
-     if(this.cue>.69&&this.cue<.96){this.spend(20);this.reward('slide',15);this.clear()}
+     if(this.cue>.69&&this.cue<.96){
+       // Include the lift in the existing twenty seconds of play.
+       this.spend(20-.9)
+       if(this.ending)return
+       this.caughtAt=this.time;this.wait(.9);this.reward('slide',15);this.clear()
+     }
      else {a.score++;this.sound('bump')}
      return
    }
