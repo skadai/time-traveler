@@ -1,0 +1,257 @@
+// Route metres are compressed along the path, lateral coordinates stay in metres.
+// The physics clock advances in real seconds, independent of render refresh rate.
+export const SCALE=3.3, LIMIT=540, START=17*60+20
+export const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x))
+export const sections=[0,1500,2500,3500,4500,5500,6000]
+export const bumps=[180,520,1010,1490,2320,2700,3020,3440,3710,4140,4590,4970,5130,5610,5830]
+export const hills=[850,3500]
+export const drops=[1280,4000,5530]
+export const glide=(m:number)=>drops.some(x=>m>=x&&m<x+185)
+export const uphill=(m:number)=>hills.some(x=>m>=x&&m<x+178)
+export const wind=(m:number)=>m>=1620&&m<2310
+export const slope=(m:number)=>uphill(m)?.09:glide(m)?-.085:0
+export const bend=(m:number)=>m>2730&&m<3000?Math.sin((m-2730)*Math.PI/135)*1.48:0
+export const height=(m:number)=>[...hills,...drops].reduce((y,h)=>y+slope(h)*clamp(m-h,0,uphill(h)?178:185)/SCALE,0)
+export function preferred(m:number){return uphill(m)?2:wind(m)?8:5}
+export function zone(m:number,gear:number){
+ const g=preferred(m)
+ return glide(m)?'green':gear<g-1?'blue':gear>g+1?'red':'green'
+}
+export function hhmm(t:number){
+ const minutes=START+Math.floor(Math.min(t,LIMIT)*85/LIMIT)
+ return Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0')
+}
+export const traffic=[
+ {type:'bike',x:-1.23,m:429},{type:'bike',x:1.2,m:666},
+ {type:'dog',x:1.32,m:1960},{type:'person',x:2.34,m:1960},
+ {type:'ball',x:0,m:2670},{type:'person',x:-1.42,m:3250},
+ {type:'person',x:1.28,m:4220},{type:'puddle',x:.12,m:5395},
+ {type:'person',x:-1.3,m:5690}
+]
+export const penalties:Record<string,[string,string]>={
+ crash:['摔车 · 扶稳再出发','Fall · steady the bike'],flat:['扎胎 · 推到维修点','Flat · walk to repair'],
+ redlight:['闯红灯 · 停下听劝','Red light · stopped'],whistle:['占道 · 巡逻员拦下','Stay in the cycle lane'],
+ chain:['掉链子 · 重新挂链','Chain slipped'],stamina:['没力气了 · 下车推行','Exhausted · walk'],
+ shoe:['鞋子飞了','Lost a shoe'],snack:['饼干掉了','Dropped snack'],wet:['换条裤子','Change of clothes'],
+ sun:['晒红了 · 喝点水','Sunburn · drink water'],mosquito:['蚊子包','Mosquito bite'],
+ splash:['溅了水','Splashed'],helmet:['头盔歪了 · 重新扣紧','Refit helmet'],promise:['忘了拉钩','Broken promise'],queue:['亮灯前的长队','Long queue']
+}
+export type Request={id:string,left:number,step:number,started:number,choice:string,score:number}
+export class Ride {
+ climbClean=false; perfectAscent=false
+ visitors=traffic.map(a=>({...a,at:a.m,met:false,walked:0}))
+ m=0; x=0; vx=0; speed=0; gear=5; stamina=100; happy=70; civility=80
+ elapsed=0; time=0; hold=0; ending=0; automatic=false; auto=false; stopped=false
+ cadence=0; rhythm=0; foot=0; last=-5; pedalPhase=0; wheel=0
+ combo=0; best=0; drafting=false; overtake=0; bell=-20; npc=0
+ pressed=0; hard=false; lift=-4; hit=-5; tilt=0; pedalling=false
+ oneHand=0; sleeping=false; hot=false; oily=false; bitten=0; banned=0; wobbly=0
+ helmet=0; buckled=true; checked=false; bumps=0; barefoot=false; pushing=0
+ bag={water:3,biscuit:1,candy:1,drink:1}; request:Request|null=null
+ penalties:string[]=[]; stickers:string[]=[]; photos:string[]=[]; finds:string[]=[]
+ history=[[0,70]]; flags=new Set<string>(); sectionHits=0
+ message=['','']; messageUntil=0; shining=0; side=0; brake=false
+ sound=(s:string)=>{}; say=(s:string)=>{}
+ random=()=>Math.random()
+ get km(){return this.m/1000}
+ get position(){return this.m}
+ get clock(){return hhmm(this.elapsed)}
+ get zone(){return zone(this.m,this.gear)}
+ get section(){return sections.slice(1,-1).filter(x=>this.m>=x).length}
+ get cruise(){return this.rhythm>=8&&this.time-this.last<1.35}
+ get moving(){return this.hold<=0&&!this.ending&&!this.stopped}
+ get walking(){return this.pushing>0||this.stamina<=0||this.flags.has('tired')}
+ get lane(){return this.x<2?0:this.x<4.5?1:2}
+ get distanceToRider(){return (this.npc-this.m)/SCALE}
+ get effectiveGear(){return preferred(this.m)}
+ get bump(){return bumps.find(b=>b>this.m)??Infinity}
+ get liftHeight(){return .15*Math.sin(Math.PI*clamp((this.time-this.lift)/.88))}
+ tip(zh:string,en:string,t=2.4){this.message=[zh,en];this.messageUntil=this.time+t}
+ once(id:string){if(this.flags.has(id))return false;this.flags.add(id);return true}
+ mood(n:number){this.happy=clamp(this.happy+n,0,100);this.history.push([this.elapsed,this.happy])}
+ civil(n:number){this.civility=clamp(this.civility+n,0,100)}
+ addTime(t:number){this.elapsed+=t;if(this.elapsed>=LIMIT&&!this.ending)this.finish(3)}
+ finish(id=0){this.ending=id||(this.elapsed>=LIMIT?3:this.happy>=60?1:2);this.speed=0;this.request=null}
+ wait(t:number){this.hold=Math.max(this.hold,t);this.speed=0;this.rhythm=0}
+ breakCombo(){this.combo=this.rhythm=0}
+ trick(zh:string,en:string){
+   if(!this.automatic){this.combo++;this.best=Math.max(this.best,this.combo)}
+   this.shining=this.time+.75;this.tip(zh,en,1.85);this.sound('bonus')
+ }
+ pedal(side:number){
+   if(!this.moving||this.walking||side===this.foot)return
+   const gap=this.time-this.last
+   if(gap<.16)return
+   this.foot=side;this.last=this.time
+   this.cadence=Math.round(30/clamp(gap,.19,1))
+   this.rhythm=this.zone==='green'?(gap>=.24&&gap<=.82?this.rhythm+1:1):0
+   if(this.rhythm===8){this.tip('巡航 · 速度 +15%','Cruise · +15%');this.say('X39');this.sound('bonus')}
+   this.sound('pedal')
+ }
+ shift(change:number){
+   if(!this.moving||this.walking||this.automatic)return
+   const next=clamp(this.gear+change,1,8)
+   if(next===this.gear)return
+   const loaded=uphill(this.m)&&this.time-this.last<.26
+   this.gear=next;this.sound('shift')
+   if(loaded&&this.random()<.25){this.penalize('chain');return}
+   for(const hill of hills){
+     const ahead=(hill-this.m)/Math.max(10,this.speed*SCALE/3.6)
+     if(ahead>0&&ahead<2.35&&this.gear<=3&&this.once('shift'+hill))this.trick('完美换挡','Perfect shift')
+   }
+ }
+ hop(){if(this.moving&&!this.walking&&this.time-this.lift>.92){this.lift=this.time;this.sound('lift')}}
+ ring(){
+   if(this.time-this.bell<.35)return
+   this.bell=this.time;this.sound('bell')
+   if(this.m>4860&&this.m<5070){this.civil(-6);this.tip('嘘，叔叔在睡觉','Quiet, he’s asleep')}
+ }
+ use(item:keyof Ride['bag']){
+   if(this.bag[item]<=0||this.ending)return false
+   if(item==='biscuit'&&this.oily){this.say('X48');this.tip('先擦手','Wipe your hands first');return false}
+   this.bag[item]--
+   if(item==='drink'){this.stamina=clamp(this.stamina+50,0,100);this.flags.delete('tired')}
+   if(item==='water')this.hot=false
+   if(item==='candy')this.mood(30)
+   this.oneHand=this.time+2.8
+   this.sound('bonus')
+   return true
+ }
+ penalize(id:string){
+   if(!penalties[id])return
+   this.penalties.push(id);this.tip(...penalties[id]);this.sound(id)
+   switch(id){
+    case 'crash':this.wait(8);this.mood(-30);this.civil(-12);this.hit=this.time;this.breakCombo();this.say('X47');break
+    case 'flat':this.pushing=300;this.breakCombo();break
+    case 'redlight':this.wait(15);this.civil(-30);this.breakCombo();this.say('X46');break
+    case 'whistle':this.wait(8);this.breakCombo();break
+    case 'chain':this.climbClean=false;this.wait(8);this.oily=true;this.breakCombo();this.say('B16');break
+    case 'stamina':this.stamina=0;this.flags.add('tired');this.say('X42');break
+    case 'shoe':this.barefoot=true;this.say('X43');break
+    case 'snack':this.bag.biscuit=0;this.mood(-5);break
+    case 'wet':this.mood(-30);this.wait(20);this.say('X30');break
+    case 'sun':this.hot=true;this.say('X44');break
+    case 'mosquito':this.bitten=this.time+30;this.say('X45');break
+    case 'splash':this.civil(-7);this.mood(-10);this.sleeping=false;break
+    case 'helmet':this.buckled=true;this.wait(5);this.mood(-5);break
+    case 'promise':this.mood(-20);this.banned=this.time+60;this.say('X20');break
+    case 'queue':this.wait(18);break
+   }
+ }
+ contact(type:string){
+   if(['bike','dog','person'].includes(type)){this.penalize('crash');return}
+   if(type==='puddle'){if(this.speed>10)this.penalize('splash');return}
+   if(type==='ball'&&this.speed<=7)return
+   this.speed*=.45;this.breakCombo();this.sound('bump')
+   this.tip('擦碰 · 减速','Glancing hit · slow down',1)
+ }
+ seam(){
+   if(this.time-this.lift<.88){this.sound('laugh');this.trick('提车 · 轻轻落地','Smooth landing');if(!this.sleeping)this.mood(3);return}
+   this.breakCombo();this.hit=this.time;this.sound('bump')
+   if(this.oneHand>this.time){
+     if(this.flags.has('eating'))this.penalize('snack')
+     if(this.flags.has('eating')||this.speed>23){this.penalize('crash');return}
+     this.tip('单手过坎 · 车把晃了','One hand · unsteady');this.speed*=.62;this.mood(-5);return
+   }
+   if(this.sleeping){this.sleeping=false;this.mood(-10);this.tip('敦敦醒了','Dundun woke up');return}
+   this.mood(-4);this.tip('颠了一下 · 过坎前提车','Lift just before a bump')
+   if(++this.bumps===2)this.penalize('shoe')
+ }
+ // A ride is also usable without the story, for deterministic handling tests.
+ events(_dt:number,_old:number){}
+ advance(seconds:number){
+   while(seconds>1e-8&&!this.ending){const d=Math.min(seconds,1/60);this.step(d);seconds-=d}
+ }
+ step(dt:number){
+   this.time+=dt;this.addTime(dt)
+   if(this.ending)return
+   const old=this.m, section=this.section
+   if(this.hold>0||this.stopped){
+     this.hold=Math.max(0,this.hold-dt);this.stamina=Math.min(100,this.stamina+dt*1.8)
+     this.events(dt,old);return
+   }
+   const descending=glide(this.m), walking=this.walking
+   const up=uphill(old)
+   if(up&&this.once('climbing'+hills.find(h=>old>=h&&old<h+178)))this.climbClean=true
+   if(this.automatic)this.gear=preferred(this.m)
+   if(up&&(this.zone!=='green'||walking||this.hard))this.climbClean=false
+   const age=this.time-this.last
+   this.pedalling=age<1.08&&!this.brake&&!walking
+   if(age>1.35){this.rhythm=0;this.cadence=0}
+   const normal=17.65+(this.gear-preferred(this.m))*.52+(wind(this.m)?3:0)
+   const target=this.zone==='red'?9:this.zone==='blue'?12:normal
+   let wanted=this.pedalling?target*(this.cruise?1.15:1)*(this.combo>=3?1.1:1):0
+   if(this.auto)wanted=10.7
+   if(descending&&this.speed>0)wanted=this.pedalling?30:28
+   if(walking)wanted=6
+   if(this.brake){
+     this.pressed+=dt;wanted=0
+     if(!this.hard&&this.pressed>.43&&this.speed>6){
+       this.hard=true;this.tilt=this.time+.72;this.breakCombo();this.mood(descending?-8:-5);this.tip('急刹 · 敦敦往前一扑','Sharp braking');this.sound('brake')
+     }
+   }else {this.pressed=0;this.hard=false}
+   this.speed+=clamp(wanted-this.speed,-dt*(this.brake?19:walking?16:3.6),dt*(descending?1.9:7.8))
+   if(this.speed>25&&descending&&this.once('fast'+drops.filter(d=>d<=this.m).length)){this.say('X41');this.mood(-10)}
+   const drift=this.wobbly>this.time?.88*Math.sin(this.time*1.8):this.oneHand>this.time?.3:0
+   const steering=this.side*(this.sleeping?1.75:2.85)+drift
+   this.vx+=(steering-this.vx)*Math.min(1,dt*(this.sleeping?3.4:9))
+   const prior=this.lane
+   const delta=this.speed*dt*SCALE/3.6
+   this.m=Math.min(6000,this.m+delta)
+   this.x+=(this.vx*dt)*clamp(this.speed/5)+bend(old)-bend(this.m)
+   if(this.x< -1.94||this.x>7.19){
+     this.x=clamp(this.x,-1.94,7.19)
+     if(this.once('rail'+Math.floor(this.time)))this.contact('rail')
+   }
+   if(this.lane&&this.lane!==prior){
+     this.civil(-5);this.tip('蓝道骑行 · 请让行','Return to blue')
+     if(++this.sectionHits===2){this.penalize('whistle');this.sectionHits=0}
+   }
+   if(section!==this.section)this.sectionHits=0
+   if(this.speed>25&&Math.abs(this.vx)>2.68&&descending&&this.once('turn'+section))this.contact('bike')
+   this.wheel+=delta/SCALE/.343
+   if(this.pedalling)this.pedalPhase+=dt*(4.2+this.speed*.1)
+   if(this.pushing>0)this.pushing=Math.max(0,this.pushing-delta)
+   if(this.m>=2020&&this.m<2550&&this.once('rider'))this.npc=this.m+33
+   if(this.npc){
+     const gap=this.distanceToRider
+     this.npc+=dt*13*SCALE/3.6
+     this.drafting=gap>=1&&gap<=3&&Math.abs(this.x-.66)<.65
+     if(gap<.8&&gap>-.8&&Math.abs(this.x-.66)<.59&&this.once('rear'))this.contact('bike')
+     if(gap<=0&&this.once('pass')){
+       if(this.x<.05&&this.time-this.bell<6){this.civil(9);this.trick('礼貌超车','Polite pass');this.say('P04')}
+       else if(!this.flags.has('rear')){this.civil(-8);this.say('P07')}
+     }
+   }
+   const effort=this.zone==='red'?6:this.zone==='blue'?.92:.5
+   const charge=walking?2.9:descending&&!this.pedalling?3.2:this.pedalling?-effort*(this.drafting?.5:1):1.6
+   this.stamina=clamp(this.stamina+dt*charge,0,100)
+   if(this.stamina<=0&&!walking)this.penalize('stamina')
+   if(this.stamina>=24)this.flags.delete('tired')
+   if(walking||this.hot||this.bitten>this.time){
+     if(this.once('unhappy'+Math.floor(this.time/2)))this.mood(-1)
+   }
+   for(const b of bumps)if(b>old&&this.m>=b&&!walking)this.seam()
+   for(const a of this.visitors){
+     if(a.m-this.m>100||a.at<old-12)continue
+     const v=a.type==='bike'?3.82:a.type==='person'?1.05:a.type==='dog'?1.27:0
+     const prev=a.at
+     a.walked+=dt*v; a.at-=dt*v*SCALE
+     if(!a.met&&prev>=old&&a.at<=this.m+.58*SCALE){
+       a.met=true
+       if(Math.abs(this.x-a.x)<(a.type==='puddle'?.72:.58))this.contact(a.type)
+     }
+   }
+   if(up&&!uphill(this.m)&&this.climbClean&&this.speed>=15){
+     this.perfectAscent=true;this.trick('完美上坡','Perfect ascent')
+   }
+   for(const d of drops){
+     if(old<d&&this.m>=d&&!this.buckled)this.penalize('helmet')
+     if(old<d+185&&this.m>=d+185&&!this.flags.has('fast'+(drops.indexOf(d)+1))&&this.speed>=14){this.mood(5);this.say('X40')}
+   }
+   if(old<3000&&this.m>=3000&&this.speed>=16&&this.x<2&&!this.flags.has('badbend'))this.trick('弯道流畅','Flowing turn')
+   if(bend(this.m)&&Math.abs(this.x)>.96)this.flags.add('badbend')
+   this.events(dt,old)
+   if(this.m>=6000&&!this.ending&&!this.hold)this.finish()
+ }
+}

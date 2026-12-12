@@ -1,0 +1,211 @@
+import {mural, groundShadow} from './paint'
+import {coast} from './coast'
+import {seaside} from './shore'
+import type {Adventure} from './story'
+import * as T from 'three'
+import {cityRenderer} from '../render/city'
+import {atelier,bicycle,group,person,V} from './actors'
+import {Ride,bend,height,slope,bumps,SCALE,clamp,traffic} from './ride'
+const surface=(m:number,x=0,y=0)=>V(x+bend(m),height(m)+y,-m/SCALE)
+const sample=(m:number)=>Math.atan2(bend(m+2)-bend(m-2),4/SCALE)
+export function follow(o:T.Object3D,m:number,x=0,y=0){
+ o.position.copy(surface(m,x,y));o.rotation.order='YXZ'
+ o.rotation.x=Math.atan(slope(m));o.rotation.y=-sample(m)
+}
+function road(scene:T.Scene){
+ // Continuous ribbon strips follow the same elevation and bend function as the controls.
+ const pos:number[]=[],rgb:number[]=[]
+ function strip(x:number,w:number,m:number,n:number,paint:string,dy=0){
+   const c=new T.Color(paint)
+   for(let a=m;a<n;a+=5){
+     const b=Math.min(n,a+5)
+     const l=surface(a,x,dy),r=surface(a,x+w,dy),u=surface(b,x,dy),v=surface(b,x+w,dy)
+     const side=a%66,lit=side<11?.80:1
+     for(const p of [l,r,u,u,r,v]){pos.push(p.x,p.y,p.z);rgb.push(c.r*lit,c.g*lit,c.b*lit)}
+   }
+ }
+ for(const [x,w,c] of [[-2.45,.45,'#ecd6b3'],[-2,4,'#4887a4'],[2,2.5,'#be6455'],[4.5,3,'#b8b2ab'],[7.5,24,'#658853']] as const)strip(x,w,-80,6200,c)
+ for(const x of [-2,1.92,4.45,7.42])strip(x,.07,-80,6200,'#fff4d2',.008)
+ for(let m=28;m<6100;m+=14)strip(-.034,.068,m,m+6,'#e5e9d9',.011)
+ strip(-.67,1.45,5391,5399,'#335774',.018)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ g.computeVertexNormals()
+ const path=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ path.onBeforeCompile=s=>{
+   s.vertexShader='varying vec3 pavement;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n pavement=position;')
+   s.fragmentShader='varying vec3 pavement;\n'+s.fragmentShader.replace('#include <color_fragment>', `
+    #include <color_fragment>
+    float metres=-pavement.z*3.3;
+    float lane=pavement.x;
+    float covered=1.-step(1500.,metres)+step(2500.,metres)-step(5480.,metres);
+    float idx=mod(-pavement.z+lane*.55+4.,20.);
+    float band=smoothstep(.0,.06,idx)*(1.-smoothstep(1.38,1.49,idx));
+    float shafts=smoothstep(9.,9.17,idx)*(1.-smoothstep(12.,12.19,idx));
+    float edges=max(0.,(abs(lane-2.5)-4.)*.63);
+    float shade=clamp(.47*covered+.24*band-.49*shafts,0.,1.);
+    diffuseColor.rgb*=mix(vec3(1.18,1.07,.91),vec3(.32,.48,.67),shade);
+    diffuseColor.rgb*=1.-.14*min(1.,edges);
+    if(metres>3918. && metres<3954.)diffuseColor.rgb=mix(vec3(.109,.13,.164),vec3(.87,.82,.71),step(.59,fract(lane*.79)));
+   `)
+ }
+ scene.add(new T.Mesh(g,path))
+}
+export async function world(canvas:HTMLCanvasElement){
+ const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.055,420)
+ const paper=cityRenderer(renderer,'pardon')
+ renderer.info.autoReset=false
+ scene.background=new T.Color(0xffd9ae);scene.fog=new T.FogExp2(0xa9c6c8,.0145)
+ const sun=new T.DirectionalLight(0xffdfb0,2.06)
+ const ambient=new T.HemisphereLight(0xfffaff,0xffdfec,1.985)
+ sun.position.set(-7,9,5);scene.add(sun,ambient)
+ const make=await atelier()
+ const seasideDraw=seaside(scene),coastDraw=coast(scene,make)
+ road(scene)
+ const hero=bicycle(scene,make,true),rider=bicycle(scene,make,false)
+ const shadow=groundShadow(scene)
+ const artwork=[mural(0),mural(1),mural(2)]
+ const spans=Array.from({length:12},(_,i)=>{
+   const pier=make(scene,'Span'),rail=make(scene,'Rail')
+   const g=new T.PlaneGeometry(.86,2.52)
+   for(const [x,z,yaw] of [[-3.85,.592,0],[9.05,.592,0],[-3.35,0,Math.PI/2],[-3.85,-.592,Math.PI]]){
+     const sign=new T.Mesh(g,artwork[i%3])
+     pier.add(sign);sign.position.set(x,2.75,z);sign.rotation.y=yaw
+   }
+   return {pier,rail}
+ })
+ const bars=bumps.map(m=>{const o=make(scene,'Bump');follow(o,m);return o})
+ const visitors=traffic.map(a=>{
+   const pedestrian=a.type==='person'?person(scene,make):null,cyclist=a.type==='bike'?bicycle(scene,make,false):null
+   const o=pedestrian?.root||cyclist?.root||(a.type==='puddle'?group(scene):make(scene,a.type==='dog'?'Corgi':'Ball'))
+   follow(o,a.m,a.x,a.type==='ball'?.122:0);o.rotation.y+=Math.PI
+   const paws=a.type==='dog'?Array.from({length:4},()=>make(o,'Paw')):[]
+   return {a,o,pedestrian,cyclist,paws}
+ })
+ let quality=1
+ function resize(){
+   const w=canvas.clientWidth,h=canvas.clientHeight
+   if(!w||!h)return
+   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt(1440000/(w*h)))*quality)
+   renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<.8?65:w/h>1.95?45:51;camera.updateProjectionMatrix()
+ }
+ resize();addEventListener('resize',resize)
+ const eye=V(),aim=V()
+ function draw(r:Adventure,t:number,intro=false,angle=0,endTime=0,check=false,photo=''){
+   const cabin=coastDraw(r,t,endTime,intro,photo)
+   const covered=r.m<1500||r.m>=2500&&r.m<5480
+   const warmth=clamp((r.elapsed-300)/140)
+   const dusk=r.ending===3?1:cabin?clamp((endTime-11)/10):0
+   hero.root.visible=shadow.visible=!cabin
+   sun.color.set(0xffe4b1).lerp(new T.Color(0xff9164),warmth)
+   sun.intensity=covered?1.51:2.08
+   ambient.color.set(covered?0xd2e6ff:0xfff5ee)
+   ambient.groundColor.set(covered?0xc5d7e7:0xffe2d4)
+   ambient.intensity=(covered?2.03:1.9)-dusk*.32
+   ;(scene.fog as T.FogExp2).color.set(0xaccdd4).lerp(new T.Color(0xffb180),warmth).lerp(new T.Color(0x483563),dusk)
+   ;(scene.fog as T.FogExp2).density=cabin?.004:.0145
+   const m=r.m,portrait=camera.aspect<.8
+   const first=Math.floor((m/SCALE+10)/20)-1
+   for(let i=0;i<spans.length;i++){
+     const {pier,rail}=spans[(first+i+24)%spans.length],z=(first+i)*20*SCALE
+     follow(pier,z);follow(rail,z)
+     const rise=height(z+33)-height(z-33)
+     const arc=bend(z+33)-bend(z-33)
+     for(const part of [pier,rail]){
+       part.position.y=(height(z+33)+height(z-33))/2
+       part.position.x=(bend(z+33)+bend(z-33))/2
+       part.rotation.x=Math.atan2(rise,20);part.rotation.y=-Math.atan2(arc,20)
+       part.scale.z=Math.sqrt(400+rise*rise+arc*arc)/20+.001
+     }
+     pier.visible=z<1500||z>2490&&z<5480
+   }
+   bars.forEach((o,i)=>o.visible=Math.abs(m-bumps[i])<425)
+   for(const [idx,{a,o,pedestrian,cyclist,paws}] of visitors.entries()){
+     const {at,walked}=r.visitors[idx]
+     o.visible=at>m-4&&at<m+280
+     if(!o.visible)continue
+     follow(o,at,a.x);o.rotation.y+=Math.PI
+     paws.forEach((paw,i)=>{
+       paw.position.set(i%2?.07:-.07,.192,i<2?.157:-.098)
+       paw.rotation.x=.59*Math.sin(walked*11+(i===0||i===3?Math.PI:0))
+     })
+     pedestrian?.walk(walked*5.24);cyclist?.pose(r,walked*1.34,-walked/.343)
+     if(a.type==='ball')o.position.y=height(a.m)+.122+.21*Math.abs(Math.sin(t*6))
+   }
+   rider.root.visible=r.npc>0&&Math.abs(r.distanceToRider)<90
+   if(rider.root.visible){follow(rider.root,r.npc,.66);rider.pose(r,t*5,t*10)}
+   follow(hero.root,m,r.x,r.liftHeight)
+   const back=height(m-.55*SCALE),front=height(m+.62*SCALE)
+   hero.root.position.y=back+(front-back)*.55/1.17+r.liftHeight
+   hero.root.rotation.x=Math.atan2(front-back,1.17)
+   hero.root.rotation.z=-.078*r.vx
+   hero.pose(r,r.pedalPhase,r.wheel,r.walking)
+   follow(shadow,m,r.x,.024)
+   const h=height(m),x=r.x+bend(m)
+   const view=angle|| (intro?1:0)
+   if(view){
+     const a=view===1?2.12+.14*Math.sin(t*.36):1.22
+     const d=portrait?4.9:3.05
+     eye.set(Math.min(7.65+bend(m),x+d*Math.sin(a)),h+1.32,-m/SCALE+d*Math.cos(a))
+     aim.set(x,h+(intro?.56:1),-m/SCALE)
+   }else{
+     const dist=portrait?4.1:4.62
+     eye.set(Math.min(x+1.95,7.68),h+2.44,-m/SCALE+dist)
+     aim.set(x*.84+.16*bend(m+22)-(portrait?.7:0),h+(portrait?.52:1.12)+(height(m+16)-h)*.95,-m/SCALE-2.52)
+   }
+   if(!view&&m>=5450&&m<=6000){
+     const k=clamp((m-5450)/110)
+     const d=portrait?5.87:6.38
+     eye.lerp(V(x+1.34,h+1.17,-m/SCALE+d),k)
+     aim.lerp(V(x-.25,h+1.96,-m/SCALE-1.3),k)
+   }
+   if(intro&&!check&&t<4.8){
+     const k=clamp(t/4.8)
+     eye.set(.12+.23*k,3.2-.79*k,2.3-.74*k);aim.set(0,.18,-6.49-2*k);hero.root.visible=shadow.visible=false
+   }else if(intro){
+     const a=2.18+.21*Math.sin(t*.39),d=check?(portrait?3.09:2.62):portrait?4.29:3.31
+     eye.set(Math.sin(a)*d,1.38,Math.cos(a)*d);aim.set(0,check?(portrait?.58:.86):portrait?.415:.57,0)
+   }
+   if(cabin){
+     const k=clamp(endTime/13)
+     eye.copy(cabin).add(V(.39*Math.sin(t*.28),1.17,portrait?2.55:2.79))
+     aim.copy(cabin).add(V(0,portrait?.719:.53,-.21))
+   }else if(r.ending===3){
+     eye.set(x+3.62,h+.96,-m/SCALE+4.2);aim.set(x-.8,h+1.28,-m/SCALE)
+   }
+   if(!view&&portrait&&!intro&&m<5450){
+     eye.x=x+1.12
+     aim.x=x*.9+.1*bend(m+22)-.28
+   }
+   if(!view&&!intro&&!cabin&&m>4480&&m<5420){
+     const f=clamp(Math.min(m-4480,5420-m)/148)
+     eye.lerp(V(x+2.57,h+1.69,-m/SCALE+4.4),portrait?.48*f:f)
+     aim.lerp(V(x-.94,h+1.05,-m/SCALE-1.15),portrait?.48*f:f)
+   }
+   if(!cabin&&r.x>4.8){
+     const y=clamp((r.x-4.8)/1.75)
+     eye.lerp(V(x-1.14,h+2.45,-m/SCALE+4.21),y)
+     aim.lerp(V(x,h+1,-m/SCALE-2.4),y)
+   }
+   if(cabin&&photo==='wheel'){
+     // Frame the family and cabin first, independently of the gameplay camera.
+     eye.copy(cabin).add(V(-.23,.88,portrait?2.6:camera.aspect>1.95?1.92:1.76))
+     aim.copy(cabin).add(V(0,.72,-.11))
+   }else if(photo==='climb'||r.task==='climb'){
+     const base=surface(2915,9,.04)
+     hero.root.visible=shadow.visible=false
+     const u=V(0,1,0)
+     eye.copy(base).add(V(-.56,1.65,portrait?4.1:3.61).applyAxisAngle(u,-1.42))
+     aim.copy(base).add(V(photo||portrait?.09:-.94,portrait&&!photo?.51:1.19,.52).applyAxisAngle(u,-1.42))
+   }else if(photo==='photo'){
+     eye.set(x+1.96,h+1.21,-m/SCALE-1.88)
+     aim.set(x,h+1.02,-m/SCALE)
+   }
+   camera.position.copy(eye);camera.lookAt(aim)
+   seasideDraw(camera,t,r.elapsed,dusk)
+   renderer.info.reset()
+   paper.render(scene,camera,quality<.8)
+ }
+ return {draw,renderer,camera,scene,hero,visitors,reduce(){if(quality===1){quality=.77;resize()}}}
+}
