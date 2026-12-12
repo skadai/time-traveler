@@ -1,3 +1,5 @@
+import {Adventure} from './story'
+import {bag,map,prompt,subtitles,diary} from './notebook'
 import {Ride,clamp,glide,hills,uphill,wind,LIMIT} from './ride'
 import {world} from './view'
 import {t,restoreLanguage,selectLanguage,language} from '../core/language'
@@ -6,7 +8,7 @@ restoreLanguage()
 const $=(id:string)=>document.getElementById(id)!
 const ui=$('ui'), overlay=$('overlay'),canvas=$('bay') as HTMLCanvasElement
 const q=new URLSearchParams(location.search),debug=q.has('play')||q.has('ending')
-const r=new Ride()
+const r=new Adventure()
 const view=await world(canvas)
 let mode=debug?'ride':'intro',angle=Number(q.get('view'))||0
 let start=performance.now(),previous=start,painted='',paused=false,mute=false
@@ -32,8 +34,13 @@ function setup(){
  r.happy=clamp(param('happy',70),0,100);r.stamina=clamp(param('stamina',100),0,100)
  if(!r.stamina)r.penalize('stamina')
  if(q.has('pen'))r.penalize(q.get('pen')!)
- if(q.has('req'))r.request={id:q.get('req')!,left:15,step:0,started:r.time,choice:'',score:0}
- if([1,2,3].includes(param('ending',0)))r.finish(param('ending',0))
+ if(q.has('req'))r.ask(q.get('req')!)
+ if([1,2,3].includes(param('ending',0))){
+   const e=param('ending',0)
+   if(!q.has('happy'))r.happy=e===1?88:34
+   r.m=e===3?5110:6000;r.elapsed=e===3?540:470
+   r.finish(e)
+ }
  Object.defineProperty(window,'__shanhai',{value:{state:r,view,ride:r,get mode(){return mode},get paused(){return paused}}})
 }
 setup()
@@ -41,7 +48,7 @@ const btn=(id:string,text:string,cls='')=>'<button type="button" data-act="'+id+
 const parts=[['桥下时光','Viaduct'],['西乡河','Xixiang River'],['运动公园','Sports park'],['十字路口','Crossing'],['前海暮色','Qianhai'],['欢乐港湾','Bay Glory']]
 const top=()=>'<div class="tools">'+btn('lang',language==='zh'?'EN':'中文')+btn('audio',mute?'♪ ×':'♪')+btn('pause','Ⅱ')+'</div>'
 function drawUI(){
- painted=mode+language+paused+mute
+ storyKey='';painted=mode+language+paused+mute
  document.documentElement.lang=language==='zh'?'zh-CN':'en'
  ui.className=mode;overlay.innerHTML=''
  if(paused){
@@ -50,9 +57,8 @@ function drawUI(){
  if(mode==='intro'){
    ui.innerHTML=top()+'<section class="intro"><div class="eyebrow">'+t('FINALE · SHENZHEN','终章 · 深圳')+'　2026</div><h1>'+t('By the Bay','山海连城')+'</h1><p>'+t('Six kilometres. One little passenger. Reach the wheel before the lights come on at 18:45.','带敦敦骑过六公里，赶在 18:45 摩天轮亮灯之前。')+'</p>'+btn('go',t('Ride together →','一起出发 →'),'primary')+btn('auto',gearText())+'</section>';return
  }
- if(mode==='end'){
-   ui.innerHTML='<div class="veil"><section class="page"><small>'+r.clock+'</small><h2>'+[t('Tomorrow, Daddy','爸爸，明天还来'),t('Fast asleep','她睡着了'),t('The lights are on','摩天轮已经亮了')][r.ending-1]+'</h2>'+btn('restart',t('Ride again','再骑一次'),'primary')+'</section></div>';return
- }
+ if(mode==='end'){ui.innerHTML='<section id="final" class="intro"></section>';finishView();return}
+ if(mode==='diary'){ui.innerHTML=diary(r,album);return}
  ui.innerHTML=top()+
  '<section id="route"><b id="clock"></b>　<span id="place"></span><div class="track"><i id="trail"></i></div><small id="distance"></small></section>'+
  '<section id="stats"><strong id="mood"></strong><div class="track"><i id="energy"></i></div><small id="fuel"></small></section>'+
@@ -62,6 +68,7 @@ function drawUI(){
  '<div id="pad"><div id="stick"><i id="knob">↔</i></div>'+btn('brake',t('Brake','刹车'),'brake')+'</div>'+
  '<div id="feet">'+btn('left',t('L','左'),'pedal')+btn('right',t('R','右'),'pedal')+'</div>'+
  '<div id="actions">'+btn('bell',t('Bell','铃'))+btn('point',t('Point','指'))+btn('hop','↑ '+t('Lift','提车'))+'</div>'+
+ '<button id="mini" data-act="map" aria-label="'+t('Map','地图')+'"></button>'+
  '<div id="pack">'+btn('bag',t('Bag','背包'))+btn('view','◉')+'</div>'
 }
 function gearText(){return r.automatic?t('Auto shift','自动变速'):t('Manual','手动变速')}
@@ -69,6 +76,7 @@ function text(id:string,v:string){
  const el=$(id);if(el.textContent!==v)el.textContent=v
 }
 function hud(){
+ narrative()
  const zh=language==='zh'
  text('clock','☀ '+r.clock);text('place',parts[r.section][zh?0:1])
  $('trail').style.width=r.m/60+'%';text('distance',r.km.toFixed(2)+' / 6 km')
@@ -98,7 +106,18 @@ function hud(){
 }
 function act(id:string){
  unlock()
- if(id==='restart'){location.href=location.pathname;return}
+ if(id==='restart'){location.replace(location.href.split('#')[0].split('?')[0]);if(location.protocol==='file:'||window!==window.parent)location.reload();return}
+ if(id==='diary'){mode='diary';return}
+ if(id==='reply'){reply=true;finalTime=43;return}
+ if(id==='close'||panel&&id==='pause'){panelView('');return}
+ if(id==='wipe'){r.oily=false;panelView('bag');return}
+ if(id?.startsWith('use:')){
+  if(r.give(id.slice(4) as keyof Ride['bag']))panelView('')
+  return
+ }
+ if(panel)return
+ if(id==='bag'||id==='map'){if(!paused&&mode==='ride')panelView(id);return}
+ if(id?.startsWith('a:')){r.resolve(id.slice(2));return}
  if(id==='lang'){selectLanguage(language==='en'?'zh':'en');return}
  if(id==='audio'){mute=!mute;if(!mute){unlock();sound('bell')}return}
  if(id==='pause'){paused=!paused;resetKeys();return}
@@ -114,12 +133,12 @@ function act(id:string){
  case 'hop':r.hop();break
  case 'bell':r.ring();break
  case 'brake':r.brake=true;break
- case 'point':r.oneHand=r.time+1;break
- case 'bag':if(r.use('drink'))r.tip('运动饮料 · 体力 +50','Energy +50');break
+ case 'point':r.resolve('point');r.oneHand=r.time+1;break
+
  }
 }
 let heldStick=0,braking=0
-const keys=new Set<string>(),bindings:Record<string,string>={ArrowLeft:'left',ArrowRight:'right',KeyW:'hop',KeyQ:'lower',KeyE:'higher',KeyF:'point',KeyS:'brake',Space:'bell',KeyV:'view',Escape:'pause',KeyB:'bag'}
+const keys=new Set<string>(),bindings:Record<string,string>={ArrowLeft:'left',ArrowRight:'right',KeyW:'hop',KeyQ:'lower',KeyE:'higher',KeyF:'point',KeyS:'brake',Space:'bell',KeyV:'view',Escape:'pause',KeyB:'bag',KeyM:'map'}
 function resetKeys(){heldStick=braking=r.side=0;r.brake=false;keys.clear()}
 function steer(){r.side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))}
 addEventListener('keydown',e=>{
@@ -152,17 +171,64 @@ function release(e:PointerEvent){
  swipes.delete(e.pointerId)
 }
 addEventListener('pointerup',release);addEventListener('pointercancel',release)
-let drum=0
+const album=new Map<string,string>()
+let drum=0,panel='',storyKey='',finalTime=0,reply=false
+function panelView(name:string){
+ panel=name
+ resetKeys()
+ overlay.innerHTML=name?'<div class="veil"><section class="page">'+(name==='bag'?bag(r):
+   '<h2>'+t('Ride map','山海连城 · 路线图')+'</h2>'+map(r,true)+'<p>'+t('Blue dots · restrooms   Gold · next marker','蓝点 · 洗手间　金点 · 下个公里牌')+'</p>'+btn('close',t('Back','收起')))+'</section></div>':''
+}
+function narrative(){
+ const a=r.request
+ const key=[r.task,a?.step,a?.choice,r.promises>r.time,r.banned>r.time,r.m>=r.rest,Math.min(6,Math.floor(r.session/3)),a?.score&&Math.floor(a.score)].join('-')
+ if(key!==storyKey){
+   $('story').innerHTML=prompt(r);storyKey=key
+ }
+ const mini=$('story')
+ mini.style.setProperty('--cue',(r.cue*100)+'%')
+ if($('deadline'))text('deadline',Math.ceil(r.delta)+'s')
+ const speech=$('speech'),line=r.call?subtitles(r.line):''
+ if(speech.innerHTML!==line)speech.innerHTML=line
+ ui.classList.toggle('busy',!!a||!!line)
+ const route=$('mini'),tick=String(Math.floor(r.m/20))+r.task
+ if(route.dataset.tick!==tick){
+   route.dataset.tick=tick;route.innerHTML=map(r)+'<small>'+(Math.min(6,Math.floor(r.m/500)*.5+.5)).toFixed(1)+'</small>'
+ }
+}
+function finishView(){
+ const e=r.ending
+ const title=[t('Tomorrow, Daddy','爸爸，明天还来'),t('Fast asleep','她睡着了'),t('The lights are on','摩天轮已经亮了')][e-1]
+ const at=finalTime,mem=r.memory
+ const said=at<5?(e===3?'B14':'P08'):at<15&&mem.length?mem[Math.floor((at-5)/3)%mem.length]:e===3?'':e===2?'':at<28?'X36':at<43?'X37':reply?'B13':'X38'
+ const detail=said?subtitles(said):e===3?t('It’s all right, we saw it.','没关系，我们看到了呀。'):t('She slept through the lights.','她一上轿厢就睡着了。')
+ const html='<div class="eyebrow">'+r.clock+' · '+(e===3?t('By the bridge','桥下'):t('Bay Glory','湾区之光'))+'</div><h2>'+title+'</h2><p>'+detail+'</p>'+
+ (e===1&&at>=28&&at<43?btn('reply',t('Show her home','指给她看家里的灯')):'')+btn('diary',t('Open diary','翻开骑行日记'),'primary')
+ if($('final').innerHTML!==html)$('final').innerHTML=html
+}
+
 function loop(now:number){
  const dt=clamp((now-previous)/1000,0,.25);previous=now
- if(!paused&&mode==='ride'){
+ if(mode==='end'&&!paused){
+   finalTime+=dt;finishView()
+   if(finalTime>82)mode='diary'
+ }
+ if(!paused&&!panel&&mode==='ride'){
    r.advance(dt)
    if(r.combo>=3&&r.time>drum){drum=r.time+.42;sound('drum')}
-   if(r.ending)mode='end'
+   if(r.ending){mode='end';resetKeys()}
  }
  if(painted!==mode+language+paused+mute)drawUI()
  if(mode==='ride'&&!paused)hud()
- view.draw(r,(now-start)/1000,mode==='intro',angle)
+ view.draw(r,(now-start)/1000,mode==='intro',mode==='end'?1:angle)
+ for(const tag of r.photos)if(!album.has(tag)){
+   const photo=document.createElement('canvas')
+   photo.width=384;photo.height=280
+   const scale=Math.max(384/canvas.width,280/canvas.height)
+   const w=canvas.width*scale,h=canvas.height*scale
+   photo.getContext('2d')!.drawImage(canvas,(384-w)/2,(280-h)/2,w,h)
+   album.set(tag,photo.toDataURL('image/jpeg',.88))
+ }
  requestAnimationFrame(loop)
 }
 loop(performance.now());$('launch').remove()

@@ -72,3 +72,52 @@ button{padding:0 9px}
 .intro section,section.intro{padding:9px 4vw var(--bottom)}.intro p{margin-bottom:4px}h1{margin:.16em 0}
 }
 @media(max-height:330px){#meters{right:190px;bottom:var(--bottom)}}
+#mini{position:absolute;right:var(--edge);bottom:calc(var(--bottom) + 274px);width:87px;height:87px;border-radius:100%;padding:5px;background:#ffefd8ee;border:2px solid #956c4b;color:var(--ink)}
+.chart{width:100%;height:100%;max-height:40vh}
+.chart path{stroke:#795234;stroke-width:3;fill:none}
+.chart text{font:5px 'PingFang SC',sans-serif;fill:#463734}
+.chart .you{fill:#d94d29;stroke:white;stroke-width:1.5}
+.chart .nextStop{fill:#efa723}.chart .wc{fill:#3595b9}.chart .flash{fill:#f4351b;animation:pulse .48s infinite alternate}
+#mini small{position:absolute;right:11px;top:23px}
+#speech{top:calc(var(--top) + 87px);border-radius:16px 16px 16px 3px;background:#fff3d9ed;color:#332f38;min-width:160px;max-width:min(89%,470px);padding:8px 16px}
+#speech small,.diary small,#final small{display:block;font:italic 13px/1.22 Georgia;opacity:.88;margin-top:4px}
+.busy #notice{display:none}
+.choice,.activity{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;background:var(--paper);color:var(--ink);padding:6px 9px;top:calc(var(--top) + 164px);border-radius:22px;box-shadow:0 4px 12px #5526162e;text-align:center;pointer-events:auto}
+.choice button,.activity button{margin:3px}
+#deadline{font:600 15px Georgia;color:#a53b1e;padding:4px}
+.activity{width:min(415px,92%);background:#fff1cefa;top:46%;transform:translate(-50%,-50%);padding:16px}
+.wall{height:155px;position:relative;background:linear-gradient(118deg,#477880 60%,#579297 61%);border-radius:16px}
+.wall button{position:absolute;border-radius:50% 35%;width:46px;height:46px}
+.wall :nth-child(1){left:6%;bottom:3%}.wall :nth-child(2){left:29%;bottom:18%}.wall :nth-child(3){left:13%;top:4%}.wall :nth-child(4){left:51%;top:24%}.wall :nth-child(5){right:6%;top:1%}
+button.lit{background:#fabc46;color:#363042;animation:pulse .6s infinite alternate}
+button.past{opacity:.45}
+@keyframes pulse{from{box-shadow:0 0 0 3px #f9f5cb66;opacity:.7}to{box-shadow:0 0 0 6px #f9f5cbab;opacity:1}}
+.beat,.slide{position:relative;width:90%;height:15px;border-radius:22px;background:linear-gradient(90deg,#578390 35%,#fabc46 35% 77%,#578390 77%);margin:20px auto}
+.slide{margin:45px auto;transform:rotate(14deg);background:linear-gradient(90deg,#9d78c0 69%,#fabc46 69% 96%,#9d78c0 96%)}
+.beat b,.slide b{position:absolute;background:var(--ink);color:#fff;font:20px Georgia;top:50%;left:var(--cue);transform:translate(-50%,-50%);padding:5px;border-radius:12px}
+.bag{margin:15px 0}
+button.item{display:flex;width:100%;margin:8px auto;text-align:left;justify-content:space-between;min-height:52px;background:#366979;box-shadow:0 3px #193840}
+.item svg{width:27px;stroke:#ffe3a7;stroke-width:1.8;fill:none}.item:nth-child(2n){transform:rotate(-1deg);background:#825538}
+.item.empty{opacity:.5}
+#final h2{font-size:clamp(25px,4vw,50px);margin:.2em}
+.page.diary{max-width:495px;text-align:left;background:repeating-linear-gradient(0deg,#fff0cc 0 27px,#e9d8bb 27px 28px)}
+.diary h3{font:700 15px/1.4 'Songti SC',serif;margin:15px 0 3px}.diary h2{font-size:24px}
+.diary i{display:inline-block;font-size:13px;font-style:normal;color:#ffefd6;padding:4px 10px;background:#317881;margin:2px;border-radius:13px;transform:rotate(-3deg)}
+.diary i:nth-child(even){background:#b55332;transform:rotate(3deg)}
+@media(max-width:640px){
+#mini{width:77px;height:77px;top:calc(var(--top) + 56px);bottom:auto}
+#speech{top:calc(var(--top) + 147px);max-width:95%;padding:8px}
+.choice{width:max-content;top:calc(var(--top) + 235px);padding:5px;font-size:12px}
+.choice button{padding:0 8px;font-size:12px}
+}
+@media(max-height:510px) and (orientation:landscape){
+#mini{right:calc(var(--edge) + 172px);bottom:var(--bottom);width:62px;height:62px}
+#mini small{top:14px;right:5px;font-size:11px}
+#speech,.choice{left:52%;max-width:46%;font-size:12px}
+#speech{top:var(--top);padding:5px 9px;max-width:38%;left:55%}
+#speech small{font-size:11px}.choice{top:calc(var(--top) + 67px);padding:2px 6px}.choice button{font-size:12px;padding:0 8px}
+.activity{max-height:90svh;top:50%;max-width:50%;padding:11px}.wall{height:115px}
+}
+.diary figure{display:inline-block;width:44%;margin:4px 2%;background:#fffaf2;padding:6px;box-shadow:0 1px 6px #52311c44;transform:rotate(-3deg)}
+.diary figure:nth-child(even){transform:rotate(3deg)}
+.diary img{width:100%}.diary figcaption{font-size:12px;text-align:center}
