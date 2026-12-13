@@ -6,6 +6,8 @@ import type {Cue} from './run'
 export class Sound {
   muted=false
   stage=0
+  quiet=false
+  answering=false
   voice?:AudioBufferSourceNode
   token=0
   clips=new Map<Cue,Promise<AudioBuffer>>()
@@ -40,7 +42,7 @@ export class Sound {
         const buf=await this.sayBuffer(id)
         if(key!==this.token||this.muted)return
         const src=this.ctx.createBufferSource()
-        src.buffer=buf;src.connect(this.master);src.start();this.voice=src;this.heard++;return buf.duration
+        src.buffer=buf;src.connect(this.master);src.start();src.onended=()=>{if(this.voice===src)this.voice=undefined};this.voice=src;this.heard++;return buf.duration
       }catch{this.clips.delete(id);if(this.token!==key)return}
     }
   }
@@ -125,17 +127,19 @@ export class Sound {
     if (!this.ctx) return
     // mehter: davul pattern  DUM . dum DUM . . dum .  with an occasional zil crash, far away
     this.score-=dt
-    if(this.score<=0){
+    // Leave space for the response notes and the last footsteps at the gate.
+    if(this.score<=0&&!this.quiet&&!this.answering){
+      const mix=this.voice?.32:1
       const tunes=[[0,7,12,7,3,7,10,7],[0,5,7,12,10,7,3,5],[0,0,2,3,2,0,-2,0],[0,1,0,7,3,1,7,10],[0,7,14,12,10,7,5,3]]
       const f=146.83*Math.pow(2,tunes[this.stage][this.step%8]/12)
       this.score=[.82,.66,1.8,.49,.68][this.stage];this.step++
-      this.tone(f,2.2,.045,'triangle')
-      this.tone(f*2.001,1.72,.021)
-      if(this.stage===2){this.tone(f*1.5,2.9,.034);this.tone(146.83,3.7,.043)}
+      this.tone(f,2.2,.045*mix,'triangle')
+      this.tone(f*2.001,1.72,.021*mix)
+      if(this.stage===2){this.tone(f*1.5,2.9,.034*mix);this.tone(146.83,3.7,.043*mix)}
       if(this.stage===1||this.stage===4)this.burst(1.8,460,.54,.04,'lowpass')
     }
     this.drumTimer -= dt
-    if (this.drumTimer <= 0 && this.stage!==2 && this.stage!==3) {
+    if (this.drumTimer <= 0 && !this.quiet && this.stage!==2 && this.stage!==3) {
       const pat = [1, 0, .5, 1, 0, 0, .5, 0]; const step = (performance.now() / 420 | 0) % 8
       if (pat[step]) { this.tone(62, .5, .16 * pat[step], 'sine', 0, 44); this.burst(.12, 180, 1, .05 * pat[step], 'lowpass') }
       if (step === 0 && Math.random() < .3) this.burst(1.2, 6000, .7, .02, 'highpass')

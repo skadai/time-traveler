@@ -38,9 +38,11 @@ export const rest:Control={x:0,z:0,fast:false,act:false,jump:false,cloak:false}
 export type Activity='chant'
 export type Decision='chest'|'help'|'door'
 export const budgets=[0,108,194,274,385]
-export const opening:Cue[]=['task','port','choir','drums','gate']
+export const opening:Cue[]=['task','port','choir','drums','drums']
 export type Marker={x:number;d:number;name:string;en:string;type:string}
-export const defaultTime=540
+// Stage IDs also address locations, models and sound. Story order is independent.
+export const story:Stage[]=[0,2,4]
+export const defaultTime=360
 // A single turn owns both the rig and the actor. Repeated taps never queue.
 export class DeckTurn {
  reversed=false
@@ -76,13 +78,29 @@ export class Run{
  trial=false; outcome:''|'books'|'names'|'late'=''; cue:Cue|null=null; notices:string[]=[]; events:string[]=[]
  activity:Activity|null=null; choice:Decision|null=null; rhythm=0; round=0; good=0;
  pages=0;spilled=false;guided=0;route=0;load=0;spotted=0;wait=0;arrivals=0;brace=false;
- hazardX=0;hazardD=0;strikeX=0;strikeD=0
+ strikeX=0;strikeD=0
  drop=-1;side=0;lastSafe=[0,4];temp=0;lastJump=false;previous=false;passed=false
- constructor(stage:Stage=0){
+ constructor(stage:Stage=0,public acts:Stage[]=story){
+  if(!this.acts.includes(stage))this.acts=[0,1,2,3,4]
+  if(!this.short)this.left=540
   if(stage){this.trial=true; this.stage=stage; this.left-=budgets[stage];this.lit=5;this.mask=31;this.letter=true;this.repair=3;this.glass=stage>=2;this.letter=stage===1;this.rings=stage>=3?3:0;this.chest=this.chosen=stage>=3;this.helped=stage===4;this.cups=stage===4?3:0;this.pages=stage>=3?3:0;this.guided=stage===4?1:0}
+  if(this.short){
+   this.left=defaultTime-[0,98,182][this.number-1]
+   this.guided=this.cups=0;this.helped=false
+   if(!this.acts.includes(2)){this.rings=this.pages=0;this.chest=this.chosen=false}
+  }
  }
  get wall(){return this.stage===0||this.stage===3}
- get number(){return this.stage+1}
+ get bonus(){return this.trial&&this.stage===1&&!story.includes(1)&&!this.short}
+ get bonusDone(){return this.bonus&&this.glass&&this.d>=this.distanceLimit-.05}
+ get short(){return this.acts.length===3}
+ get number(){return this.acts.indexOf(this.stage)+1}
+ get distanceLimit(){
+  if(this.short&&this.stage===0)return this.acts[1]===2?98:144
+  if((this.short||this.bonus)&&this.stage===1)return 118
+  if(this.short&&this.stage===2)return 76
+  return lengths[this.stage]
+ }
  get speed(){return Math.hypot(this.vx,this.vz)}
  get impact(){return this.wall&&this.waveTime<3.2}
  get underRoof(){return this.wall&&tower(this.d)}
@@ -103,7 +121,7 @@ export class Run{
    if(this.repair>=3)a.push(6)
    if(this.pages===7&&this.chest)a.push(7)
    if(this.guided>=2||this.guided>=1&&!this.commander)a.push(8)
-   if(this.bolted)for(let i=0;i<this.arrivals;i++)a.push(9+i)
+   if(this.decided)for(let i=0;i<this.arrivals;i++)a.push(9+i)
    return a
  }
  get stars(){return this.outcome==='late'?0:1+Number(this.rescued.length>=6)+Number(this.outcome==='books')}
@@ -114,7 +132,9 @@ export class Run{
  get wind(){return this.stage===4&&this.scan>=0}
  get point():Marker{
    const m=(x:number,d:number,name:string,en:string,type='use')=>({x,d,name,en,type})
-   const end=m(0,lengths[this.stage],'走向下一段','Continue onward','exit')
+   const next=this.acts[this.number]
+   const end=m(0,this.distanceLimit,next===2?'去圣索菲亚，参加最后的礼拜':next===4?'钟声停了，赶往小门':next===1?'赶往码头':'走向下一段',
+     next===2?'Join the last service':next===4?'To the little gate':next===1?'To the quay':'Continue onward','exit')
    if(this.stage===0){
     if(this.brace&&this.repair<0&&this.d>58&&this.d<74)return m(1.24,67,'把支木交给修墙人','Bring timber to the mason','brace')
     if(!this.brace&&this.repair<0&&this.d>47&&this.d<55)return m(1.7,52,'可选 · 取支木救修墙人','Optional · fetch timber','wood')
@@ -124,9 +144,10 @@ export class Run{
      if(this.oil<9)return this.jar
      return m(-1.92,i.d,this.lit<4?'点亮左侧哨灯':'可选 · 点齐六盏灯','Light the left beacon','lamp')
     }
-    if(!this.letter)return m(.6,141,'接过给船长的信','Take the letter')
+    if(this.acts[1]===1&&!this.letter)return m(.6,141,'接过给船长的信','Take the letter')
    }
    if(this.stage===1){
+    if(this.bonus&&this.glass)return m(0,118,'走到船尾，结束番外','Finish at the stern','exit')
     if(!this.glass)return m(1.7,113,'把信交给迪耶多','Deliver the letter')
    }
    if(this.stage===2){
@@ -210,6 +231,7 @@ export class Run{
   if(this.choice==='help'){this.helped=true;this.commander=yes;this.left-=yes?17:6;this.signal(yes?'lift':'stay')}
   if(this.choice==='door'){
     this.bolted=yes;this.decided=yes||this.arrivals===3
+    if(!this.decided)this.note('门外还有脚步声。等人走过，再回来落闩。','More footsteps. Let them through, then return.')
     if(yes)this.left+=12
     if(this.decided)this.signal(yes?'latch':'run')
   }
@@ -259,14 +281,17 @@ export class Run{
   }
  }
  next(){
-  this.stage=(this.stage+1) as Stage;this.x=0;this.d=3
+  const next=this.acts[this.number]
+  this.brace=false
+  if(this.stage===0&&next===2)this.glass=true
+  this.stage=next;this.x=0;this.d=3
   this.lastSafe=[0,4];this.h=this.air=this.vy=this.near=this.vx=this.vz=this.yaw=this.temp=this.hitCooldown=this.bruised=this.pose=0
   this.waveTime=11;this.impulse=0;this.cloak=false;this.energy=100;this.tired=false;this.passed=true
   this.signal(opening[this.stage]);this.events.push('chime')
  }
  end(late:boolean){
   this.vx=this.vz=0;this.activity=null;this.pose=0;this.cloak=false
-  this.outcome=late?'late':this.chest&&this.rescued.length>=8?'books':'names'
+  this.outcome=late?'late':this.chest&&this.rescued.length>=(this.short?6:8)?'books':'names'
   this.signal(this.outcome==='late'?'late':this.outcome==='books'?'saved':'names');this.events.push('end')
  }
  startJump(dir:number){
@@ -311,9 +336,10 @@ export class Run{
   if(this.wall){
    const prev=this.waveTime;this.waveTime-=dt
    if(prev>=3.2&&this.waveTime<3.2){
-     this.hazardX=-1.32;this.hazardD=this.d
-     this.signal('danger');this.events.push('warning')
+     this.warnings=0
+     this.events.push('warning')
    }
+   if(this.impact&&!this.underRoof&&!this.warnings){this.signal('danger');this.warnings++}
    if(this.waveTime<=0){
     this.strikeD=this.d;this.strikeX=this.x
     if(!this.underRoof)this.events.push('dust')
@@ -323,10 +349,10 @@ export class Run{
     }
     else if(this.underRoof)this.note('塔内有顶，安全','Sheltered by the tower')
     else this.note('蹲在垛口后，躲过落石','Crouched safely behind the wall')
-    this.waveTime=this.stage===0?11:7+this.lit*.41+Math.max(0,this.repair)*.5
+    this.waveTime=this.stage===0?(this.short?17:11):7+this.lit*.41+Math.max(0,this.repair)*.5
    }
   }
-  if(this.stage===1&&this.glass&&this.side<3&&this.d>=117){this.side=3;this.signal('glass')}
+  if(this.stage===1&&this.acts.includes(2)&&!this.bonus&&this.glass&&this.side<3&&this.d>=117){this.side=3;this.signal('glass')}
   if(this.stage===1&&this.d>6&&this.temp>3.6&&this.side===0){this.side++;this.signal('child')}
   if(this.stage===1&&this.d>13&&this.temp>7.1&&this.side===1){this.side++;if(this.d<92)this.signal('jump')}
   if(press&&!this.pose&&this.nearby&&!(this.wall&&this.cloak)){this.use(this.nearby);return}
@@ -355,7 +381,7 @@ export class Run{
   }else{
    this.x+=this.vx*dt;this.d+=this.vz*dt
   }
-  this.d=clamp(this.d,1,lengths[this.stage])
+  this.d=clamp(this.d,1,this.distanceLimit)
   if(this.stage===1){
    const j=crossing(this.d,this.clock),b=j>=0?deck(j,this.clock):undefined
    if(!this.air&&(!b||Math.abs(this.x-b[2])>b[3]/2+.08)){
@@ -441,7 +467,8 @@ export class Run{
     // Keep the first trip at the well. After a spill, let the player walk back.
     if(!this.spilled)this.d=wells[this.cups][1]+3.1
    }
-  if(this.stage!==4&&this.d>=lengths[this.stage]-.05&&!this.air){
+  if(this.stage!==4&&this.d>=this.distanceLimit-.05&&!this.air){
+   if(this.bonusDone)return
    if(this.point.type==='exit')this.next()
    else{this.d-=.42;if(i.z>0)this.note('还有事没做完，请看地图','Check the map before leaving')}
   }

@@ -918,7 +918,7 @@ export class City{
     o.position.set(x,wave(i,r.clock),-(l+h)/2);o.rotation.z=wave(i,r.clock)*.073
    })
    this.danger.visible=r.impact&&!r.underRoof
-   this.danger.position.set(r.hazardX,12.055,-r.d)
+   this.danger.position.set(-1.32,12.055,-r.d)
    this.danger.scale.set(.67,1,2.55)
    this.folios.forEach((a,i)=>a.visible=!!r.rings&&!(r.pages&1<<i)&&!r.chosen)
    this.stragglers.forEach((node,i)=>{

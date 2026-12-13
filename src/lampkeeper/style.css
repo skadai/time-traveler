@@ -219,3 +219,7 @@ body.ending #leaf{padding:18px 22px;background:#121a2bec}
 
 #danger.covered{background:#164f46f5;color:#f2fff1;border-color:#86dcb2}
 #turn.turning{background:#633d21;color:#ffe3a5;border-color:#f9c16a}
+#leaf .extra{display:block;margin:15px 0 5px;color:#89502c;letter-spacing:.1em}
+#leaf .route i{color:#91452b}
+#danger{white-space:nowrap}
+@media(max-width:360px){#danger{font-size:12px;padding:6px 9px}}

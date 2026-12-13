@@ -42,7 +42,8 @@ for(const [x,d,cloak,safe] of [[-1,8,false,false],[0,8,true,false],[1,8,false,fa
  const r=new Run()
  Object.assign(r,{x,d,waveTime:3.3})
  for(let j=0;j<15;j++)frame(r,{cloak})
- assert(r.impact&&r.cue==='danger')
+ assert(r.impact)
+ assert.equal(r.cue,r.underRoof?null:'danger')
  for(let j=0;j<186;j++)frame(r,{cloak})
  assert.equal(r.hits,safe?0:1)
  assert.equal(r.cloak,cloak)
@@ -54,12 +55,12 @@ for(let i=0;i<664;i++)frame(runner,{z:1,fast:true})
 assert(runner.hits>0&&!runner.cloak,'Running past the old red circle still takes damage')
 console.log('Passed acceleration, braking, reversals, debounced 460 ms turns and manual cover.')
 const steer=(v,goal)=>Math.abs(v-goal)<.095?0:Math.sign(goal-v)
-function walk(full){
- const r=new Run(),sections=[]
+function walk(full,acts){
+ const r=new Run(0,acts),sections=[],seen=[0]
  let through=-1,steps=0
  for(let i=0;i<60*580&&!r.outcome;i++){
   const c={...rest}
-  if(r.passed){r.passed=false;sections.push(Math.round(r.clock))}
+  if(r.passed){r.passed=false;seen.push(r.stage);sections.push(Math.round(r.clock))}
   if(r.choice){r.choose(r.choice==='help'?!full:full||r.choice==='door');continue}
   const p=r.point,near=r.nearby,d=r.d,x=r.x
   let tx=0
@@ -144,20 +145,29 @@ function walk(full){
   if(i%300===0&&process.env.TRACE)console.log(Math.round(r.clock),r.stage,d.toFixed(2),x.toFixed(2),r.mask,r.brace,r.repair,r.pages,r.point.name,r.activity,r.oil.toFixed(1),r.falls,r.spotted,r.cups,r.route)
  }
  console.log('Route',r.outcome,sections,'total',Math.round(r.clock),'s /',r.rescued,'passengers /',r.falls,'falls /',steps,'actions',r.spotted,'spotted')
- assert.equal(sections.length,4)
- assert.equal(r.outcome,full?'books':'names')
+ assert.deepEqual(seen,r.acts)
+ assert.equal(sections.length,r.acts.length-1)
+ assert.equal(r.glass,true)
+ assert.equal(r.letter,false)
+ assert.equal(r.outcome,full&&r.acts.includes(2)?'books':'names')
  assert.equal(r.lit,full?6:4)
- assert.equal(r.cups,3);assert.equal(r.rings,3)
- assert.equal(r.family,full)
- assert.equal(r.pagesHeld,full?3:2)
+ assert.equal(r.cups,r.acts.includes(3)?3:0);assert.equal(r.rings,r.acts.includes(2)?3:0)
+ assert.equal(r.family,full&&r.acts.includes(1))
+ assert.equal(r.pagesHeld,r.acts.includes(2)?full?3:2:0)
  assert.equal(r.falls,0)
  assert.equal(r.spotted,0)
- assert.equal(r.guided,full?3:0)
+ assert.equal(r.guided,full&&r.acts.includes(3)?3:0)
  assert.equal(r.arrivals,full?3:0)
  return r
 }
 const main=walk(true),fast=walk(false)
-assert.equal(main.rescued.length,12)
+assert.equal(main.rescued.length,main.acts.includes(1)?10:9)
+const legacy=[0,1,2,3,4]
+assert.equal(walk(true,legacy).rescued.length,12)
+walk(false,legacy)
+const opened=new Run(4)
+opened.choice='door';opened.arrivals=3;opened.choose(false)
+assert(!opened.bolted&&opened.decided&&opened.rescued.includes(11))
 assert.deepEqual(fast.rescued,[0,1])
 for(let stage=0;stage<5;stage++){
  const r=new Run(stage)

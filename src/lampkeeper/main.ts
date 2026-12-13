@@ -3,7 +3,7 @@ import { PerspectiveCamera, WebGLRenderer, Vector3, Color, MathUtils } from 'thr
 import { OutlineCompositePass } from '../render/outline'
 import { World } from './world'
 import { City } from './places'
-import { Run, DeckTurn, rest, titles, lanterns, opening, lengths, boats, crossing, deck, tower, clamp, type Stage, type Cue } from './run'
+import { Run, DeckTurn, story, rest, titles, lanterns, opening, lengths, boats, crossing, deck, tower, clamp, type Stage, type Cue } from './run'
 import lines from './voices.json'
 import { Sound } from './audio'
 import { restoreLanguage, selectLanguage, t } from '../core/language'
@@ -39,7 +39,7 @@ let cue:Cue|null=null,activity='',letter=''
 let heading=0,pitch=.12,until=0,shake=0
 let checkpoint=''
 document.body.classList.toggle('touch',touch)
-const savedKey='lampkeeper.chapter.v2'
+const savedKey='lampkeeper.chapter.v3'
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const keys=new Set<string>(),stick={x:0,z:0,id:-1}
 const held=new Set<string>(),pressed=new Set<string>()
@@ -56,7 +56,7 @@ function stash(){
 function saved(){
  try{
   const v=JSON.parse(localStorage.getItem(savedKey)||'null')
-  if(v&&[0,1,2,3,4].includes(v.stage)&&v.left>0&&Number.isFinite(v.d)&&!v.outcome)return Object.assign(new Run(),v) as Run
+  if(v&&v.acts?.join()===story.join()&&story.includes(v.stage)&&v.left>0&&Number.isFinite(v.d)&&!v.outcome)return Object.assign(new Run(),v) as Run
  }catch{}
  return null
 }
@@ -65,8 +65,8 @@ function paintText(){
  $('kicker').textContent=t('IV　·　Constantinople','第四章　·　君士坦丁堡')
  $('home').textContent=t('‹ Chapters','‹ 章节')
  $('front').querySelector('h1')!.textContent=t('The Lamp Keeper','守灯人')
- $('lead').innerHTML=t('Six lamps. One last night.<br>Who will sail with you at dawn?','城破前的最后一夜，守住六盏灯。<br>黎明时分，谁能与你一起登船？')
- for(const [id,en,cn] of [['lang','中文','English'],['start','Take the lamp','提灯出发'],['resume','Resume','续玩'],['select','Scenes','分段试玩'],['audio','Sound test','试听'],['album','Archive','史料'],['skip','Skip ›','跳过 ›']])data(id).textContent=t(en,cn)
+ $('lead').innerHTML=t('One forgotten gate. Three acts.<br>Whose footsteps will you wait for?','三幕　·　改编自茨威格《攻占拜占庭》<br>小门外还有脚步声。你会等谁？')
+ for(const [id,en,cn] of [['lang','中文','English'],['start','Take the lamp','提灯出发'],['resume','Resume','续玩'],['select','Scenes','分段试玩'],['audio','Sound test','试听'],['album','The book','原著'],['skip','Skip ›','跳过 ›']])data(id).textContent=t(en,cn)
  data('resume').hidden=!saved()
  $('fold').textContent=t('Cover','遮灯');$('jump').textContent=t('Jump','跳跃');$('bag').textContent=t('Bag','行囊')
  $('oilLabel').textContent=t('Oil','灯油');$('stLabel').textContent=t('Stride','体力')
@@ -120,26 +120,37 @@ function popup(id:string,n=0){
  let title='',body='',actions='',cap='IV　/　1453'
  const back=button('back',t('Back','返回'))
  if(id==='pause'){
-  title=pair(titles[r.stage]);cap=status()+'　'+roman[r.stage]
-  body='<p>'+t('Push the stick to the edge to run. Hold C or Crouch behind the left parapet when stones fall. Aim for the moving decks. Walk with water. Cover and skirt the light. The ship leaves when time expires.','摇杆推到边缘可跑。落石时靠左墙按住 C 或「蹲下」，塔内可避险。甲板边缘起跳。送水时轻推摇杆慢走，过小门按住遮灯绕开光斑。倒计时归零，船就会离开。')+'</p>'+
+  title=pair(titles[r.stage]);cap=status()+'　'+roman[r.number-1]
+  body='<p>'+t('Push the stick to the edge to run. Hold C or Crouch behind the left parapet when stones fall. Aim for the moving decks. Cover and skirt the light. The ship leaves when time expires.','摇杆推到边缘可跑。落石时靠左墙按住 C 或「蹲下」，塔内可避险。甲板边缘起跳。过小门按住遮灯绕开光斑。倒计时归零，船就会离开。')+'</p>'+
   button('lang',zh()?'English':'中文')+button('mute',sound.muted?t('Sound on','开启声音'):t('Mute','静音'))+button('map',t('Map','地图'))+button('satchel',t('Satchel','行囊'))
   actions=action('back',t('Continue','继续'))+button('retry',t('Restart leg','重试本段'))+button('home',t('Title','回到标题'))
  }
  if(id==='map'){
   const p=r.point
-  title=pair(titles[r.stage]);cap=roman[r.stage]+'　/　'+Math.round(r.d)+' m'
+  title=pair(titles[r.stage]);cap=roman[r.number-1]+'　/　'+Math.round(r.d)+' m'
   body='<canvas id="atlas" width="640" height="210"></canvas><p>'+t('White · you　 Red · goal　 Teal · oil','白 · 你　红 · 目标　青 · 灯油')+'<br>'+pair([p.name,p.en])+'　'+Math.round(p.d)+' m</p>'+items(r).map(([,label],j)=>button('item'+j,label)).join('')
   actions=action('back',t('Return','返回现场'))
  }
  if(id==='satchel'){title=t('Lamp keeper’s satchel','守灯人的行囊');body=bag(r,n);actions=button('map',t('Full map','展开地图'))+action('back',t('Return','返回现场'))}
  if(id==='select'){
   title=t('Try a scene','分段试玩')
-  body='<p>'+t('Practice has its own clock and does not replace a saved journey.','试段会带上前面取得的道具，不会覆盖正篇进度。')+'</p>'+titles.map((name,j)=>button('leg'+j,'<i>'+roman[j]+'</i>'+pair(name)+'<small>'+pair([['巡灯救人','跳船寻猫','寻回手稿','岔路送水','避光护送'][j],['Watch','Tides','Folios','Water','Escape'][j]])+'　›</small>','route')).join('')
+  const goals=[
+   t('Light four lamps','点亮四盏灯'),t('Jump between boats','跳船送信'),t('Sing · Find two pages','接唱拾两页'),
+   t('Carry water','岔路送水'),t('Wait · Signal · Jump','等人，举灯登船')]
+  const row=(j:Stage,tag:string)=>button('leg'+j,'<i>'+tag+'</i>'+pair(titles[j])+'<small>'+goals[j]+'　›</small>','route')
+  body='<p>'+t('Three acts. Practice leaves your story save intact.','正篇共三幕，分段试玩不会覆盖进度。')+'</p>'+story.map((j,k)=>row(j,roman[k])).join('')
+  if(!story.includes(1))body+='<small class="extra">'+t('Bonus · outside the story','番外　·　独立试玩')+'</small>'+row(1,'◇')
   actions=back
  }
  if(id==='choice'){
   const [a,b,y,no]=choice(r);title=a;body='<p>'+b+'</p>'+(cue?'<small>'+lines[cue][1]+'<br>'+lines[cue][zh()?2:3]+'</small>':'')
   actions=action('yes',y)+button('no',no)
+ }
+ if(id==='bonus'){
+  title=t('The letter arrived','信送到了')
+  cap=t('The Golden Horn · Bonus','金角湾　·　番外')
+  body='<p>'+(r.family?t('Maria left with her mother and the kitten.','玛丽亚抱着猫，跟母亲一起登了船。'):t('The captain lifts a red lens to the dawn.','迪耶多举起一片红玻璃，对着天边看了看。'))+'</p>'
+  actions=action('home',t('Title','回到标题'))+button('retry',t('Try again','再玩一次'))
  }
  if(id==='end'){
   ;[title,body]=result(r);cap=status()+'　·　29 V 1453'
@@ -181,6 +192,7 @@ document.addEventListener('click',e=>{
 function pause(){
  if(mode==='intro'){skip();return}
  if(mode==='cover'&&modal){popup('');return}
+ if(modal==='bonus'){home();return}
  if(mode!=='run'||r.choice)return
  if(modal)popup('')
  else popup('pause')
@@ -190,7 +202,7 @@ window.addEventListener('keydown',e=>{
  if(mode==='intro'||mode==='outro'){if(!modal&&['Space','Enter'].includes(e.code)){e.preventDefault();skip()}return}
  if(e.code==='Enter'&&e.target instanceof HTMLButtonElement)return
  if(mode==='cover'&&!modal&&e.code==='Enter'){e.preventDefault();begin(0);return}
- if(mode!=='run'||r.choice||e.repeat)return
+ if(mode!=='run'||r.choice||modal==='bonus'||e.repeat)return
  if((e.code==='KeyM'||e.code==='KeyB')){const id=e.code==='KeyM'?'map':'satchel';popup(modal===id?'':id);return}
  if(modal)return
  if(e.code==='KeyX'){command('turn');return}
@@ -228,7 +240,7 @@ $('play').addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.point
 function hud(dt:number){
  const p=r.point,a=r.nearby,dist=p.d-r.d
  const title=pair(titles[r.stage])
- $('where').textContent=roman[r.stage]+' · '+title+(r.trial?' ◇':'')
+ $('where').textContent=(r.bonus?t('Extra','番外'):roman[r.number-1])+' · '+title+(r.trial?' ◇':'')
  $('oil').style.transform='scaleX('+r.oil/100+')';$('sta').style.transform='scaleX('+r.energy/100+')'
  const time=stamp(Math.ceil(r.left))
  if(letter!==time||!$('watch').innerHTML){$('watch').innerHTML='<small>'+t('Dawn','离天亮')+'</small>'+time;letter=time}
@@ -242,8 +254,8 @@ function hud(dt:number){
  const edge=r.stage===4&&r.d>165&&r.beacon
  const goal=a||p,arrow=Math.abs(goal.d-r.d)<2?(goal.x-r.x>0?'→':'←'):goal.d>r.d?'↑':'↓'
  let mission=(a?(touch?t('Act · ','互动 · '):t('E · ','E · ')):(reverse?({'↑':'↓','↓':'↑','→':'←','←':'→'}[arrow]):arrow)+' ')+pair([goal.name,goal.en])+(a?'':'　'+Math.round(r.distance(p.x,p.d))+' m')
- if(r.stage===0)mission+='  '+r.lit+'/6'
- if(r.stage===0&&r.d>96&&r.lit<4&&!a)mission=t('↓ Light at least four lamps','↓ 返回点灯，至少四盏')+'  '+r.lit+'/6'
+ if(r.stage===0)mission+=r.lit<4?'  '+r.lit+'/4':'  '+r.lit+'/6'
+ if(r.stage===0&&r.d>91&&r.lit<4&&!a)mission=t('↓ Light at least four lamps','↓ 返回点灯，至少四盏')+'  '+r.lit+'/6'
  if(r.stage===2&&r.rings&&!r.chosen)mission+='  '+r.pagesHeld+'/3'
  if(r.stage===1&&r.kitten&&!r.family&&!a&&r.d>14)mission=reverse?t('↑ Return the kitten at 12 m','↑ 回到 12 米处，把猫还给孩子'):t('Turn back for Maria  /  ↑ Letter','掉头还猫　/　↑ 送信')
  if(r.stage===1&&!reverse&&r.d>45&&r.d<59&&!r.kitten&&!r.family&&!a)mission=t('Kitten on starboard at 54 m','54 米 · 右舷有猫叫声')
@@ -282,6 +294,11 @@ function hud(dt:number){
  if(r.activity)drawActivity(r)
  if((tick*20|0)!==((tick-dt)*20|0))drawMap(mini,r,false)
 }
+function arrival(stage:Stage):[string,string]{
+ if(stage===2)return ['带上哨所的红玻璃，赶上最后的礼拜。','The red lens is yours. The last service begins.']
+ if(stage===4)return ['天快亮了。小门还开着。','Almost dawn. Someone left the gate open.']
+ return [titles[stage][0],titles[stage][1]]
+}
 function advance(dt:number){
  if(mode==='intro'){
   const part=Math.min(3,Math.floor(elapsed/6.3))
@@ -301,7 +318,8 @@ function advance(dt:number){
  let left=dt
  while(left>0){const h=Math.min(.016,left);r.step(h,input);left-=h;if(r.passed||r.outcome)break}
  if(turning)r.yaw=angle
- if(r.passed){r.passed=false;turn=new DeckTurn();stash();resetInput();heading=0;pitch=.12;r.note(pair(titles[r.stage]),pair(titles[r.stage]))}
+ if(r.bonusDone){popup('bonus');return}
+ if(r.passed){clearVoice();r.passed=false;turn=new DeckTurn();stash();resetInput();heading=0;pitch=.12;r.note(...arrival(r.stage))}
  if(r.outcome){change('outro');if(!r.trial&&r.outcome!=='late'){try{localStorage.removeItem(savedKey)}catch{}}}
  if(r.cue){
   if(cue&&voiceTime>.15&&!r.choice&&!r.outcome&&r.cue!=='danger'&&r.cue!=='oil'&&r.cue!=='echo'&&r.cue!=='signal')queued=r.cue
@@ -406,6 +424,8 @@ function frame(now:number){
  }
  world.update(dt,tick,camera.position,camera.quaternion)
  sound.stage=r.stage
+ sound.quiet=r.stage===4&&!r.decided&&r.d>47
+ sound.answering=!!r.activity
  if(dt>0)sound.update(dt,Math.min(...world.fires.map(l=>l.pos.distanceTo(camera.position))),speed,speed>3)
  if(quick)renderer.render(world.scene,camera)
  else ink.render(renderer,world.scene,{camera,fogDensity:world.fog.density,whiteout:0,saturation:1.06,twilightTint:light,time:tick})
