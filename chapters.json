@@ -1,5 +1,6 @@
 [
   {"id":"ski","year":"1912","place":["南极洲","Antarctica"],"title":["最后五英里","The Last Five Miles"],"story":["暴风雪封住了归途。沿着雪橇的旧辙，把最后一份补给送到三名探险家手中。","Follow the fading sledge tracks across the ice. Three explorers are waiting for one last delivery."],"frames":18},
   {"id":"pardon","year":"1849","place":["圣彼得堡","Saint Petersburg"],"title":["赦免令","The Pardon"],"story":["穿过清晨的集市，驰过冰封的运河。在最后一声鼓响时，把赦免令送到校场。","Ride through the morning market and over the frozen canal. Deliver the pardon on the final drumbeat."],"frames":18},
-  {"id":"cat","year":"1792","place":["斯特拉斯堡","Strasbourg"],"title":["屋顶上的猫","The Cat on the Roofs"],"story":["鲁热上尉的蜡烛快烧完了。从运河两岸的屋顶到大教堂的钟廊，把一座城的声音带回阁楼。","Captain Rouget's candle is burning down. Cross the canal roofs and the bell gallery. Carry the sounds of Strasbourg back to his attic."],"frames":8}
+  {"id":"cat","year":"1792","place":["斯特拉斯堡","Strasbourg"],"title":["屋顶上的猫","The Cat on the Roofs"],"story":["鲁热上尉的蜡烛快烧完了。从运河两岸的屋顶到大教堂的钟廊，把一座城的声音带回阁楼。","Captain Rouget's candle is burning down. Cross the canal roofs and the bell gallery. Carry the sounds of Strasbourg back to his attic."],"frames":8},
+  {"id":"lampkeeper","year":"1453","place":["君士坦丁堡","Constantinople"],"title":["守灯人","The Lamp Keeper"],"story":["城墙上的灯依次亮起。天亮前，在那道被遗忘的小门旁，等最后几个人赶上离港的船。","Light the wall lamps. At the forgotten gate, wait for the last few souls before the ship leaves at dawn."],"frames":6}
 ]

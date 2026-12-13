@@ -4,6 +4,7 @@ import chapters from './chapters.json' with {type:'json'}
 import site from './cloudflare.config.ts'
 
 const origin = 'https://' + site.worker.domains[0]
+const boot = readFileSync('src/boot.js','utf8')
 const loading = readFileSync('src/arrival.html','utf8')
 const pad = i => String(i).padStart(2,'0')
 const escape = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -27,7 +28,7 @@ const gallery = {
       const description = c ? c.year + ' 年，' + c.place[0] + '。' + c.story[0] : homeDescription
       const metadata = `<link rel="canonical" href="${origin}${route}">
 <meta name="description" content="${escape(description)}">`
-      return html.replace('</head>',metadata+'\n</head>')
+      return html.replace('</head>', () => metadata + (c ? '\n<script>' + boot + '</script>' : '') + '\n</head>')
         .replace('<!--chapters-->', () => nav)
         .replace('<!--count-->',pad(chapters.length))
         .replace('<!--arrival-->', () => loading.replace('CHAPTER_STILL',!c || c.id==='ski'?'polar':c.id+'-0'))
@@ -43,5 +44,5 @@ export default defineConfig({
   appType:'mpa',
   define:{'import.meta.env.VITE_PREVIEWS':JSON.stringify(readdirSync('public/frames').join(','))},
   plugins:[gallery],
-  build:{target:'esnext',assetsInlineLimit:0,rollupOptions:{input:['index.html',...chapters.map(c=>c.id+'/index.html')]}}
+  build:{target:['safari15','chrome89','firefox89','edge89'],assetsInlineLimit:0,rollupOptions:{input:['index.html',...chapters.map(c=>c.id+'/index.html')]}}
 })

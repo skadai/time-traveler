@@ -32,7 +32,7 @@ const arrival = read('src/arrival.html').replace(
 const html = read('cat/index.html')
   .replace('<!--arrival-->', () => arrival)
   .replaceAll('/mark.svg', data('public/mark.svg', 'image/svg+xml'))
-  .replace('</head>', () => '<style>' + css + '</style></head>')
+  .replace('</head>', () => '<style>' + css + '</style><script>' + read('src/boot.js') + '</script></head>')
   .replace('<script type="module" src="/src/cat/main.ts"></script>', () => `<script type="module">${js}</script>`)
   .replace('<a href="/">‹ 返回目录 · Chapters</a>', '')
 if (!html.includes(readFileSync('src/cat/marseillaise.mp3').toString('base64'))) {

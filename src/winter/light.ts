@@ -1,3 +1,4 @@
+import { quick } from '../core/scene'
 import { cityRenderer } from '../render/city'
 import * as T from 'three'
 import { december } from '../pardon/petersburg'
@@ -52,7 +53,7 @@ export function light(scene:T.Scene,renderer:T.WebGLRenderer){
  geometry.setAttribute('position',new T.BufferAttribute(particles,3))
  const flakes=new T.Points(geometry,new T.PointsMaterial({color:0xfff9ea,size:.043,opacity:.75,transparent:true,depthWrite:false}))
  flakes.frustumCulled=false;scene.add(flakes)
- let quality:Quality='medium'
+ let quality:Quality=quick?'low':'medium'
  const resize=()=>renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality==='low'?1:quality==='medium'?1.45:2))
  function setQuality(next:Quality){
    quality=next;resize()

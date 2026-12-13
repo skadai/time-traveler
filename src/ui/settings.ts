@@ -1,3 +1,4 @@
+import { quick } from '../core/scene'
 import { t } from '../core/language'
 import type { PerspectiveCamera } from 'three'
 import type { QualityLevel, RenderPipeline } from '../render/pipeline'
@@ -19,7 +20,7 @@ export function setupSettings(camera: PerspectiveCamera, audio: Mixer, pipeline:
   try { saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {} } catch { /* file previews can disable storage */ }
   const values = {
     thirdPerson: saved.thirdPerson !== false,
-    quality: isQuality(saved.quality) ? saved.quality : pipeline.getQuality(),
+    quality: quick ? 'low' : isQuality(saved.quality) ? saved.quality : pipeline.getQuality(),
     motion: typeof saved.motion === 'boolean' ? saved.motion : !matchMedia('(prefers-reduced-motion: reduce)').matches,
     fov: inRange(saved.fov, 55, 95, camera.fov),
     volume: inRange(saved.volume, 0, 100, 80),
@@ -58,7 +59,8 @@ export function setupSettings(camera: PerspectiveCamera, audio: Mixer, pipeline:
     volumeValue.value = values.volume + '%'
     document.getElementById('listen')!.textContent = values.volume ? t('Test sound','试听') : t('Unmute','开启声音')
     if (save) {
-      try { localStorage.setItem(storageKey, JSON.stringify(values)) } catch { /* session settings still apply */ }
+      const preferences = quick ? { ...values, quality: saved.quality } : values
+      try { localStorage.setItem(storageKey, JSON.stringify(preferences)) } catch { /* session settings still apply */ }
     }
   }
   view.addEventListener('change', () => apply(true))

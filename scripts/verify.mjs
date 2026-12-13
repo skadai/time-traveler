@@ -8,7 +8,7 @@ assert.equal(new Set(chapters.map(c=>c.id)).size,chapters.length)
 for(const c of chapters){
  assert.match(c.id,/^[a-z0-9-]+$/)
  assert(c.frames>1 && home.includes('href="/'+c.id+'/"') && home.includes(c.title[0]))
- if(['ski','pardon','cat'].includes(c.id))for(let i=1;i<c.frames;i++)assert(existsSync('dist/frames/'+c.id+'-'+i+'.webp'))
+ for(let i=1;i<c.frames;i++)assert(existsSync('dist/frames/'+c.id+'-'+i+'.webp'))
  for(let i=0;i<c.frames;i++)assert(existsSync('dist/stills/'+c.id+'-'+i+'.webp'))
 }
 for(const page of ['index.html',...chapters.map(x=>x.id+'/index.html')]){
@@ -79,3 +79,45 @@ for(const [i,c] of chapters.entries()){
  assert(home.includes('src="/stills/'+c.id+'-0.webp"'))
 }
 console.log('Verified static chapter directory, metadata, sitemap and 404 policy.')
+
+// A broken import or missing graphics context must leave a usable exit. The
+// recovery copy must work even when the CDN cannot serve any /assets/ path.
+for (const { id } of chapters) {
+  const normal = read(id + '/index.html')
+  const quick = read(id + '/quick/index.html')
+  assert(normal.includes('<html data-rescue-route '))
+  assert(normal.indexOf('chapter:graphics-error') > 0 && normal.indexOf('chapter:graphics-error') < normal.indexOf('type="module"'))
+  for (const html of [normal, quick]) {
+    assert(html.includes('id="chapter-retry"') && html.includes('id="arrival"'))
+    assert(!/<link [^>]*rel="stylesheet"/.test(html))
+  }
+  assert(quick.includes('<html data-quick ') && !quick.includes('<html data-rescue-route '))
+  assert(quick.includes('<meta name="robots" content="noindex">'))
+  assert(quick.includes('rel="canonical" href="' + base + '/' + id + '/"'))
+  assert(!/<script [^>]*src=|<link [^>]*rel="modulepreload"/.test(quick))
+  assert(quick.includes('<script type="module">(async()=>{'))
+  assert(quick.includes('WebGLRenderer') && !quick.includes('import.meta.glob'))
+  if(id==='lampkeeper'){
+    const offline=readFileSync('standalone/Time-Traveler-IV.html','utf8')
+    const lines=JSON.parse(readFileSync('src/lampkeeper/voices.json','utf8'))
+    assert(offline.includes('data-standalone')&&!offline.includes('href="/'))
+    assert.equal(Object.keys(lines).length,33)
+    const recordings=JSON.parse(readFileSync('src/lampkeeper/recordings.json','utf8'))
+    for(const key of recordings.seed)assert(Object.hasOwn(lines,key))
+    const extra=recordings.seed.map(key=>'seed/'+key+'.mp3')
+    assert.deepEqual(recordings.seed,['name','danger','signal'])
+    extra.push(recordings.service,recordings.alternate)
+    for(const path of ['cast','walls'].map(n=>n+'.glb.gz')
+        .concat(extra)
+        .concat(['sky.webp','camp.webp','city.webp','stone.jpg','archive/0.webp','archive/1.webp','archive/2.webp'])
+        .concat(Object.keys(lines).map(id=>'voices/'+id+'.mp3'))){
+      const bytes=readFileSync('dist/lampkeeper/'+path)
+      assert(bytes.length>1000 && quick.includes(bytes.toString('base64')) && offline.includes(bytes.toString('base64')),path)
+    }
+  }else if (id !== 'ski') {
+    assert(!quick.match(/\/assets\/[\w.-]+\.gz/))
+    const model = id === 'pardon' ? 'src/winter/corner.glb.gz' : 'src/cat/minette.glb.gz'
+    assert(quick.includes(readFileSync(model).toString('base64')))
+  }
+}
+console.log('Verified independent chapter rescue entries and inlined startup meshes.')

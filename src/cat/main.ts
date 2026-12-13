@@ -1,13 +1,13 @@
 import { picture } from '../core/picture'
 import * as T from 'three'
-import { createScene } from '../core/scene'
+import { createScene, quick } from '../core/scene'
 import { language, restoreLanguage, selectLanguage, t } from '../core/language'
 import { thumbControls } from '../core/thumb'
 import { cityRenderer } from '../render/city'
 import { A, FINISH, floorAt, height, kittens, returns } from './course'
 import { Run, RULES, SPB, type Event, type Input } from './run'
 import { buildTown } from './town'
-import { loadMinette, type Minette } from './minette'
+import { loadMinette } from './minette'
 import { night } from './night'
 import { Sound } from './sound'
 import { challenge, paintChallenge } from './recital'
@@ -22,7 +22,7 @@ const plates: string[] = offline ? JSON.parse(import.meta.env.VITE_CAT_PLATES) :
 const canvas = $('city') as HTMLCanvasElement
 const { scene, camera, renderer } = createScene(canvas)
 restoreLanguage()
-renderer.shadowMap.enabled = true
+renderer.shadowMap.enabled = !quick
 renderer.shadowMap.type = T.PCFShadowMap
 camera.near = 0.055
 camera.far = 760
@@ -43,16 +43,7 @@ const town = buildTown(scene),
   street = night(scene),
   audio = new Sound()
 const ink = cityRenderer(renderer, 'cat')
-let cat: Minette
-try {
-  cat = await loadMinette()
-} catch (err) {
-  $('arrival')?.remove()
-  $('interface').inert = false
-  $('panel').innerHTML =
-    '<h2>' + t('The cat could not load', '小猫模型载入失败') + '</h2><a href="">' + t('Retry', '重试') + '</a>'
-  throw err
-}
+const cat = await loadMinette()
 scene.add(cat.root, cat.shadow)
 const litter = kittens.map((p, i) => {
   const { skin, animate } = cat.kitten()
@@ -1004,12 +995,12 @@ function frame(tick: number) {
   before = tick
   if (mode !== 'pause' && mode !== 'map' && !document.hidden) {
     update(dt)
-    ink.render(scene, camera)
+    ink.render(scene, camera, quick)
   }
   requestAnimationFrame(frame)
 }
 function limitResolution() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, Math.max(1, Math.sqrt(2150000 / (innerWidth * innerHeight))), 1.75))
+  renderer.setPixelRatio(Math.min(quick ? 1 : devicePixelRatio, Math.max(1, Math.sqrt(2150000 / (innerWidth * innerHeight))), 1.75))
 }
 limitResolution()
 addEventListener('resize', () => {
@@ -1019,7 +1010,7 @@ addEventListener('resize', () => {
 })
 screen()
 update(0)
-ink.render(scene, camera)
+ink.render(scene, camera, quick)
 $('arrival')?.remove()
 $('interface').inert = false
 requestAnimationFrame(frame)

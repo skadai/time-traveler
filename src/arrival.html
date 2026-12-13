@@ -1,17 +1,16 @@
 <div id="arrival" role="status">
   <img width="46" height="46" src="/mark.svg" alt="">
+  <noscript>请开启 JavaScript 后重新载入。 · Enable JavaScript to play.</noscript>
   <span>正在载入章节 · Loading chapter</span>
+  <a data-rescue hidden>进入轻量版 · Quick start</a>
+  <button type="button" id="chapter-retry" hidden>重新载入 · Retry</button>
   <a href="/">‹ 返回目录 · Chapters</a>
 </div>
 <style>
-#arrival{position:fixed;inset:0;z-index:10000;background:linear-gradient(transparent 48%,#292125b8),#eee3cf url(/stills/CHAPTER_STILL.webp) center/cover;color:#fff3dc;font:16px Georgia,serif;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:10px;padding:0 5vw 6svh;text-align:center;text-shadow:0 1px 5px #352117}
-#arrival a{color:#fff3dc;text-decoration:none;font-size:14px;padding:10px}
-#arrival span{color:#fff3dc;letter-spacing:.05em}
+#arrival{position:fixed;inset:0;z-index:10000;background:linear-gradient(transparent 38%,#292125e8),#eee3cf url(/stills/CHAPTER_STILL.webp) center/cover;color:#fff3dc;font:16px Georgia,serif;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:10px;padding:0 5vw 6svh;text-align:center;text-shadow:0 1px 5px #352117}
+#arrival [hidden]{display:none!important}
+#arrival a,#arrival button{font-family:inherit;cursor:pointer;border:none;background:none;color:#fff3dc;text-decoration:none;font-size:14px;padding:10px}
+#arrival [data-rescue],#arrival #chapter-retry{border-radius:22px;background:#31253bec;padding:11px 20px;border:1px solid #fff3dc77}
+#arrival span{white-space:pre-line;line-height:1.5;color:#fff3dc;letter-spacing:.05em}
 @media(prefers-reduced-motion:no-preference){#arrival img{animation:turn 2.2s ease-in-out infinite}@keyframes turn{0%,35%{transform:rotate(0)}85%,100%{transform:rotate(180deg)}}}
 </style>
-<script>
-setTimeout(function(){
- const note=document.querySelector('#arrival span')
- if(note)note.textContent='加载较慢，请检查网络和 WebGL2 支持 · Check network and WebGL2'
-},20000)
-</script>
