@@ -59,7 +59,7 @@ export class Soundscape {
    volume.gain.setTargetAtTime(gain,now,name==='chain'?.075:.19)
    pan?.pan.setTargetAtTime(balance,now,.09)
  }
- tick(r:Adventure){
+ tick(r:Adventure,speaking=false){
    const now=this.ctx.currentTime
    if(now-this.previous<.03&&this.clock<=r.time)return
    this.previous=now
@@ -71,7 +71,8 @@ export class Soundscape {
    const water=zone(m,1390,2580,192)
    const beach=Math.max(zone(m,-300,1480,270)*.44,zone(m,3860,5650,280))
    const passing=zone(fly,.05,13.5,3.5)
-   const bg=r.ending?.08:1-.39*passing
+   const duck=speaking?.42:1
+   const bg=(r.ending?.08:1-.39*passing)*duck
    this.mix('river',.56*water*bg,-.56)
    this.mix('surf',.34*beach*bg,-.69)
    this.mix('kids',.61*park*bg,.62)
@@ -84,7 +85,7 @@ export class Soundscape {
    if(jet?.source&&(this.clock>r.time||Math.abs(fly-this.planeTime-(now-this.clockAudio))>.35)){
      jet.source.stop();jet.source=undefined
    }
-   this.mix('plane',r.ending?0:.92*passing,clamp((5.25-fly)*.29,-.89,.89),.96,Math.max(0,fly*.96))
+   this.mix('plane',r.ending?0:.92*passing*duck,clamp((5.25-fly)*.29,-.89,.89),.96,Math.max(0,fly*.96))
    this.planeTime=fly;this.clockAudio=now;this.clock=r.time
  }
  private clockAudio=0

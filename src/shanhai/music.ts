@@ -115,7 +115,7 @@ export class Soundtrack {
    if(this.bridge!==(!end&&span(r.m))){
      this.bridge=!this.bridge;this.echo.gain.setTargetAtTime(this.bridge?.24:0,now,.15)
    }
-   this.field?.tick(r)
+   this.field?.tick(r,!!this.voice)
    if(now+.09<this.next)return
    const at=Math.max(this.next,now+.006),i=this.step++,bar=(i>>3)%4
    const duration=end?.478:.337
@@ -151,6 +151,8 @@ export class Soundtrack {
    const url=voices['./mandarin/'+id+'.mp3'],ctx=this.ctx
    if(!url||!ctx||this.quiet||this.pause)return
    if(this.speaking){
+     // A penalty and the resulting prompt can announce the same event.
+     if((this.replies.at(-1)??this.speaking)===id)return
      if(this.replies.length<2)this.replies.push(id)
      return
    }
@@ -165,7 +167,11 @@ export class Soundtrack {
    try{
      if(!this.decoded.has(id)){
        const bytes=await (await fetch(url)).arrayBuffer()
-       this.decoded.set(id,await ctx.decodeAudioData(bytes))
+       const clip=await ctx.decodeAudioData(bytes)
+       if(turn!==this.serial||this.quiet||this.pause)return
+       // Keep a small working set on phones instead of 72 uncompressed takes.
+       if(this.decoded.size>=12)this.decoded.delete(this.decoded.keys().next().value!)
+       this.decoded.set(id,clip)
      }
      if(turn!==this.serial||this.quiet||this.pause)return
      const o=this.voice=ctx.createBufferSource();o.buffer=this.decoded.get(id)!

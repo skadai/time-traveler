@@ -137,7 +137,12 @@ function act(id:string){
  if(id==='close'||panel&&id==='pause'){panelView('');return}
  if(id==='wipe'){r.oily=false;panelView('bag');return}
  if(id?.startsWith('use:')){
-  if(r.give(id.slice(4) as keyof Ride['bag']))panelView('')
+   const item=id.slice(4) as keyof Ride['bag']
+   if(r.bag[item]>0){
+     // Restore the ride's sound and captions before the child reacts to oily hands.
+     panelView('')
+     r.give(item)
+   }
   return
  }
  if(panel)return
@@ -306,8 +311,12 @@ function finishView(){
  const title=[t('Tomorrow, Daddy','爸爸，明天还来'),t('Fast asleep','她睡着了'),t('The lights are on','摩天轮已经亮了')][e-1]
  const at=finalTime,mem=r.memory
  $('final').classList.toggle('entering',r.entering(at))
- const said=at<5?(e===3?'B14':'P08'):at<15&&mem.length?mem[Math.floor((at-5)/3)%mem.length]:e===3?'':e===2?'':at<15?'X32':at<28?'X36':at<43?'X37':reply&&at<47?'B13':'X38'
- if(said!==lastLine){lastLine=said;void score.speak(said)}
+ const memory=mem[Math.min(mem.length-1,Math.floor((at-5)/3))]
+ const said=at<5?(e===3?'B14':'P08'):at<15&&memory?memory:e===3?'':e===2?'':at<15?'X32':at<28?'X36':at<43?'X37':reply&&at<47?'B13':'X38'
+ if(said!==lastLine){
+   lastLine=said
+   if(said)void score.speak(said)
+ }
  const detail=(score.speaking||said)?subtitles(score.speaking||said):e===3?t('It’s all right, we saw it.','没关系，我们看到了呀。'):t('She slept through the lights.','她一上轿厢就睡着了。')
  const html='<div class="eyebrow">'+(at>=15?'18:45':r.clock)+' · '+(e===3&&r.time<r.costUntil?penalties[r.cost][language==='zh'?0:1]+' −'+costs[r.cost]+t(' s',' 秒'):e===3?t('By the bridge','桥下'):t('Bay Glory','湾区之光'))+'</div><h2>'+title+'</h2><p>'+detail+'</p>'+
  (e===1&&at>=28&&at<43?btn('reply',t('Show her home','指给她看家里的灯')):'')+btn('diary',t('Open diary','翻开骑行日记'),'primary')

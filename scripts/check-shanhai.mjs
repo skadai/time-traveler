@@ -150,6 +150,12 @@ import {Adventure, wishes, pointables} from '../src/shanhai/story.ts'
 import {penalties} from '../src/shanhai/ride.ts'
 import {lines} from '../src/shanhai/lines.ts'
 assert.equal(Object.keys(lines).length,80)
+const family=Object.keys(lines).filter(id=>/^[XB]/.test(id)).sort()
+assert.equal(family.length,72)
+const takes=readdirSync('src/shanhai/mandarin').filter(f=>f.endsWith('.mp3')).sort()
+assert.deepEqual(takes,family.map(id=>id+'.mp3'))
+for(const file of takes)assert(readFileSync('src/shanhai/mandarin/'+file).length>5000,file)
+console.log('Mandarin: 55 child and 17 father lines matched to the bilingual script')
 assert.equal(Object.keys(penalties).length,15)
 for(const key of Object.keys(penalties)){
  const r=new Adventure();r.penalize(key);assert(r.penalties.includes(key))
@@ -306,7 +312,7 @@ console.log('Story: 80 lines, 11 wishes, deadlines, 15 consequences, 6 recalls, 
 
 // Loader contract. Validate the actual exported scene, including names referenced by rig variants.
 import {gunzipSync} from 'node:zlib'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 const raw=gunzipSync(readFileSync('src/shanhai/ride.glb.gz'))
 assert.equal(raw.toString('ascii',0,4),'glTF')
 const glb=JSON.parse(raw.toString('utf8',20,20+raw.readUInt32LE(12)))
