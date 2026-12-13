@@ -56,13 +56,13 @@ function drawUI(){
  }
  if(mode==='check'){
    ui.innerHTML=top()+'<section class="intro gearCheck"><div class="eyebrow">'+t('01 · CHOOSE A HELMET','01　给敦敦挑顶头盔')+'</div>'+
-    '<div class="question">'+subtitles(r.checked?'B01':'X01')+'</div><div class="swatches">'+[t('Pink','桃粉'),t('Blue','海蓝'),t('Gold','蛋黄'),t('Dino','恐龙')].map((item,i)=>btn('cap:'+i,item,i===r.helmet?'chosen':'')).join('')+'</div>'+
+    '<div class="question" id="question">'+subtitles(score.speaking||(r.checked?'B01':'X01'))+'</div><div class="swatches">'+[t('Pink','桃粉'),t('Blue','海蓝'),t('Gold','蛋黄'),t('Dino','恐龙')].map((item,i)=>btn('cap:'+i,item,i===r.helmet?'chosen':'')).join('')+'</div>'+
     '<div>'+btn('buckle',r.buckled?t('Buckled ✓','已扣紧 ✓'):t('Buckle helmet','扣紧头盔'))+btn('tyre',r.checked?t('Tyres checked ✓','胎压正常 ✓'):t('Hold 1 s · tyres','按住 1 秒捏车胎'))+'</div>'+
     '<p>'+t('Push up to ride, steer left or right, pull down to brake. Use the stick, arrows or WASD.','摇杆上推前进，左右转向，下拉刹车。电脑用方向键或 WASD。')+'</p>'+
     btn('ride',r.checked&&r.buckled?t('Ride out →','出发 →'):t('Skip checks','跳过未完成检查'),'primary')+'</section>';return
  }
  if(mode==='intro'){
-   const test=q.has('audition')?'<section class="audition"><div id="sample">'+(score.status.takes?t('Voice samples','童声试音'):t('Subtitles only · no clips installed','仅有字幕，尚未载入试音'))+'</div>'+samples.map(id=>btn('take:'+id,id)).join('')+'</section>':''
+   const test=q.has('audition')?'<section class="audition"><div id="sample">'+(score.status.takes?t('Father and daughter','爸爸和敦敦 · 试音'):t('Subtitles only · no clips installed','仅有字幕，尚未载入试音'))+'</div>'+samples.map(id=>btn('take:'+id,id)).join('')+'</section>':''
    ui.innerHTML=top()+test+'<section class="intro"><div class="eyebrow">'+t('FINALE · SHENZHEN','终章 · 深圳')+'　2026</div><h1>'+t('By the Bay','山海连城')+'</h1><p>'+t('Six kilometres. One little passenger. Reach the wheel before the lights come on at 18:45.','带敦敦骑过六公里，赶在 18:45 摩天轮亮灯之前。')+'</p>'+btn('go',t('Ride together →','一起出发 →'),'primary')+btn('auto',gearText())+'</section>';return
  }
  if(mode==='end'){ui.innerHTML='<div class="tools">'+btn('lang',language==='zh'?'EN':'中文')+btn('audio',mute?'♪ ×':'♪')+'</div><section id="final" class="intro"></section>';finishView();return}
@@ -130,9 +130,9 @@ function act(id:string){
  if(id?.startsWith('take:')){
    const take=id.slice(5)
    $('sample').innerHTML=subtitles(take)
-   void score.speak(take);return
+   void score.speak(take,true);return
  }
- if(id==='diary'){mode='diary';return}
+ if(id==='diary'){score.stopSpeech();mode='diary';return}
  if(id==='reply'){reply=true;finalTime=43;return}
  if(id==='close'||panel&&id==='pause'){panelView('');return}
  if(id==='wipe'){r.oily=false;panelView('bag');return}
@@ -146,10 +146,10 @@ function act(id:string){
  if(id==='lang'){selectLanguage(language==='en'?'zh':'en');return}
  if(id==='audio'){mute=!mute;damp();if(!mute){unlock();sound('bell')}return}
  if(id==='pause'){paused=!paused;resetKeys();damp();return}
- if(id==='go'){mode='check';r.buckled=false;angle=1;sound('bell');void score.speak('X01');return}
+ if(id==='go'){mode='check';r.buckled=false;angle=1;sound('bell');void score.speak('X01',true);return}
  if(id?.startsWith('cap:')){r.helmet=Number(id.slice(4));painted='';return}
  if(id==='buckle'){r.buckled=true;painted='';sound('shift');return}
- if(id==='tyre'){squeeze=performance.now();return}
+ if(id==='tyre'){if(!r.checked)squeeze=performance.now();return}
  if(id==='ride'){mode='ride';angle=0;r.say('X02');sound('bell');resetKeys();return}
  if(id==='auto'){
    r.automatic=!r.automatic
@@ -277,7 +277,7 @@ function narrative(){
  mini.style.setProperty('--reach',r.reach*100+'%')
  mini.style.setProperty('--cue',(r.cue*100)+'%')
  if($('deadline'))text('deadline',Math.ceil(r.delta)+'s')
- const speech=$('speech'),line=r.call?subtitles(r.line):''
+ const speech=$('speech'),line=score.speaking?subtitles(score.speaking):r.call?subtitles(r.line):''
  if(speech.innerHTML!==line)speech.innerHTML=line
  ui.classList.toggle('onWall',r.task==='climb')
  ui.classList.toggle('onSlide',r.sliding)
@@ -296,7 +296,7 @@ function finishView(){
  $('final').classList.toggle('entering',r.entering(at))
  const said=at<5?(e===3?'B14':'P08'):at<15&&mem.length?mem[Math.floor((at-5)/3)%mem.length]:e===3?'':e===2?'':at<15?'X32':at<28?'X36':at<43?'X37':reply&&at<47?'B13':'X38'
  if(said!==lastLine){lastLine=said;void score.speak(said)}
- const detail=said?subtitles(said):e===3?t('It’s all right, we saw it.','没关系，我们看到了呀。'):t('She slept through the lights.','她一上轿厢就睡着了。')
+ const detail=(score.speaking||said)?subtitles(score.speaking||said):e===3?t('It’s all right, we saw it.','没关系，我们看到了呀。'):t('She slept through the lights.','她一上轿厢就睡着了。')
  const html='<div class="eyebrow">'+(at>=15?'18:45':r.clock)+' · '+(e===3&&r.time<r.costUntil?penalties[r.cost][language==='zh'?0:1]+' −'+costs[r.cost]+t(' s',' 秒'):e===3?t('By the bridge','桥下'):t('Bay Glory','湾区之光'))+'</div><h2>'+title+'</h2><p>'+detail+'</p>'+
  (e===1&&at>=28&&at<43?btn('reply',t('Show her home','指给她看家里的灯')):'')+btn('diary',t('Open diary','翻开骑行日记'),'primary')
  if($('final').innerHTML!==html)$('final').innerHTML=html
@@ -323,6 +323,10 @@ function loop(now:number){
    if(r.ending){mode='end';resetKeys()}
  }
  if(painted!==mode+language+paused+mute)drawUI()
+ if(mode==='check'&&!paused){
+   const question=$('question'),line=subtitles(score.speaking||(r.checked?'B01':'X01'))
+   if(question.innerHTML!==line)question.innerHTML=line
+ }
  score.tick(r)
  if(mode==='ride'&&!paused&&!panel)hud()
  const seconds=(now-start)/1000

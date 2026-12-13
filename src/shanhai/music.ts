@@ -4,7 +4,7 @@ import type {Adventure} from './story'
 
 // Only recorded takes physically present at build time may be played. No synthesis service.
 const voices=import.meta.glob<string>('./mandarin/*.mp3',{eager:true,query:'?url',import:'default'})
-export const samples=['X01','X08','X17','X37','X38']
+export const samples=['X01','B01','X02','X37','B13']
 const note=(key:number)=>440*2**((key-69)/12)
 const chords=[[38,45,50,54,57,62],[35,42,47,50,54,59],[31,38,43,47,50,55],[33,40,45,49,52,57]]
 const tune=[69,71,74,0,73,69,66,0,67,69,71,74,69,0,64,0,66,69,74,76,78,76,74,71,67,71,69,0,64,66,62,0]
@@ -23,6 +23,8 @@ export class Soundtrack {
  private bridge=false
  private voice?:AudioBufferSourceNode
  private serial=0
+ private replies:string[]=[]
+ speaking=''
  private decoded=new Map<string,AudioBuffer>()
  readonly events:Record<string,number>={}
  get status(){return {recordings:this.field?.loaded??0,state:this.ctx?.state||'locked',muted:this.quiet,paused:this.pause,echo:this.bridge,instrument:this.cabin?'piano':'guitar',beats:this.step,takes:Object.keys(voices).length}}
@@ -48,6 +50,7 @@ export class Soundtrack {
  }
  damp(quiet:boolean,paused:boolean){
    this.quiet=quiet;this.pause=paused
+   if(quiet||paused)this.stopSpeech()
    if(this.ctx)this.bus.gain.setTargetAtTime(quiet||paused?0:.72,this.ctx.currentTime,.012)
  }
  private env(a:AudioScheduledSourceNode,at:number,level:number,duration:number,attack=.003,filter?:BiquadFilterNode){
@@ -137,11 +140,28 @@ export class Soundtrack {
      this.tone(112,at,.057,.24,49)
    }
  }
- async speak(id:string){
-   const turn=++this.serial
+ stopSpeech(){
+   this.serial++;this.speaking='';this.replies.length=0
    this.voice?.stop();this.voice=undefined
+ }
+ // Let the question finish even if the player immediately checks the tyre
+ // or taps the cabin window. The simulation does not wait for the audio.
+ async speak(id:string,replace=false){
+   if(replace||!id)this.stopSpeech()
    const url=voices['./mandarin/'+id+'.mp3'],ctx=this.ctx
    if(!url||!ctx||this.quiet||this.pause)return
+   if(this.speaking){
+     if(this.replies.length<2)this.replies.push(id)
+     return
+   }
+   const turn=++this.serial
+   this.speaking=id
+   const next=()=>{
+     if(turn!==this.serial)return
+     this.speaking='';this.voice=undefined
+     const reply=this.replies.shift()
+     if(reply)void this.speak(reply)
+   }
    try{
      if(!this.decoded.has(id)){
        const bytes=await (await fetch(url)).arrayBuffer()
@@ -149,7 +169,7 @@ export class Soundtrack {
      }
      if(turn!==this.serial||this.quiet||this.pause)return
      const o=this.voice=ctx.createBufferSource();o.buffer=this.decoded.get(id)!
-     o.connect(this.bus);o.onended=()=>{if(o===this.voice)this.voice=undefined};o.start()
-   }catch{ /* Missing or unreadable optional take. Subtitles remain available. */ }
+     o.connect(this.bus);o.onended=next;o.start()
+   }catch{next()} // Missing takes still leave subtitles available.
  }
 }
