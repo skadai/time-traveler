@@ -1,5 +1,7 @@
 // Feed only ordinary controls from a fresh start. No teleportation or timers overwritten.
 import assert from 'node:assert/strict'
+import {walkable} from './lampkeeper/ground.mjs'
+await walkable()
 import {build} from 'esbuild'
 const js=(await build({entryPoints:['src/lampkeeper/run.ts'],write:false,bundle:true,format:'esm'})).outputFiles[0].text
 const {Run,deck,crossing,rest,hazards,patrols,sweepX,refuge,lanterns}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))

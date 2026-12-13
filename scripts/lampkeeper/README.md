@@ -1,27 +1,31 @@
 # The Lamp Keeper · 1453
 
-The normal Vite entry is `/lampkeeper/`. Both `/lampkeeper/quick/` and the downloadable edition are built from the same chapter by `npm run build`. Run `node scripts/trilogy.mjs` afterwards to build the four-game anthology. No media generation or account credentials are required.
+The Vite entry is `/lampkeeper/`. Run `npm test`, `npm run build`, then `node scripts/trilogy.mjs`. The build produces a rescue route and the standalone game. The last command produces the four-game anthology. The pages are playable offline.
 
-## Mechanics and art
+## Art
 
-- `src/lampkeeper/run.ts` controls the clock, lamp oil, movement, deck landings, encounters, six activities, escort and finale. `node scripts/check-lampkeeper.mjs` drives the route from spawn using the same inputs as a player.
-- `places.ts` constructs the harbour, nave, relief route and streets from instanced geometry. The wall, figures and painted horizons come from the original prototype. `world.ts` loads the compressed meshes, programmes their light rig and updates animation. Both render with the shared outline pass. Quick mode reduces pixel cost and skips the pass.
-- `panels.ts` contains the maps, satchel, choices, results and archive. Image credits are in `public/lampkeeper/archive/sources.txt`. The role of the gate is disputed. The character, cargo, passengers and precise route are fictional.
-- `voices.json` stores the original lines, Chinese and English translations. `record.py` uses macOS say with Melina, Alice and Yelda plus FFmpeg to recreate missing clips only. The in-game soundtrack is synthesized in Web Audio. No network TTS is involved.
+- `scripts/painted_forms.py` is the common profile, sweep and vertex-occlusion baker for the first and fourth chapters. The six portraits in `cast.py`, layered garments, joint pieces and lantern use it. `cast.ts` poses those parts. The ankle target is tied to displacement, fingers and grip share a pivot, and the cage compensates the parent rotations. The kitten shares the third chapter's exported mesh.
+- `walls.py` builds the connected walkway and three vaulted towers, including their thresholds. `district.ts` puts the lanes, hillside roofs and domes, moat, fires, cypresses and tent rows on either side. The sky, distant horizon paintings and base stone texture are retained from the prototype.
+- `places.ts` stages the tidal harbour, nave, relief route and escape. `world.ts` manages light sources. The offline edition uses the same outline pass as the regular game. The quick entry skips the pass.
+- `panels.ts` contains the maps, choices, results and archive. Historical image credits are in `public/lampkeeper/archive/sources.txt`. The gate story is disputed. Characters, cargo and passenger routes are fictional.
+- `voices.json` stores dialogue and translations. The 33 local speech clips were created using macOS speech synthesis and FFmpeg. The score runs in Web Audio.
 
-## Rebuilding the original meshes
+## Rebuilding the active meshes
 
-Keep the checked-in skyline, stone and sky textures. The historical generation scripts in `bd/` are outside the build. Run the following from this directory if geometry changes, with Blender 4.2 available as `blender`.
+From the repository root with Blender 5.2, using the application's Blender binary on macOS if it isn't on PATH, run
 
 ```sh
-blender -b -P irene.py -- irene.glb
-blender -b -P npc.py -- soldier soldier.glb
-blender -b -P npc.py -- worker worker.glb
-blender -b -P walls.py -- walls.glb layout.json
-for name in irene soldier worker walls; do
-  gzip -n -9 -c "$name.glb" > "../../public/lampkeeper/$name.glb.gz"
-done
-cp layout.json ../../src/lampkeeper/
+blender -b --factory-startup --python-exit-code 1 -P scripts/lampkeeper/cast.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/lampkeeper/walls.py -- /tmp/lamp-walls.glb src/lampkeeper/layout.json
+gzip -n -9 -c /tmp/lamp-walls.glb > public/lampkeeper/walls.glb.gz
+node scripts/check-lampkeeper.mjs
 ```
 
-The Vite dev server exposes `window.lamp` for scene diagnostics only. The release and offline builds remove this object. For visual QA use the title's scene selector. Check narrow portrait, low landscape and desktop sizes, including tapping the chart and returning, turning around on deck and retrying a leg.
+The original prototype scripts for individual characters are archival. They are outside the build. No graphics generation services or credentials are required.
+
+## Testing
+
+`scripts/lampkeeper/ground.mjs` intersects the actual exported surface at 5 cm lateral intervals and verifies continuous 150 m paths and each of the six door thresholds. `scripts/check-lampkeeper.mjs` feeds the same controls as a player and checks different choices, moving deck jumps, the chant, water delivery, the final crossing, outcomes and failures. Timings are simulation time.
+
+The Vite development server exposes `window.lamp` for scene diagnostics only. The release and offline builds remove this object. Test portrait, short landscape and desktop in the scene selector. Check the chart, turn back with the kitten, move around the blue books, walk with water and duck beside the moving lights. Check that practice does not overwrite the saved journey.
+

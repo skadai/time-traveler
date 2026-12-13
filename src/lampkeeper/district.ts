@@ -107,10 +107,21 @@ export function district(w:World,b:Paint){
  }
  for(let i=-8;i<=28;i++){
   const d=i*8
-  if(d>=60&&d<72)continue
   b.box(-18.41,7.56,d,3.11,.17,7.98,stone)
   b.box(-17.04,7.76,d,.27,.46,7.95,red)
   if(i%4===0){tree(-9,d,6.8,2);tree(-39.8,d+3,4)}
+ }
+ for(let k=-5;k<28;k++){
+   const d=k*8.6
+   for(const s of [-1,1]){
+    b.box(-18.69,7.89,d+s*2.5,1.4,.78,1.4,0x966044)
+    b.box(-18.69,8.15,d+s*2.5,1.46,.084,1.46,0xe9b671)
+   }
+   if(!(k%3)){
+    b.col(-17.6,9.1,d,.065,3.15,ink)
+    b.box(-17.58,10.09,d+.71,.13,.86,1.42,red)
+    b.box(-17.5,10.09,d+.72,.04,.43,.43,brass,0,0)
+   }
  }
  for(let i=0;i<38;i++){
    const x=-99-random()*80,d=-156+i*12

@@ -90,7 +90,10 @@ for y0, y1 in segs:
     box(-3, -2.4, y0, y1, WALK, WALK + 1.15, LIME, skip=('bottom',))
     k = y0 + .5 if y0>=0 else .5-19*1.85
     while k + 1.1 < y1 - .3:
-        box(-3, -2.4, k, k + 1.1, WALK + 1.15, WALK + 2.35, LIME, skip=('bottom',))
+        if any(abs(k+.55-guide)<1.31 for guide in (41,55,94,115,137)):
+            k+=1.85
+            continue
+        box(-3,-2.4,k,k+1.1,WALK+1.15,WALK+2.35,LIME,skip=('bottom',))
         box(-3.07,-2.33,k-.044,k+1.144,WALK+2.35,WALK+2.47,LIME_DK)
         box(-3.05,-2.35,k-.024,k+1.124,WALK+2.47,WALK+2.57,SLAB)
         layout['merlonGaps'].append(round(k - .35, 2))
@@ -178,7 +181,7 @@ for i in range(30):                                   # tufts / stones on the te
     box(x, x + random.uniform(.3, .9), y, y + random.uniform(.3, .9), 2.0, 2.0 + random.uniform(.15, .4), jitter(RUBBLE, .1))
 BREACH = (60.0, 71.0)
 layout['breach'] = {'y0': BREACH[0], 'y1': BREACH[1]}
-for y0, y1 in ((-36, BREACH[0]), (BREACH[1], L+69)):
+for y0, y1 in ((-36, L+69),):
     box(-20, -17, y0, y1, 0, 7.5, LIME, skip=('bottom', '-x', '+x'))
     grid_wall('y', -20, y0, y1, 0, 7.5, -1, band_every=7)
     grid_wall('y', -17, y0, y1, 2.0, 7.5, +1, band_every=7, base=LIME_DK)

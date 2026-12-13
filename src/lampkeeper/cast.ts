@@ -38,7 +38,8 @@ export class Actor extends T.Group {
   const elbow=joint(arm,0,-.272,0)
   const hand=joint(elbow,0,-.32,.026)
   const hip=joint(this.torso,side*.107,.785,0)
-  return {arm,elbow,hand,hip,knee:joint(hip,0,-.373,0),side}
+  const knee=joint(hip,0,-.373,0)
+  return {arm,elbow,hand,hip,knee,ankle:joint(knee,0,-.33,0),side}
  })
  grip=joint(this.limbs[0].hand)
  wick=joint(this.grip,0,-.24,0)
@@ -64,7 +65,7 @@ export class Actor extends T.Group {
    if(persona===0||persona===1||persona===3)add('Cape',this.hem,persona===3?0xffcd9f:0xffffff)
    for(const p of this.limbs){
     add('Sleeve',p.arm,coat);add('Forearm',p.elbow,coat)
-    add('Hand',p.elbow);add('Thigh',p.hip);add('Boot',p.knee)
+    add('Hand',p.elbow);add('Thigh',p.hip);add('Shin',p.knee);add('Boot',p.ankle)
    }
    if(!persona){
     add('Cage',this.grip)
@@ -82,32 +83,38 @@ export class Actor extends T.Group {
    this.bend+=k*(Number(duck)-this.bend)
    this.reach+=k*(offer-this.reach)
    const step=this.stride,c=this.bend,b=this.reach,fast=Math.min(1,speed/4.3),p=t*2.4+this.persona*3.1
-   this.phase+=dt*speed*Math.PI/(.82+fast*.34)
+   // During stance the foot travels backwards by the exact distance
+   // covered by the root. Solve thigh and shin lengths for the ankle target.
+   const span=.465+.30*fast-.116*c
+   this.phase+=dt*speed*Math.PI/(span*this.scale.y)
    const wave=2/Math.PI*Math.asin(Math.sin(this.phase))*step
    const lift=Math.sin(jump*Math.PI)
    const lean=c*.49+.13*fast+.08*b+.12*lift
    const v=this.torso
-   v.rotation.set(lean,Math.PI+.079*wave,.026*wave)
-   v.position.set(.023*wave,.009+.006*Math.sin(p)-.169*c+(.015*fast+.024)*wave*wave,-.815*Math.sin(lean))
+   v.rotation.set(lean,Math.PI,0)
+   const reach=span*.5*wave
+   const height=Math.sqrt(.701**2-reach**2)-.146*c-.003*(1+Math.sin(p))
+   v.position.set(0,height+.083-.785*Math.cos(lean),.785*Math.sin(lean))
    this.head.rotation.set(-lean*.74+.043*Math.sin(p*.67)+.12*b,look+.12*Math.sin(.71*p)-.09*wave,.033*Math.cos(.53*p))
    this.hem.rotation.set(.026+.14*fast+.064*Math.sin(2*this.phase)*step+.03*Math.sin(p*1.57)+.32*c,.105*Math.sin(p)*(.38+fast),.056*wave)
-   let support=0
-   for(const {arm,elbow,hip,knee,side:s} of this.limbs){
+   for(const {arm,elbow,hip,knee,ankle,side:s} of this.limbs){
      const holding=this.persona===0&&s===-1, bucket=!this.persona&&s===1&&carry
-     const swing=s*wave,ankle=Math.max(0,-s*Math.cos(this.phase))*step
-     hip.rotation.x=-lean-.71*c-swing*(.32+fast*.34)-ankle*.59-.33*lift*(1+s)
-     knee.rotation.x=.04+1.39*c+ankle*(.6+fast*.62)+.51*lift
+     const swing=s*wave,arc=Math.max(0,s*Math.cos(this.phase))*step
+     const down=height-arc*(.091+fast*.102)-lift*(.123+.061*s)
+     const forward=s*reach+lift*s*.16
+     const bend=Math.acos(T.MathUtils.clamp((down*down+forward*forward-.373**2-.33**2)/(2*.373*.33),-1,1))
+     const thigh=-Math.atan2(forward,down)-Math.atan2(.33*Math.sin(bend),.373+.33*Math.cos(bend))
+     hip.rotation.x=thigh-lean
+     knee.rotation.x=bend
+     ankle.rotation.x=-thigh-bend+.21*arc+.33*lift
      arm.rotation.z=s*(holding?.47:bucket?.46:.175+.035*Math.cos(p)+.27*lift)
      arm.rotation.x=-lean+(holding?-.45-.57*b+.12*wave-.42*c:bucket?-.12: .46*swing-.06-.56*b)
      elbow.rotation.x=holding?-1.36-.36*b+.54*c:bucket?-.16:-.23-.45*fast-.57*b-.025*Math.cos(p)
-     const thigh=hip.rotation.x+lean,calf=thigh+knee.rotation.x
-     support=Math.max(support,.373*Math.cos(thigh)+.412*Math.cos(calf)+.038*Math.sin(calf))
      if(holding){
        this.grip.quaternion.copy(arm.quaternion).multiply(elbow.quaternion).invert()
        this.grip.rotateX(-lean+.105*Math.sin(p)+.22*wave)
      }
    }
-   v.position.y=support-.785*Math.cos(lean)+.008
    this.shade.visible=!jump
  }
 }
