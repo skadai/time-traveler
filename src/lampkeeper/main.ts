@@ -257,7 +257,7 @@ function hud(dt:number){
  if(r.stage===0)mission+=r.lit<4?'  '+r.lit+'/4':'  '+r.lit+'/6'
  if(r.stage===0&&r.d>91&&r.lit<4&&!a)mission=t('↓ Light at least four lamps','↓ 返回点灯，至少四盏')+'  '+r.lit+'/6'
  if(r.stage===2&&r.rings&&!r.chosen)mission+='  '+r.pagesHeld+'/3'
- if(r.stage===1&&r.kitten&&!r.family&&!a&&r.d>14)mission=reverse?t('↑ Return the kitten at 12 m','↑ 回到 12 米处，把猫还给孩子'):t('Turn back for Maria  /  ↑ Letter','掉头还猫　/　↑ 送信')
+ if(r.stage===1&&!r.glass&&r.kitten&&!r.family&&!a&&r.d>14)mission=reverse?t('↑ Return the kitten at 12 m','↑ 回到 12 米处，把猫还给孩子'):t('Turn back for Maria  /  ↑ Letter','掉头还猫　/　↑ 送信')
  if(r.stage===1&&!reverse&&r.d>45&&r.d<59&&!r.kitten&&!r.family&&!a)mission=t('Kitten on starboard at 54 m','54 米 · 右舷有猫叫声')
  if(r.stage===3)mission+=r.water?'  '+Math.round(r.load*100)+'%':'  '+r.cups+'/3'
  if(r.stage===3&&r.water&&r.route)mission+=t(' · Walk',' · 慢走')
@@ -328,7 +328,8 @@ function advance(dt:number){
  }
  if(r.notices.length){$('message').textContent=pair(r.notices);msgTime=2.2;r.notices=[]}
  for(const event of r.events){
-  if(event==='dust'){world.impact(new Vector3(r.strikeX,12.5,-r.strikeD));shake=.5}
+  if(event==='rubble')world.fall(r.d+clamp(.68*r.vz,-2,2))
+  if(event==='dust'){world.impact(new Vector3(r.strikeX,12.12,-r.strikeD));shake=r.safe?.1:.38}
   sound.beat(event)
  }
  r.events=[]
@@ -362,7 +363,7 @@ function cameraRig(dt:number){
    camera.position.set(.8-Math.sin(elapsed*.38)*1.37,13.78+elapsed*.084,z-(wide?4.73:Math.max(7.6,4.65/camera.aspect))-Math.min(1,elapsed*.16))
    camAim.set(.39,wide?12.88:12.7,z+.5)
  }else{
-   const d=r.d,y=12+r.h
+   const d=r.d,y=12+r.h-(first&&r.wall?.52*world.irene.bend:0)
    const towerDistance=Math.min(...[28,78,128].map(v=>Math.abs(d-v-1.85)))
    const transit=r.wall?1-MathUtils.smoothstep(towerDistance,7.8,10.5):0
    until-=dt
@@ -370,7 +371,7 @@ function cameraRig(dt:number){
    const f=first&&mode==='run',rot=heading+turn.angle,back=f?0:r.activity==='chant'?5.1:nave?6.14:4.65-1.04*transit
    // Clear the rail lamps when the camera swings across the deck.
    const arc=r.stage===1&&!f?Math.sin(turn.angle)**2:0
-   const xBound=nave?8.56:r.wall?1.85-.35*transit:r.stage===4?3.3:r.stage===1?5.5:5.86
+   const xBound=nave?8.56:r.wall?first?1.95:1.11+.46*Math.abs(Math.sin(rot)):r.stage===4?3.3:r.stage===1?5.5:5.86
    const px=clamp(r.x+Math.sin(rot)*(back-1.62*arc),-xBound,xBound)
    const overhead=r.wall?Math.abs(Math.sin(rot))*(1-transit):0
    const lookout=MathUtils.smoothstep(overhead,.51,.93)*Math.max(0,Math.sin(rot))

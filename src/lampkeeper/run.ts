@@ -340,8 +340,9 @@ export class Run{
      this.events.push('warning')
    }
    if(this.impact&&!this.underRoof&&!this.warnings){this.signal('danger');this.warnings++}
+   if(prev>.78&&this.waveTime<=.78&&!this.underRoof)this.events.push('rubble')
    if(this.waveTime<=0){
-    this.strikeD=this.d;this.strikeX=this.x
+    this.strikeD=this.d;this.strikeX=this.safe?.8:this.x
     if(!this.underRoof)this.events.push('dust')
     if(!this.safe){
      this.hitCooldown=0

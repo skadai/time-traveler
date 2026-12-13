@@ -2,6 +2,10 @@
 
 The Vite entry is `/lampkeeper/`. Run `npm test`, `npm run build`, then `node scripts/trilogy.mjs`. The build produces a rescue route and the standalone game. The last command produces the four-game anthology. The pages are playable offline.
 
+## Three acts
+
+The story order is defined in `run.ts`, independently of the model IDs. The main route visits the wall, Hagia Sophia and Kerkoporta. The harbour is a separate practice scene. The former water relay remains in the regression tests. Keep earlier save keys isolated. Idle play on the wall now costs oil unless the player is inside a tower or holding C at the left parapet.
+
 ## Art
 
 - `scripts/painted_forms.py` is the common profile, sweep and vertex-occlusion baker for the first and fourth chapters. The six portraits in `cast.py`, layered garments, joint pieces and lantern use it. `cast.ts` poses those parts. The ankle target is tied to displacement, fingers and grip share a pivot, and the cage compensates the parent rotations. The kitten shares the third chapter's exported mesh.
@@ -27,5 +31,5 @@ The original prototype scripts for individual characters are archival. They are 
 
 `scripts/lampkeeper/ground.mjs` intersects the actual exported surface at 5 cm lateral intervals and verifies continuous 150 m paths and each of the six door thresholds. `scripts/check-lampkeeper.mjs` feeds the same controls as a player and checks different choices, moving deck jumps, the chant, water delivery, the final crossing, outcomes and failures. Timings are simulation time.
 
-The Vite development server exposes `window.lamp` for scene diagnostics only. The release and offline builds remove this object. Test portrait, short landscape and desktop in the scene selector. Check the chart, turn back with the kitten, move around the blue books, walk with water and duck beside the moving lights. Check that practice does not overwrite the saved journey.
+The Vite development server exposes `window.lamp` for scene diagnostics only. The release and offline builds remove this object. Test portrait, short landscape and desktop in the scene selector. Check the chart, turn back with the kitten, move around the blue books, crouch behind the left parapet, and shield the lamp by the moving lights. Check that practice does not overwrite the saved journey.
 

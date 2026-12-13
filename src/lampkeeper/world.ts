@@ -184,7 +184,7 @@ export class World {
     this.flash = glow(60, 0xffd08a, 0); this.flash.position.copy(this.gunPos); this.wall.add(this.flash); this.billboards.push(this.flash)
     // embers rising from braziers, dust burst for impacts
     this.embers = this.particles(120, 0xffa24a, .18); this.emberVel = new Float32Array(120 * 3); this.wall.add(this.embers)
-    this.dust = this.particles(260, 0xd8c8b0, 1.6, false); this.dustVel = new Float32Array(260 * 3); this.dust.visible = false; this.wall.add(this.dust)
+    this.dust = this.particles(260, 0xc8baa5, .86, false); this.dustVel = new Float32Array(260 * 3); this.dust.visible = false; this.wall.add(this.dust)
 
     this.irene=new Actor(0)
     s.add(this.irene)
@@ -207,21 +207,27 @@ export class World {
     p.userData.noOutline = true; p.frustumCulled = false; return p
   }
 
-  /** big impact at the breach: dust cloud + tumbling stones */
+  // Stones cross the exposed lane. Keep the near parapet readable.
+  private rubbleMaterial=toon({ color: 0xb59a79 })
+  fall(d:number) {
+    for (let i = 0; i < 16; i++) {
+      const s=.09+.28*Math.random()
+      const m=new Mesh(new CylinderGeometry(s*.59,s*.83,s,5),this.rubbleMaterial)
+      m.position.set(-1.38+Math.random()*2.6,17.2+1.3*Math.random(),-d-1.4+5*(Math.random()-.5))
+      m.rotation.set(i,1.2*i,.8*i)
+      this.wall.add(m)
+      this.debris.push({m,v:new Vector3(.9+Math.random()*.65,-.35,Math.random()-.5),life:1.7+Math.random()*.6})
+    }
+  }
+
   impact(at: Vector3) {
     const pos = this.dust.geometry.attributes.position as BufferAttribute
     for (let i = 0; i < pos.count; i++) {
-      pos.setXYZ(i, at.x + (Math.random() - .5) * 6, at.y + Math.random() * 3, at.z + (Math.random() - .5) * 10)
-      this.dustVel.set([(Math.random() - .3) * 7, 3 + Math.random() * 9, (Math.random() - .5) * 7], i * 3)
+      pos.setXYZ(i,at.x+(Math.random()-.5)*3.6,at.y+Math.random()*.52,at.z-Math.random()*4.25)
+      this.dustVel.set([(Math.random()-.43)*3,.65+Math.random()*2.7,(Math.random()-.6)*3],i*3)
     }
-    pos.needsUpdate = true; this.dust.visible = true; this.dustLife = 4.5
-    ;(this.dust.material as PointsMaterial).opacity = .7
-    const mat = toon({ color: 0xcdbb9c })
-    for (let i = 0; i < 18; i++) {
-      const s = .3 + Math.random() * .7
-      const m = new Mesh(new CylinderGeometry(s * .6, s * .7, s, 5), mat); m.position.copy(at).add(new Vector3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 6))
-      this.wall.add(m); this.debris.push({ m, v: new Vector3((Math.random() - .2) * 10, 6 + Math.random() * 10, (Math.random() - .5) * 10), life: 4 })
-    }
+    pos.needsUpdate=true;this.dust.visible=true;this.dustLife=1.64
+    ;(this.dust.material as PointsMaterial).opacity=.32
   }
 
   update(dt: number, t: number, cam: Vector3, camQuat: Quaternion) {
@@ -262,15 +268,18 @@ export class World {
       for (let i = 0; i < dp.count; i++) {
         this.dustVel[i * 3 + 1] -= 2.2 * dt
         dp.setXYZ(i, dp.getX(i) + this.dustVel[i * 3] * dt, Math.max(0, dp.getY(i) + this.dustVel[i * 3 + 1] * dt), dp.getZ(i) + this.dustVel[i * 3 + 2] * dt)
-        this.dustVel[i * 3] *= .98; this.dustVel[i * 3 + 2] *= .98
+        this.dustVel[i * 3] *= Math.exp(-dt*1.3); this.dustVel[i * 3 + 2] *= Math.exp(-dt*1.3)
       }
       dp.needsUpdate = true
-      ;(this.dust.material as PointsMaterial).opacity = Math.min(.7, this.dustLife / 4.5 * .9)
+      ;(this.dust.material as PointsMaterial).opacity = Math.min(.32, this.dustLife * .34)
       if (this.dustLife <= 0) this.dust.visible = false
     }
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const d = this.debris[i]; d.life -= dt; d.v.y -= 18 * dt; d.m.position.addScaledVector(d.v, dt); d.m.rotation.x += dt * 4; d.m.rotation.z += dt * 3
-      if (d.m.position.y < 0) { d.m.position.y = 0; d.v.multiplyScalar(.3); d.v.y = Math.abs(d.v.y) * .2 }
+      if(d.m.position.y < 12.08 && Math.abs(d.m.position.x)<2.12) {
+        d.m.position.y=12.08;d.v.y=Math.abs(d.v.y)*.23;d.v.x*=.75;d.v.z*=.75
+      }
+      d.m.scale.setScalar(Math.min(1,Math.max(0,d.life*3)))
       if (d.life <= 0) { d.m.removeFromParent();d.m.geometry.dispose(); this.debris.splice(i, 1) }
     }
   }
