@@ -403,6 +403,65 @@ function lanternHall(g:T.Group){
  }
  return litRings
 }
+// Build the masonry around the lights. The glass is set behind the reveal,
+// with shutters, sill, brackets and balcony on the exterior face.
+function shop(b:Paint,s:number,d:number,i:number){
+ const hue=[0xddb184,0xc88e72,0xd19d6d,0xfcdb9e,0xc3a691,0xce785e][(i+5*s+6)%6]
+ const shutter=[0x42616a,0x854733,0x665154,0x5a746c,0x984832][i%5]
+ const floors=2+Number(i%3===0||i%4===3), h=floors*3.14+.62
+ const bay=(u:number,y:number,z:number,w:number,l:number,a:number,c:number,glow=false)=>b.box(u*s,y,d+z,w,l,a,c,0,0,glow)
+ bay(7.67,h/2-.14,0,5.98,h+.28,6.96,0x673e36)
+ bay(4.33,.24,0,.89,.44,6.97,0x886452)
+ for(let row=0;row<floors;row++){
+  const y=.43+3.14*row
+  const roofLevel=y+3.14
+  bay(4.39,roofLevel-.48,0,.67,.96,6.98,hue)
+  bay(4.39,y+.236,0,.67,.478,6.98,hue)
+  for(const k of [-1,0,1]){
+    const z=k*2.32
+    for(const a of [-1,1]){
+      bay(4.39,y+1.317,z+a*.926,.67,1.765,.49,hue)
+      bay(4.03,y+1.32,z+a*.69,.168,1.91,.143,0x80513d)
+    }
+    bay(4.647,y+1.32,z,.076,1.78,1.42,ink)
+    const open=(row+i+k+1)%4!==0
+    if(open)bay(4.59,y+1.322,z,.066,1.57,1.29,row?0xffcf85:0xffad59,true)
+    for(const a of [-1,1])bay(4.49,y+1.32+a*.284,z,.111,.067,1.36,0x593c38)
+    bay(4.48,y+1.32,z,.114,1.78,.08,0x593c38)
+    bay(4.023,y+.394,z,.67,.18,1.82,limestone)
+    bay(4.023,y+2.265,z,.43,.184,1.66,0x784230)
+    if((i+row+k)%3===1){
+      for(const a of [-1,1]){
+       b.box(3.82*s,y+1.32,d+z+a*.92,.086,1.67,.61,shutter,s*a*.65)
+       for(const hh of [.73,1.85])b.box(3.771*s,y+hh,d+z+a*.92,.08,.08,.636,brass,s*a*.65)
+      }
+    }
+   }
+   bay(4,roofLevel-.25,0,.38,.145,6.96,wood[0])
+   if(row===1&&i%3!==0){
+     bay(3.46,y+.03,0,1.26,.205,5.09,wood[1])
+     for(const a of [-2.38,-.94,.94,2.38]){
+       b.rod(4*s,y-.94,d+a,2.92*s,y-.05,d+a,.089,wood[0])
+       bay(2.91,y+.564,a,.138,1.15,.13,wood[0])
+       bay(2.91,y+1.155,a,.125,.154,.136,brass)
+     }
+     for(let j=-7;j<=7;j++)bay(2.91,y+.524,j*.331,.076,.83,.08,shutter)
+     for(const v of [.18,1.04]){
+       bay(2.91,y+v,0,.138,.121,4.97,wood[0])
+       for(const a of [-1,1])bay(3.44,y+v,a*2.38,1.18,.121,.115,wood[0])
+     }
+     if(i%2===0){
+       bay(2.798,y+.68,.22,.068,.83,1.46,shutter)
+       for(const h1 of [.362,.484])bay(2.74,y+h1,.22,.063,.051,1.48,brass)
+     }
+   }
+ }
+ for(const a of [-1,1])bay(4.025,h*.5,a*3.41,.21,h,.17,wood[0])
+ bay(3.65,h-.037,0,1.61,.21,7.03,wood[0])
+ b.box(s*3.72,h+.197,d,1.93,.141,7.11,0xb7593e,0,s*.255)
+ for(let i=-5;i<=5;i++)bay(3.59,h-.211,i*.624,1.45,.17,.125,wood[2])
+ b.shape(newRoof,s*7.38,h+.815,d,5.2,1.89,5.02,0x994132)
+}
 function town(g:T.Group){
  const b=new Paint(g),gate=place(g,new T.Group(),-2,0,61)
  b.box(0,-.49,72.9,8.6,.94,156,0x756161)
@@ -414,6 +473,23 @@ function town(g:T.Group){
      const h=6+rand()*9
      b.box(x,h/2-.47,d,6.72,h+1,7.76,choose(stones))
      b.shape(newRoof,x,h+.76,d,5.23,1.69,5.93,choose([red,0x763e3e,0xb8593c]))
+     if(j===0){
+       b.box(x,h-.31,d+4.03,6.96,.35,.9,wood[0])
+       for(let level=1.74;level<h-3.1;level+=2.76){
+         for(let k=-1;k<=1;k++){
+           const u=x+k*1.79
+           b.box(u,level,d+3.987,1.15,1.53,.18,ink)
+           if((Math.round(level)+k+i)%3)b.box(u,level,d+4.094,.87,1.23,.071,0xffbd76,0,0,true)
+           b.box(u,level-.823,d+4.122,1.37,.18,.391,limestone)
+         }
+         b.box(x,level-1.22,d+4.048,6.73,.168,.46,wood[0])
+       }
+       if(!(i%2)){
+         b.box(x,3.28,d+4.46,5.16,.229,1.29,wood[1])
+         b.box(x,4.16,d+5.06,5.08,.143,.119,wood[0])
+         for(let k=-5;k<=5;k++)b.box(x+k*.48,3.68,d+5.06,.079,.93,.09,wood[0])
+       }
+     }
      for(let k=-1;k<=1;k++)if(j<2){
        b.box(x+k*1.63,h-2,d+3.92,.93,1.78,.132,ink)
        if(i%2||k===0)b.box(x+k*1.63,h-2,d+4.01,.72,1.43,.056,0xffc681,0,0,true)
@@ -444,15 +520,23 @@ function town(g:T.Group){
      }
      b.box(u,4.56,v,.35,.27,2.22,limestone)
    }
+   if(k%3!==0&&d!==63){
+     b.box(s*3.287,4.42,d,1.31,.24,5.91,wood[1])
+     for(let j=-8;j<=8;j++)b.box(s*2.721,4.94,d+j*.35,.082,1.04,.084,wood[0])
+     for(const h of [4.58,5.43])b.box(s*2.71,h,d,.18,.129,5.94,wood[2])
+     for(const z of [-2.85,-.9,.9,2.85])b.rod(s*3.89,3.24,d+z,s*2.81,4.34,d+z,.1,wood[0])
+     if(k%2){
+       b.box(s*2.601,4.97,d,.08,1.16,1.34,0x344965)
+       b.box(s*2.548,4.63,d,.06,.096,1.35,brass)
+     }
+   }
    b.box(u,2.45,d,.39,.14,.23,brass)
    for(let j=0;j<5;j++)b.box(s*5.4,1+j*1.88,d,3.04,.12,7,red)
    b.box(s*5.36,10.5,d,3,1.74,3.7,choose(stones))
    b.lamp(s*3.68,2.55,d);star(g,s*3.68,2.83,d,2.8)
   }
   for(let d=70;d<148;d+=7){
-    roofs(b,s*7.42,d,6.8,4.9+rand()*5.8,6.67)
-    b.box(s*4.09,3.8,d,.52,.15,6.84,ink)
-    for(const k of [-2,0,2])b.col(s*4,1.9,d+k,.084,3.82,ink)
+    shop(b,s,d,d/7)
     if(d%3){b.lamp(s*3.8,2.06,d);star(g,s*3.8,2.32,d,2.3)}
   }
  }
@@ -626,18 +710,54 @@ export class City{
      this.crossingLight[k]=beam
      stands.rod(-4,4.76,d,4,4.76,d,.095,ink)
    }
+   const scallop=new T.CircleGeometry(1,10,pi,pi)
    for(const [i,d] of [75,87,110,123,136,146].entries()){
     const s=i%2?1:-1
-    for(let j=-3;j<4;j++)stands.shape(cube,s*3.55,3.17,d+j*.48,1.67,.17,.47,j%2?cream:cloth[i%5],0,0,s*.31)
-    for(const a of [-1,1])stands.col(s*2.88,1.43,d+a*1.52,.051,2.86,ink)
-    stands.box(s*3.52,.82,d,.94,.19,3.12,wood[1])
+    for(let j=-4;j<=4;j++){
+      const dye=j%2?cream:cloth[(i+1)%5],z=d+j*.39
+      for(let k=0;k<4;k++){
+        const a=k/4,x=2.566+a*1.66
+        const v=(u:number)=>2.644+.65*u*u+.04*Math.cos(j*2.75)
+        const tilt=Math.atan2(v(a+.25)-v(a),.415)
+        stands.shape(cube,s*(x+.2075),(v(a)+v(a+.25))*.5,z,.422/Math.cos(tilt),.05,.393,dye,0,0,s*tilt)
+      }
+      stands.box(s*2.572,2.572,z,.056,.253,.391,dye)
+      stands.shape(scallop,s*2.566,2.452,z,.196,.186,1,dye,0,pi/2)
+    }
+    for(const a of [-1,1]){
+      stands.col(s*2.671,1.36,d+a*1.61,.053,2.72,wood[0])
+      stands.col(s*2.671,2.42,d+a*1.61,.077,.118,brass)
+      stands.rod(s*2.71,2.199,d+a*1.61,s*3.97,3.05,d+a*1.61,.051,wood[2])
+      for(const x of [3.14,3.83])stands.col(x*s,.41,d+a*1.39,.072,.84,wood[0])
+    }
+    stands.box(s*3.52,.82,d,1.016,.19,3.12,wood[1])
+    for(const u of [-1,1])stands.box(s*(3.52+u*.49),.962,d,.1,.23,3.19,wood[0])
     for(let j=0;j<7;j++)stands.ball(s*3.38,1.1,d-1.18+j*.39,.187,.24,j%2?ochre:red)
    }
-   for(const h of [2,4])for(const x of [-1,1])for(const side of [-1,1]){
-    const u=x*7.44+side*1.47
-    stands.box(u,h,66.63,1,1.32,.06,ink)
-    stands.box(u,h,66.56,.82,1.12,.06,0xffb168,0,0,true)
-    stands.box(u,h,150.35,1,1.32,.06,ink);stands.box(u,h,150.41,.82,1.12,.06,0xffb168,0,0,true)
+   for(const s of [-1,1]){
+     // Faces of the last two shops are seen from the departing boat.
+     const x=s*7.47
+     stands.box(x,3.375,150.12,7.04,6.83,.32,0xbe8b6b)
+     stands.box(x,6.78,150.25,7.21,.23,.72,wood[0])
+     for(const level of [1.65,4.92]){
+       for(const k of [-1,0,1]){
+         const u=x+k*1.84
+         stands.box(u,level,150.34,1.17,1.82,.19,ink)
+         stands.box(u,level,150.47,.946,1.561,.088,level>4?0xffd097:0xfbaf5d,0,0,true)
+         stands.box(u,level,150.538,.083,1.63,.073,wood[0])
+         stands.box(u,level,150.547,1,.071,.077,wood[0])
+         stands.box(u,level-.92,150.52,1.39,.16,.58,limestone)
+         stands.shape(half,u,level+.79,150.46,.61,.42,.99,limestone)
+         if(level<2){
+          stands.box(u,1.87,66.39,1,1.32,.06,ink)
+          stands.box(u,1.87,66.36,.82,1.12,.06,0xffb168,0,0,true)
+         }
+       }
+     }
+     stands.box(x,3.69,150.91,6.29,.23,1.34,wood[2])
+     for(const h of [3.77,4.63])stands.box(x,h,151.52,6.22,.103,.159,wood[0])
+     for(let k=-7;k<=7;k++)stands.box(x+k*.423,4.216,151.51,.087,.96,.087,wood[0])
+     for(const a of [-2.88,-1,1,2.88])stands.rod(x+a,2.66,150.34,x+a,3.61,151.44,.092,wood[0])
    }
    stands.finish()
    for(let i=0;i<9;i++){
