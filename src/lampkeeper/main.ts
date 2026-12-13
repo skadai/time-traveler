@@ -3,7 +3,7 @@ import { PerspectiveCamera, WebGLRenderer, Vector3, Color, MathUtils } from 'thr
 import { OutlineCompositePass } from '../render/outline'
 import { World } from './world'
 import { City } from './places'
-import { Run, rest, titles, lanterns, opening, lengths, boats, crossing, tower, clamp, type Stage, type Cue } from './run'
+import { Run, rest, titles, lanterns, opening, lengths, boats, crossing, deck, tower, clamp, type Stage, type Cue } from './run'
 import lines from './voices.json'
 import { Sound } from './audio'
 import { restoreLanguage, selectLanguage, t } from '../core/language'
@@ -37,7 +37,7 @@ let queued:Cue|null=null
 let cue:Cue|null=null,activity='',letter=''
 let heading=0,pitch=.12,until=0,shake=0
 let checkpoint=''
-const savedKey='lampkeeper.chapter.v1'
+const savedKey='lampkeeper.chapter.v2'
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const keys=new Set<string>(),stick={x:0,z:0,id:-1}
 const held=new Set<string>(),pressed=new Set<string>()
@@ -118,7 +118,7 @@ function popup(id:string,n=0){
  const back=button('back',t('Back','返回'))
  if(id==='pause'){
   title=pair(titles[r.stage]);cap=status()+'　'+roman[r.stage]
-  body='<p>'+t('Push the stick to the edge to run. Hold Cover to crouch and shelter the lamp. Jump at the pale deck marks. The ship leaves when time expires.','摇杆推到边缘可跑。按住遮灯蹲下护火，甲板浅色标记处起跳。倒计时归零，船就会离开。')+'</p>'+
+  body='<p>'+t('Push the stick to the edge to run. Move around the red circles. Aim for the moving decks. Walk with water. Cover and skirt the light. The ship leaves when time expires.','摇杆推到边缘可跑。绕开红圈，甲板边缘起跳。送水时轻推摇杆慢走，过小门按住遮灯绕开光斑。倒计时归零，船就会离开。')+'</p>'+
   button('lang',zh()?'English':'中文')+button('mute',sound.muted?t('Sound on','开启声音'):t('Mute','静音'))+button('map',t('Map','地图'))+button('satchel',t('Satchel','行囊'))
   actions=action('back',t('Continue','继续'))+button('retry',t('Restart leg','重试本段'))+button('home',t('Title','回到标题'))
  }
@@ -131,7 +131,7 @@ function popup(id:string,n=0){
  if(id==='satchel'){title=t('Lamp keeper’s satchel','守灯人的行囊');body=bag(r,n);actions=button('map',t('Full map','展开地图'))+action('back',t('Return','返回现场'))}
  if(id==='select'){
   title=t('Try a scene','分段试玩')
-  body='<p>'+t('Practice has its own clock and does not replace a saved journey.','试段会带上前面取得的道具，不会覆盖正篇进度。')+'</p>'+titles.map((name,j)=>button('leg'+j,'<i>'+roman[j]+'</i>'+pair(name)+'<small>'+pair([['巡灯补墙','跳船送信','应和点灯','鼓点运水','小门逃亡'][j],['Lamplight','Leaps','Hymns','Drums','Escape'][j]])+'　›</small>','route')).join('')
+  body='<p>'+t('Practice has its own clock and does not replace a saved journey.','试段会带上前面取得的道具，不会覆盖正篇进度。')+'</p>'+titles.map((name,j)=>button('leg'+j,'<i>'+roman[j]+'</i>'+pair(name)+'<small>'+pair([['巡灯救人','跳船寻猫','寻回手稿','岔路送水','避光护送'][j],['Watch','Tides','Folios','Water','Escape'][j]])+'　›</small>','route')).join('')
   actions=back
  }
  if(id==='choice'){
@@ -152,7 +152,7 @@ function popup(id:string,n=0){
 }
 function command(id:string){
  if(!id)return
- if(id==='lang'){selectLanguage(zh()?'en':'zh');paintText();if(cue)$('sub').children[1].textContent=lines[cue][zh()?2:3];if(r.activity)showActivity(r);if(modal)popup(modal,page)}
+ if(id==='lang'){selectLanguage(zh()?'en':'zh');paintText();if(cue)$('sub').children[1].textContent=lines[cue][zh()?2:3];if(r.activity)showActivity();if(modal)popup(modal,page)}
  if(id==='start')begin(0)
  if(id==='select'||id==='album'||id==='pause'||id==='map'||id==='satchel')popup(id)
  if(id==='mute'){sound.toggle();popup('pause')}
@@ -230,31 +230,40 @@ function hud(dt:number){
  const time=stamp(Math.ceil(r.left))
  if(letter!==time||!$('watch').innerHTML){$('watch').innerHTML='<small>'+t('Dawn','离天亮')+'</small>'+time;letter=time}
  $('watch').classList.toggle('late',r.left<60)
- const onBoat=crossing(r.d)
- const dock=r.stage===1&&onBoat>=0&&(reverse?onBoat>0&&onBoat<7:onBoat<6)&&Math.abs(boats[onBoat][reverse?0:1]-r.d)<3.35
+ const onBoat=crossing(r.d,r.clock)
+ const dock=r.stage===1&&onBoat>=0&&(reverse?onBoat>0&&onBoat<7:onBoat<6)&&Math.abs(deck(onBoat,r.clock)[reverse?0:1]-r.d)<3.24
  $('turn').hidden=r.stage!==1
  $('turn').textContent=(reverse?t('Face port','转向港口'):t('Turn back','掉头'))+(touch?'':' · X')
  const edge=r.stage===4&&r.d>165&&r.beacon
  const goal=a||p,arrow=Math.abs(goal.d-r.d)<2?(goal.x-r.x>0?'→':'←'):goal.d>r.d?'↑':'↓'
  let mission=(a?(touch?t('Act · ','互动 · '):t('E · ','E · ')):(reverse?({'↑':'↓','↓':'↑','→':'←','←':'→'}[arrow]):arrow)+' ')+pair([goal.name,goal.en])+(a?'':'　'+Math.round(r.distance(p.x,p.d))+' m')
  if(r.stage===0)mission+='  '+r.lit+'/6'
+ if(r.stage===2&&r.rings&&!r.chosen)mission+='  '+r.pagesHeld+'/3'
  if(r.stage===1&&r.kitten&&!r.family&&!a&&r.d>14)mission=reverse?t('↑ Return the kitten at 12 m','↑ 回到 12 米处，把猫还给孩子'):t('Turn back for Maria  /  ↑ Letter','掉头还猫　/　↑ 送信')
  if(r.stage===1&&!reverse&&r.d>45&&r.d<59&&!r.kitten&&!r.family&&!a)mission=t('Kitten on starboard at 54 m','54 米 · 右舷有猫叫声')
- if(r.stage===3)mission+='  '+r.cups+'/3'
- if(r.stage===4&&!r.decided&&r.d<50)mission=t('Hold Cover under the swaying lights','穿过灯阵时按住「遮灯」')+(touch?'':' · C')
- if(dock||edge)mission=touch?t('Jump at the pale diamonds','在浅色菱形处点跳跃'):t('White marks · Jump with Space','浅色标记处起跳 · 空格')
+ if(r.stage===3)mission+=r.water?'  '+Math.round(r.load*100)+'%':'  '+r.cups+'/3'
+ if(r.stage===3&&r.water&&r.route)mission+=t(' · Walk',' · 慢走')
+ if(r.closeToGate)mission=t('Through ','过门 ')+r.arrivals+'/3　'+(a?t('E · Latch','互动 · 落闩'):t('← Wait by the gate','← 去门旁等候'))
+ if(r.stage===4&&!r.decided&&r.d<52)mission=t('Hold Cover and skirt the moving pools','按住遮灯，绕开地上的光斑')+(touch?'':' · C')
+ if(edge)mission=touch?t('Jump aboard','跳上船'):t('Jump aboard · Space','跳上船 · 空格')
+ if(dock&&!r.air){
+   const dir=reverse?-1:1,to=deck(onBoat+dir,r.clock+.89),delta=dir*(to[2]-r.x)
+   const arrow=delta>1.08?'↗':delta< -1.08?'↖':'↑'
+   const clear=Math.abs(to[reverse?1:0]-r.d)<5.02&&Math.abs(delta)<to[3]*.5+.48
+   mission=arrow+(clear?t(' Jump now',' 现在跳')+(touch?'':' · Space'):t(' Move closer',' 靠近落点'))
+ }
  $('mission').textContent=mission
- $('hand').textContent=r.activity==='gate'?t('Push','推门'):r.activity==='patch'?t('Drop','落筐'):r.activity==='tune'?t('Fit','对齐'):r.activity?t('Tap','合拍'):a?.type==='lamp'?t('Light','点灯'):a?.type==='oil'?t('Fill','补油'):t('Act','互动')
+ $('hand').textContent=r.activity?t('Sing','接唱'):a?.type==='lamp'?t('Light','点灯'):a?.type==='oil'?t('Fill','补油'):a?.type==='page'?t('Pick','收好'):t('Act','互动')
  $('hand').classList.toggle('hot',!!a||!!r.activity)
  $('fold').classList.toggle('hot',r.impact||r.cloak||r.wind)
  $('jump').classList.toggle('hot',dock||edge)
  $('danger').hidden=!r.impact
- if(r.impact)$('danger').textContent=(r.safe?t('Sheltered','已遮护'):t('Stones · Hold Cover','落石 · 按住遮灯'))+'  '+r.waveTime.toFixed(1)
+ if(r.impact)$('danger').textContent=(r.safe?t('Clear','已避开'):t('Move or cover','避开红圈或遮灯'))+'  '+r.waveTime.toFixed(1)
  if(msgTime>0)msgTime-=dt
  $('message').hidden=msgTime<=0||!!r.activity
  if(activity!==(r.activity||'')){
   activity=r.activity||'';document.body.classList.toggle('busy',!!activity);$('challenge').hidden=!r.activity
-  if(r.activity){showActivity(r);resetInput()}
+  if(r.activity){showActivity();resetInput()}
  }
  if(r.activity)drawActivity(r)
  if((tick*20|0)!==((tick-dt)*20|0))drawMap(mini,r,false)
@@ -284,7 +293,7 @@ function advance(dt:number){
  }
  if(r.notices.length){$('message').textContent=pair(r.notices);msgTime=2.2;r.notices=[]}
  for(const event of r.events){
-  if(event==='dust'){world.impact(new Vector3(r.x+1,13,-r.d-4));shake=.5}
+  if(event==='dust'){world.impact(new Vector3(r.strikeX,12.5,-r.strikeD));shake=.5}
   sound.beat(event)
  }
  r.events=[]

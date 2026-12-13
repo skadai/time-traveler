@@ -2,7 +2,7 @@ import * as T from 'three'
 import { district } from './district'
 import { Actor } from './cast'
 import { World, glow, toon, GLOW } from './world'
-import { boats, wave, hazards, people, wells, stations, taps, oil, Run, clamp, tower } from './run'
+import { boats, deck, wave, hazards, pages, screens, forks, refuge, sweepX, people, wells, stations, taps, oil, Run, clamp, tower } from './run'
 
 const warmHaze=new T.Color(0xffbd98)
 const pi=Math.PI,tau=2*pi
@@ -73,7 +73,7 @@ function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue
   b.box(0,-.42,0,w,.8,length,ink)
   for(let i=0;i<length/.35;i++){
     const k=-length/2+.17+i*.35
-    b.box(0,-.042,k,w,.09,.335,choose(wood))
+    b.box(0,-.042,k,w,.09,Math.min(.335,Math.max(.015,length/2-k+.17)),choose(wood))
     if(i%4===0)for(const s of [-1,1])b.box(s*w*.32,.01,k,.1,.014,.045,ink)
   }
   for(const s of [-1,1]){
@@ -286,7 +286,10 @@ export class City{
   cat=tabby()
   chest=new T.Group()
   pointer=new T.Group()
-  shade!:T.Mesh
+  danger=new T.Group()
+  folios:T.Group[]=[]
+  bundle=new T.Group()
+  stragglers:Actor[]=[]
   amberLight!:T.PointLight
   moon!:T.Sprite
   horizon!:T.Sprite
@@ -336,18 +339,45 @@ export class City{
      distant.box(x,-2,d,24,3.1,16,ink)
     }
    }
-   for(let i=-19;i<=19;i++){
-    distant.shape(ring,i*1.5,2.25+.034*i*i,100,.92,.52,1,i%2?0x513848:0x725946,i%2?.75:0,0,i*.045)
+   for(let i=-35;i<=35;i++){
+    distant.shape(ring,i*1.5,4.74+.009*i*i,100,.92,.52,1,i%2?0x513848:0x725946,i%2?.75:0,0,i*.045)
    }
    // The overland fleet on the ridge, remembered from April.
    for(let i=0;i<7;i++){
     const x=-52+4*i,d=108+12*i,h=19+Math.sin(i*.5)*5
-    distant.box(x,(h-2)/2,d,13,h+1.1,16,0x907272)
+    distant.shape(cap,x,-1.2,d,20,h+.27,18,0x696057)
+    distant.box(x,h-1.26,d,6,.7,11,0x754439)
+    for(let j=-4;j<=4;j++)distant.rod(x-3,h-.85,d+j,x+3,h-.85,d+j,.19,ochre)
     ship(this.port,x,h,d,4.8,10,0xd8884d,true).rotation.y=.29
    }
    distant.finish()
    this.rings=lanternHall(this.hall)
    this.door=town(this.street)
+   const zone=place(w.wall,this.danger,0,12.042,0)
+   for(const radius of [1,.89]){
+     const rim=place(zone,new T.Mesh(new T.RingGeometry(radius-.055,radius,56),new T.MeshBasicMaterial({color:0xff6837,side:T.DoubleSide})),0,0,0)
+     rim.rotation.x=-pi/2;rim.userData.noOutline=true
+   }
+   const bundle=new Paint(this.bundle)
+   for(const sign of [-1,1]){
+     bundle.box(sign*.073,0,0,.14,.12,1.18,sign===1?0xbb6c3f:0xd79a55)
+     bundle.box(0,0,sign*.32,.317,.141,.049,ink)
+   }
+   bundle.finish();s.add(this.bundle)
+   for(const [x,d] of pages){
+    const book=place(this.hall,new T.Group(),x,0,d),b=new Paint(book)
+    for(const s of [-1,1])b.col(.29*s,.42,0,.069,.84,0x74413b)
+    b.box(0,.83,0,.94,.1,.69,wood[1])
+    b.box(0,.93,0,.64,.1,.43,cream)
+    b.box(0,1,0,.67,.05,.46,0x116eae,0,0,true)
+    b.box(0,1.034,0,.16,.01,.16,brass,pi/4,0,true)
+    b.finish();star(book,0,1.25,0,2.33,0x7bfaff,.88)
+    this.folios.push(book)
+   }
+   for(let i=0;i<3;i++){
+     const node=new Actor([5,4,3][i],i+5)
+     this.street.add(node);this.stragglers.push(node)
+   }
    this.signal=star(this.street,.5,2.08,159,3.55,0xff2416,.96)
    const stands=new Paint(this.street)
    stands.col(.5,.87,159,.07,1.74,ink)
@@ -365,8 +395,11 @@ export class City{
      shaft.box(0,3.87,-.07,.46,.46,.054,brass,0,pi/4)
      shaft.col(0,2.92,.23,.053,.84,ink);shaft.lamp(0,2.45,.23)
      shaft.finish()
-     const spill=star(beam,0,.03,0,4.5,0xffaf42,.67)
-     spill.scale.y=.35;star(beam,0,2.47,.23,3.7,0xffc051)
+     const cone=place(beam,new T.Mesh(new T.CylinderGeometry(.085,1.22,2.52,28,1,true),new T.MeshBasicMaterial({color:0xffc856,transparent:true,opacity:.22,blending:T.AdditiveBlending,depthWrite:false})),0,1.3,0)
+     cone.scale.z=2.1;cone.userData.noOutline=true
+     const pool=place(beam,new T.Mesh(new T.CircleGeometry(1.22,40),new T.MeshBasicMaterial({color:0xffbd39,opacity:.54,transparent:true,depthWrite:false})),0,.047,0)
+     pool.scale.y=2.09;pool.rotation.x=-pi/2;pool.userData.noOutline=true
+     star(beam,0,2.47,.23,3.7,0xffc051)
      this.crossingLight[k]=beam
      stands.rod(-4,4.76,d,4,4.76,d,.095,ink)
    }
@@ -433,14 +466,13 @@ export class City{
    b.box(0,.43,-.25,.25,.17,.08,brass);b.finish()
    const pail=new Paint(this.waterPail)
    pail.col(0,.24,0,.25,.45,wood[0]);pail.col(0,.48,0,.228,.04,0x5ad5ee,true)
+   pail.shape(half,0,.437,0,.235,.213,.18,ink)
    pail.hoop(0,.39,0,.252,ink);pail.hoop(0,.09,0,.252,ink);pail.finish()
    const medallion=new Paint(this.pointer)
    medallion.box(0,0,0,.22,.22,.08,0xffdd84,0,pi/4,true);medallion.box(0,0,-.06,.14,.14,.04,0xbd682d,0,pi/4,true)
    medallion.shape(ring,0,0,0,.254,.254,.254,cream,0,0,0,true)
    medallion.finish();s.add(this.pointer);star(this.pointer,0,0,0,1.28)
    this.amberLight=lampLight(s,0,15,20,12)
-   this.shade=place(s,new T.Mesh(new T.CircleGeometry(.51,26),new T.MeshBasicMaterial({color:0x201829,transparent:true,opacity:.43,depthWrite:false})),0,12,0)
-   this.shade.rotation.x=-pi/2;this.shade.scale.y=.72;this.shade.userData.noOutline=true
    for(let i=0;i<5;i++){
     const node=new Actor([5,4,3,2,1][i],i+3)
     this.street.add(node);this.friends.push(node)
@@ -460,13 +492,31 @@ export class City{
    if(!r.wall){
     for(const [x,d] of oil[n])b.jar(x,d)
     for(const [i,[x,d]] of people[n].entries()){
-     const node=new Actor(n===1?[4,2][i]:n===2?[3,1,5,2,4][i]:[5,2,1][i],i+n)
+     const node=new Actor(n===1?[4,2][i]:n===2?[3,1,5,2,4][i%5]:[5,2,1][i],i+n)
      node.position.set(x,0,-d)
      node.rotation.y=x>0?2.42:-2.4
      this.extras.add(node);this.people.push(node)
     }
    }
    if(n===3){
+    for(const [k,d] of forks.entries()){
+     for(let i=-1;i<=1;i++){
+       b.box(0,.47,d+i*.87,1.05,.89,.83,0x855644)
+       for(const q of [-1,1])b.box(q*.34,.48,d+i*.87,.096,.97,.87,0xbb8b57)
+       b.rod(-.45,.14,d+i*.87-.445,.45,.84,d+i*.87-.445,.062,0xd99f5c)
+       star(this.extras,0,1.22,d+i*.74,2,0xff7d33,.84)
+     }
+     for(const side of [-1,1]){
+       const gold=side===refuge[k],x=side*1.32
+       b.rod(0,2.32,d,x,2.32,d,.037,ink)
+       b.col(0,1.58,d,.055,2.1,ink)
+       b.box(x,1.96,d,.74,.69,.048,gold?0xe29e2b:0x326e9f,0,0,true)
+       b.box(x,2,d-.04,.35,.08,.021,cream,0,0,true)
+       if(gold)b.box(x,2,d-.04,.083,.36,.021,cream,0,0,true)
+       else for(const j of [-1,1])b.box(x+side*.14,2+.063*j,d-.045,.19,.07,.028,cream,0,-side*j*.74,true)
+       for(let i=-3;i<=3;i++)b.box(x,.028,d+i*.73,.26,.019,.27,gold?0xffce66:0x74ebfc,pi/4,0,true)
+     }
+    }
     for(const [i,d] of [11,20,42,53,68,85,95,108,119,137].entries()){
       for(const side of [-1,1]){
        const x=side*2.32
@@ -502,7 +552,7 @@ export class City{
    const sky=(w.sky.material as T.MeshBasicMaterial)
    sky.color.setHex(n===3?0xffbaa2:0xffffff).multiplyScalar(1+dawn*.5)
    w.hemi.color.setHex(n===2?0xffe6bb:0xb0b9ff);w.hemi.groundColor.setHex(n===2?0x814738:0x86616c)
-   w.hemi.intensity=(n===2?1.15:1.18)+dawn*.55
+   w.hemi.intensity=(n===2?1.34:1.18)+dawn*.55
    w.moon.color.setHex(n===2?0xffc975:n===3?0xffb59c:0xffdfc6)
    w.moon.intensity=(n===2?1.07:1.28)+dawn
    this.moon.position.set(n===1?-108:235,172+dawn*50, -r.d-604);this.horizon.position.copy(this.moon.position)
@@ -510,20 +560,33 @@ export class City{
    w.fog.color.setHex(n===2?0x9c5935:n===3?0x783838:0x585878).lerp(warmHaze,dawn)
    w.fog.density=(n===2?.016:n===4?.012:.0076)+(r.oil<1?.052:r.cloak?.023:0)
    for(const u of this.water){u.time.value=t;u.dawn.value=dawn}
-   this.hulls.forEach((o,i)=>{o.position.y=wave(i,r.clock);o.rotation.z=wave(i,r.clock)*.073})
+   this.hulls.forEach((o,i)=>{
+    const [l,h,x]=deck(i,r.clock)
+    o.position.set(x,wave(i,r.clock),-(l+h)/2);o.rotation.z=wave(i,r.clock)*.073
+   })
+   this.danger.visible=r.wall&&r.impact
+   this.danger.position.set(r.hazardX,12.055,-r.hazardD)
+   this.danger.scale.set(1.13,1,4.6)
+   this.folios.forEach((a,i)=>a.visible=!!r.rings&&!(r.pages&1<<i)&&!r.chosen)
+   this.stragglers.forEach((node,i)=>{
+    const progress=clamp(r.wait/2.35-i,0,1)
+    node.visible=n===4&&!r.decided&&progress>0
+    node.position.set(-3.1+progress*(3.89+i*.49),0,-61+progress*(1.83-i*1.42))
+    node.rotation.y=-1.88+.29*i
+    node.pose(t+i,dt,progress<1?1.88:0,false,progress===1?.45:0)
+   })
    this.rings.forEach((o,i)=>{o.visible=i<r.rings||(i===r.rings&&r.activity==='chant'&&r.good>0);o.children.forEach(c=>{if(c instanceof T.PointLight)c.intensity=i<r.rings?22+r.hymn*2.4:10+r.good*8})})
-   this.door.rotation.y=r.bolted?0:r.activity==='gate'?-.81*(1-r.good/r.maxRounds):-.81
-   this.signal.material.opacity=r.beacon?.94:r.activity==='signal'?.35+Math.max(0,1-6*Math.abs(r.phase-r.target))*.64:.18
-   this.crossingLight.forEach((u,i)=>{u.position.x=2.25*Math.sin(t*1.38+i*2.35);u.rotation.z=.087*Math.sin(3*t+i)})
+   this.door.rotation.y=T.MathUtils.damp(this.door.rotation.y,r.bolted?0:-.63,6,dt)
+   this.signal.material.opacity=r.beacon?.94:.18
+   this.crossingLight.forEach((u,i)=>{u.position.x=sweepX(i,r.clock)})
    this.shoreBirds.forEach((flock,i)=>{
      flock.visible=n!==2
      flock.position.set(48-(t*4.1+i*.9)%96,23+Math.sin(t*.74+i)*1.1+i*.46,-r.d-32-i*2.3)
      flock.children.forEach((o,k)=>o.rotation.z=(k?1:-1)*Math.sin(t*5+i)*.33)
    })
    this.baskets.forEach((o,i)=>{
-     o.visible=r.repair>0||i<r.round&&r.activity==='patch'
-     const col=r.stack[i]??i%3
-     const layer=r.stack.slice(0,i).filter(c=>c===col).length
+     o.visible=r.repair>0
+     const col=i%3,layer=Math.floor(i/3)
      o.position.set(-1.93,12.01+.56*layer,-64-col*.81)
    })
    this.relief.forEach((o,i)=>o.visible=n===3&&i<r.cups)
@@ -547,22 +610,22 @@ export class City{
    }
    const end=r.outcome==='names'||r.outcome==='books'
    this.sail=end||r.outcome==='late'&&n===4?Math.min(25,this.sail+dt*(2+this.sail*.24)):0
-   this.endingBoat.position.z=-182-this.sail
+   this.endingBoat.position.z=-182-this.sail-(!r.beacon&&n===4&&!r.outcome?9:0)
    const travel=end?this.sail:0
    this.friends.forEach((node,i)=>{
      node.visible=n===4&&r.decided&&i<Math.min(5,Math.ceil(r.rescued.length/2))
      if(!node.visible)return
      const d=end?173.42+travel+(i>=2?1.31:0):Math.min(r.d-1.8-Math.floor(i/2)*1.42,168)
      node.position.set((i%2?1:-1)*(end?[1.04,.82,2.31,2.17,3.36][i]:1.25+i*.13),0,-d)
-     node.rotation.y=end?(i%2?.98:-.82):0
+     node.rotation.y=end?(i%2?.85:-.79):0
      const moving=!end&&r.speed>.24
-     node.pose(t+i,dt,moving?r.speed:0,false,end?.38:0)
+     node.pose(t+i,dt,moving?r.speed:0,false,end?.41+.36*Math.sin(t*2.5+i):0,0,end?Math.sin(t+i)*.46:0)
    })
    this.cat.visible=n===1&&!r.family||!!r.outcome&&(r.family||r.kitten)&&r.outcome!=='late'
    if(this.cat.visible){
     if(r.outcome)this.cat.position.set(.79,12.06,-174.16-travel)
     else if(r.kitten)this.cat.position.set(r.x+.32,13+r.h,-r.d)
-    else this.cat.position.set(3.55,12+wave(3,r.clock),-54)
+    else {const [l,,x]=deck(3,r.clock);this.cat.position.set(x+1.55,12+wave(3,r.clock)*1.113,-l-4)}
     this.cat.rotation.y=Math.sin(t*1.9)*.37
    }
    this.chest.visible=(n===2&&!r.chosen)||r.chest&&!face
@@ -571,15 +634,18 @@ export class City{
    this.waterPail.visible=r.water&&!face
    this.waterPail.position.set(r.x-.46,12.27+r.h,-r.d-.1)
    const p=r.point,off=r.stage===0&&p.type==='lamp'?1.98:2.4
-   this.pointer.visible=!r.outcome;this.pointer.position.set(p.x,12+off+.11*Math.sin(t*3),-p.d)
+   this.pointer.visible=!r.outcome&&p.type!=="fork";this.pointer.position.set(p.x,12+off+.11*Math.sin(t*3),-p.d)
    const k=clamp(Math.abs(p.d-r.d)*.074,1,4)
    this.pointer.scale.setScalar(k)
    this.amberLight.position.set(p.x,14,-p.d);this.amberLight.intensity=r.outcome?0:9+Math.sin(t*4)*.72
    for(const l of w.lamps){l.lit=!!(r.mask&1<<l.id);l.flame.visible=l.light.on=l.lit;l.light.intensity=l.lit?2.3:0;(l.halo.material as T.MeshBasicMaterial).opacity=l.lit?.82:0}
    w.irene.position.set(r.x,12+r.h,-r.d-travel);w.irene.rotation.y=r.yaw;w.irene.visible=!face
    w.irene.pose(t,dt,r.speed,r.cloak||!!r.bruised,r.pose||r.activity?.87:0,r.air/.89,0,r.water||r.kitten)
-   this.shade.visible=false
-   if(r.water||r.kitten){
+   this.bundle.visible=n===0&&r.repair<0&&(!r.brace||!face)
+   this.bundle.position.set(1.7,12.94,-52);this.bundle.rotation.y=pi/2
+   if(r.brace){w.irene.limbs[1].hand.getWorldPosition(this.bundle.position);this.bundle.rotation.y=r.yaw}
+
+   if(r.water||n===1&&r.kitten){
     const item=r.water?this.waterPail:this.cat
     if(!r.outcome){
       w.irene.limbs[1].hand.getWorldPosition(item.position)
