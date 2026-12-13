@@ -1,3 +1,5 @@
+import {riverM,gate} from './bridge'
+import {walkers,runners} from './neighbours'
 import {slipstream} from './slipstream'
 import {starView} from './star-view'
 import {parkView} from './park-view'
@@ -31,7 +33,10 @@ function road(scene:T.Scene){
    }
  }
  for(const [x,w,c] of [[-2.45,.45,'#ecd6b3'],[-2,4,'#4887a4'],[2,2.5,'#be6455'],[4.5,3,'#b8b2ab'],[7.5,24,'#658853']] as const)strip(x,w,-80,6200,c)
- for(const x of [-2,1.92,4.45,7.42])strip(x,.07,-80,6200,'#fff4d2',.008)
+ const opening=gate*SCALE
+ strip(-2,.07,-80,riverM-opening,'#fff4d2',.008)
+ strip(-2,.07,riverM+opening,6200,'#fff4d2',.008)
+ for(const x of [1.92,4.45,7.42])strip(x,.07,-80,6200,'#fff4d2',.008)
  for(let m=0;m<6100;m+=10)strip(-.043,.086,m,m+4.2,'#fff4d8',.011)
  // Paired studs and the shorter lane dashes give a close reference for speed.
  for(let m=0;m<6050;m+=10)for(const x of [-1.94,1.76]){
@@ -85,9 +90,18 @@ export async function world(canvas:HTMLCanvasElement){
  const parkDraw=parkView(scene,make),drawStar=starView(scene)
  const seasideDraw=seaside(scene),coastDraw=coast(scene,make)
  const ribbon=road(scene),offBike=moments(scene,make)
- const hero=bicycle(scene,make,true),rider=bicycle(scene,make,false)
+ const hero=bicycle(scene,make,true),rider=bicycle(scene,make,false,2)
  const shadow=groundShadow(scene)
+ const riderShadow=shadow.clone();rider.root.add(riderShadow);riderShadow.position.y=.022
  const artwork=[mural(0),mural(1),mural(2)]
+ // The bridge is centred on span 29. Keep the neighbours' 20 m rails,
+ // and trim just this span into two parapets with a 3.56 m entrance.
+ const halves=[-1,1].map(s=>{
+   const rail=make(scene,'Rail')
+   rail.scale.z=(10-gate)/20
+   rail.position.set(0,height(riverM),-riverM/SCALE+s*(10+gate)/2)
+   return rail
+ })
  const spans=Array.from({length:12},(_,i)=>{
    const pier=make(scene,'Span'),rail=make(scene,'Rail')
    const g=new T.PlaneGeometry(.86,2.52)
@@ -98,29 +112,29 @@ export async function world(canvas:HTMLCanvasElement){
    return {pier,rail}
  })
  const bars=bumps.map(m=>{const o=make(scene,'Bump');follow(o,m);return o})
+ let runnerIndex=0,personIndex=0,bikeIndex=0
  const visitors=traffic.map(a=>{
-   const pedestrian=a.type==='person'||a.type==='runner'?person(scene,make):null,cyclist=a.type==='bike'?bicycle(scene,make,false):null
-   const runnerMaterials=new Set<T.MeshLambertMaterial>()
-   if(a.type==='runner'){
-     pedestrian!.cap.visible=false
-     pedestrian!.head.children[2].visible=false
-     make(pedestrian!.head,'Fringe',1.08)
-     // Separate the runner from the shared vertex-paint material. Fading one
-     // passer-by must never change the opacity of the bicycle or street.
-     const shared=pedestrian!.torso.material,cloth=shared.clone()
-     pedestrian!.root.traverse(part=>{
+   const look=a.type==='runner'?runners[runnerIndex++]:a.type==='person'?walkers[personIndex++]:null
+   const pedestrian=look?person(scene,make,false,look):null,cyclist=a.type==='bike'?bicycle(scene,make,false,bikeIndex++):null
+   const fadeMaterials=new Set<T.MeshLambertMaterial>()
+   if(pedestrian||cyclist){
+     // Only materials owned by this individual may fade near the camera.
+     const shared=new Map<T.MeshLambertMaterial,T.MeshLambertMaterial>()
+     const root=pedestrian?.root??cyclist!.root
+     root.traverse(part=>{
        if(!(part instanceof T.Mesh))return
-       if(part.material===shared)part.material=cloth
-       runnerMaterials.add(part.material)
+       if(!shared.has(part.material))shared.set(part.material,part.material.clone())
+       part.material=shared.get(part.material)!
+       fadeMaterials.add(part.material)
      })
-     pedestrian!.torso.material=pedestrian!.torso.material.clone()
-     runnerMaterials.add(pedestrian!.torso.material)
-     pedestrian!.torso.material.color.set(a.x<3.3?0x58e6ed:0xfe886e)
+     const contact=shadow.clone();root.add(contact)
+     contact.position.y=.019
+     if(pedestrian)contact.scale.set(.73,1,.4)
    }
    const o=pedestrian?.root||cyclist?.root||(a.type==='puddle'?group(scene):make(scene,a.type==='dog'?'Corgi':'Ball'))
    follow(o,a.m,a.x,a.type==='ball'?.122:0);o.rotation.y+=Math.PI
    const paws=a.type==='dog'?Array.from({length:4},()=>make(o,'Paw')):[]
-   return {a,o,pedestrian,cyclist,paws,runnerMaterials}
+   return {a,o,pedestrian,cyclist,paws,fadeMaterials}
  })
  let quality=quick?.77:1,baseFov=51
  function resize(){
@@ -148,6 +162,7 @@ export async function world(canvas:HTMLCanvasElement){
    ;(scene.fog as T.FogExp2).density=cabin?.004:.0145
    const portrait=!photo&&camera.aspect<.8
    const first=Math.floor((m/SCALE+10)/20)-1
+   for(const half of halves)half.visible=Math.abs(m-riverM)<660
    for(let i=0;i<spans.length;i++){
      const {pier,rail}=spans[(first+i+24)%spans.length],z=(first+i)*20*SCALE
      follow(pier,z);follow(rail,z)
@@ -160,6 +175,7 @@ export async function world(canvas:HTMLCanvasElement){
        part.rotation.x=Math.atan2(rise,20);part.rotation.y=-Math.atan2(arc,20)
        part.scale.z=Math.sqrt(400+rise*rise+arc*arc)/20+.001
      }
+     rail.visible=z!==riverM
      pier.visible=z<1500||z>2490&&z<5480
    }
    bars.forEach((o,i)=>o.visible=Math.abs(m-bumps[i])<425)
@@ -184,7 +200,10 @@ export async function world(canvas:HTMLCanvasElement){
      if(a.type==='ball')o.position.y=height(a.m)+.122+.21*Math.abs(Math.sin(t*6))
    }
    rider.root.visible=r.npc>0&&Math.abs(r.distanceToRider)<90
-   if(rider.root.visible){follow(rider.root,r.npc,.66);rider.pose(r,t*5,t*10)}
+   if(rider.root.visible){
+     follow(rider.root,r.npc,.66)
+     rider.pose(r,t*5,t*10)
+   }
    follow(hero.root,m,r.x,r.liftHeight)
    const back=height(m-.55*SCALE),front=height(m+.62*SCALE)
    hero.root.position.y=back+(front-back)*.55/1.17+r.liftHeight
@@ -200,8 +219,23 @@ export async function world(canvas:HTMLCanvasElement){
      hero.root.rotation.x+=jump.tilt
      hero.root.position.y+=jump.y
    }
+   const path=r.ending?null:r.crossing
+   const onPath=(offset:number)=>{
+     const p=path!.sample(offset)
+     return V(p.x,height(riverM)+p.y,-riverM/SCALE+p.z)
+   }
+   if(path){
+     const front=onPath(.62),back=onPath(-.55),axis=front.clone().sub(back)
+     const pitch=Math.atan2(axis.y,Math.hypot(axis.x,axis.z))
+     const yaw=Math.atan2(-axis.x,-axis.z)
+     hero.root.position.copy(onPath(0))
+     hero.root.position.y=back.y+axis.y*.55/1.17+r.liftHeight
+     hero.root.rotation.set(pitch,yaw,r.steer*.28*clamp(r.speed/8),'YXZ')
+     shadow.position.copy(onPath(0));shadow.position.y+=.044
+     shadow.rotation.set(pitch,yaw,0,'YXZ')
+   }
    hero.pose(r,r.pedalPhase,r.wheel,r.walking)
-   follow(shadow,m,r.x,.024)
+   if(!path)follow(shadow,m,r.x,.024)
    if(jump.y&&!r.airborne){
      shadow.position.y+=jump.y+.034
      shadow.rotation.x=jump.tilt
@@ -315,20 +349,44 @@ export async function world(canvas:HTMLCanvasElement){
    if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix()}
    // A side swipe can send the runner towards the lens instead. Ease out
    // before the head fills the frame, even if the rider steers back across.
-   for(const {o,runnerMaterials} of visitors){
-     if(!o.visible||!runnerMaterials.size)continue
+   for(const {o,fadeMaterials} of visitors){
+     if(!o.visible||!fadeMaterials.size)continue
      const distance=Math.hypot(eye.x-o.position.x,eye.z-o.position.z)
      const k=onboard?clamp((distance-.44)/.45):clamp((distance-1.55)/1.3)
      if(!k){o.visible=false;continue}
-     for(const mat of runnerMaterials){
+     for(const mat of fadeMaterials){
        mat.opacity=k*k*(3-2*k)
        mat.transparent=k<1
+     }
+   }
+   if(path){
+     const distance=path.distance,remain=path.length-distance
+     const mix=T.MathUtils.smoothstep(Math.min(distance,remain),0,3.35)
+     const behind=onPath(portrait?-4:-4.45)
+     const focus=onPath(0)
+     if(onboard){
+       eye.copy(hero.root.localToWorld(V(.21,1.72,-.16)))
+       aim.copy(onPath(4.35));aim.y+=.81
+     }else if(view){
+       const offset=V(2.95,3.79,view===1?-2.4:1.78).applyAxisAngle(V(0,1,0),hero.root.rotation.y)
+       eye.lerp(focus.clone().add(offset),mix)
+       aim.lerp(focus.clone().add(V(0,.94,0)),mix)
+     }else{
+       behind.y+=portrait?2.34:2.58
+       // Follow the actual curve rather than swinging through an arch
+       // when the bicycle turns onto the narrow span.
+       eye.lerp(behind,mix)
+       aim.lerp(focus.add(V(0,1.04,0)),mix)
+       // In the last turn the two camera positions are on opposite
+       // sides of the rider. Keep a safe following radius as they blend.
+       const fromBike=eye.clone().sub(focus)
+       if(fromBike.length()<3.52)eye.copy(focus).add(fromBike.setLength(3.52))
      }
    }
    camera.position.copy(eye);camera.lookAt(aim)
    if(riding)camera.rotateZ((onboard?r.lean*.37:0)+.037*r.shake)
    breeze(r,camera,riding&&(!view||onboard)&&!r.airborne&&!reduced.matches)
-   seasideDraw(camera,t,r.elapsed,dusk)
+   seasideDraw(camera,t,r.elapsed,dusk,m)
    renderer.info.reset()
    if(!photo){paper.render(scene,camera,quality<.8);return}
    // The album takes a 48:35 centre crop. Preserve the same field of view inside it

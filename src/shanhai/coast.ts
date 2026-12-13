@@ -1,3 +1,4 @@
+import {bystanders,walkers} from './neighbours'
 import {playground,riverside} from './parks'
 import * as T from 'three'
 import {Adventure} from './story'
@@ -50,8 +51,8 @@ export function coast(scene:T.Scene,make:Studio){
  }
  place(board(landmarks,'儿童乐园','#c64428',3.44,1.58),2820,7.89,2.66,-.67)
  place(make(landmarks,'Post',1.25),2820,7.89)
- place(board(landmarks,'西乡河口','#147d83',2.86,1.32),1581,-3.04,1.87,.41)
- place(make(landmarks,'Post'),1581,-3.04)
+ place(board(landmarks,'西乡河口','#147d83',2.86,1.32),1617,-3.04,1.87,.41)
+ place(make(landmarks,'Post'),1617,-3.04)
  const court=make(landmarks,'Climb')
  place(court,2915,9,.04,-1.42)
  for(const [type,m,x,rot] of [
@@ -95,25 +96,21 @@ export function coast(scene:T.Scene,make:Studio){
  const back=group(scene)
  const track=[['person',3167,2.86],['person',3196,3.23],['person',4200,3.3],['person',5182,8.41],['person',5197,8.36],['person',2070,-1.94]] as const
  const cast=track.map(([,m,x],i)=>{
-   const a=person(back,make,i===2)
+   const a=person(back,make,false,bystanders[i])
    place(a.root,m,x,0,i%2?Math.PI*.64:Math.PI*1.22)
-   a.torso.material=a.torso.material.clone()
-   a.torso.material.color.set([0x7fa9ee,0xffac89,0xf9ce64,0xefffea,0x635369,0x8fe2c8][i])
    a.walk(0)
    return a
  })
  // The couple stand beside the bicycle for a souvenir, away from moving riders.
  place(make(back,'Bower'),5191,8.99,.02,-1.03)
- const wedding=group(back),bride=person(wedding,make),groom=person(wedding,make)
+ const wedding=group(back),bride=person(wedding,make),groom=person(wedding,make,false,{...bystanders[3],scale:1,dye:0x69354a})
  for(const a of [bride,groom]){
    const bridal=a===bride
-   a.head.children[2].visible=a.cap.visible=false
-   make(a.head,bridal?'Veil':'Fringe')
+   a.vents.visible=a.cap.visible=false
+   if(bridal)make(a.head,'Veil')
    a.root.rotation.y=Math.PI+(bridal?.27:-.27)
    a.root.position.set(bridal?0:.48,0,bridal?.05:-.08)
    a.walk(.23)
-   a.torso.material=a.torso.material.clone()
-   a.torso.material.color.set(bridal?0xfff5d2:0x69354a)
    if(bridal){
      a.torso.visible=false
      make(a.root,'Dress').position.y=.912
@@ -121,10 +118,8 @@ export function coast(scene:T.Scene,make:Studio){
      make(a.root,'Bouquet').position.set(0,1.052,-.267)
    }
  }
- const nap=person(back,make)
+ const nap=person(back,make,false,walkers[3])
  nap.walk(.06);nap.root.rotation.x=-Math.PI/2
- nap.cap.visible=nap.head.children[2].visible=false
- make(nap.head,'Fringe')
  place(make(back,'Bench'),4920,2.7)
  nap.root.position.set(2.7,height(4920)+.46,-4920/SCALE+.84)
  const climb=group(court)
@@ -170,7 +165,7 @@ export function coast(scene:T.Scene,make:Studio){
  }
  return (r:Adventure,t:number,endingTime:number,opening:boolean,photo:string)=>{
    const m=r.sliding?slideSite.m:r.m
-   play(m,t);river(m,t)
+   play(m,t);river(m)
    climb.visible=photo==='climb'||r.task==='climb'
    if(climb.visible)onWall(r,photo==='climb'?5:r.request?.step??0)
    const family=!!r.ending&&r.ending<3&&(photo==='wheel'||!r.entering(endingTime))

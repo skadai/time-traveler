@@ -1,3 +1,4 @@
+import {Crossing,riverM,exitZ,exitX} from './bridge.ts'
 // Each route metre now covers 20% more ground in the 3D scene. Faster wheels,
 // scenery and cadence, without cutting the response time between story beats.
 // The physics clock advances in real seconds, independent of render refresh rate.
@@ -79,6 +80,25 @@ export class Ride {
    }
  }
  private rail=0
+ crossing:Crossing|null=null
+ turnLeft=false
+ get nearBridge(){return !this.crossing&&this.m>=1530&&this.m<=riverM+1}
+ private followBridge(delta:number){
+   const path=this.crossing!
+   path.distance+=delta/SCALE
+   const exit=riverM-exitZ*SCALE
+   this.m=path.start+(exit-path.start)*clamp(path.distance/path.length)
+   const pos=path.sample()
+   this.x=pos.x
+   this.vx=0
+   const a=path.sample(-.6),b=path.sample(.6),c=path.sample(1.8)
+   const yaw=Math.atan2(b.x-a.x,b.z-a.z)-Math.atan2(c.x-b.x,c.z-b.z)
+   this.steer=clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-.43,.43)
+   if(path.distance>=path.length){
+     this.x=exitX;this.steer=0;this.crossing=null
+     this.tip('回到主路','Back on the main path')
+   }
+ }
  elapsed=0; time=0; hold=0; ending=0; automatic=true; auto=false; stopped=false
  cadence=0; steady=0; drive=0; pedalPhase=0; wheel=0
  combo=0; best=0; drafting=false; overtake=0; bell=-20; npc=0
@@ -204,6 +224,21 @@ export class Ride {
  // A ride is also usable without the story, for deterministic handling tests.
  events(_dt:number,_old:number){}
  private steerAcross(dt:number,old:number){
+   // An explicit left input in the approach arms the turn. A right
+   // correction before the gate cancels it. Straight riders never detour.
+   if(this.nearBridge){
+     if(this.side>.18)this.turnLeft=false
+     if(this.side<-.26&&this.x<=-1.22)this.turnLeft=true
+     if(this.turnLeft){
+       this.rail=0;this.vx=0;this.steer=0
+       this.x+=(-1.38-this.x)*Math.min(1,dt*7)
+       if(this.m>=riverM-4*SCALE){
+         this.crossing=new Crossing(this.x,this.m,SCALE)
+         this.turnLeft=false
+       }
+       return
+     }
+   }else this.turnLeft=false
    // One contact lasts until we clear the shoulder. Follow the boundary
    // through bends instead of feeding road curvature back into the impact.
    if(this.rail){
@@ -258,7 +293,7 @@ export class Ride {
    const push=this.brake?0:clamp(this.drive)
    this.pedalling=push>0&&!walking
    const cruising=this.cruise
-   this.steady=this.pedalling&&this.zone==='green'&&push>=.75?this.steady+dt:0
+   this.steady=!this.crossing&&!this.turnLeft&&this.pedalling&&this.zone==='green'&&push>=.75?this.steady+dt:0
    if(!cruising&&this.cruise){
      this.tip('巡航 · 速度 +15%','Cruise · +15%');this.say('X39');this.sound('bonus')
    }
@@ -266,6 +301,10 @@ export class Ride {
    const target=this.zone==='red'?11:this.zone==='blue'?14:normal
    let wanted=this.pedalling?target*(.24+.76*push)*(this.cruise?1.15:1)*(this.combo>=3?1.1:1):0
    if(this.auto)wanted=10.7
+   if(this.turnLeft||this.crossing){
+     const island=this.x< -34
+     wanted=Math.min(wanted,island?10:14)
+   }
    if(descending&&this.speed>0)wanted=28+2*push
    if(walking)wanted=flatSpeed/3*(this.auto?1:push)
    if(this.brake){
@@ -287,8 +326,11 @@ export class Ride {
    const turn=walking?0:clamp(steering/2.85,-1,1)
    this.steer+=(turn*limit-this.steer)*(1-Math.exp(-13*dt))
    const delta=this.speed*dt*SCALE/3.6
-   this.m=Math.min(6000,this.m+delta)
-   this.steerAcross(dt,old)
+   if(this.crossing)this.followBridge(delta)
+   else{
+     this.m=Math.min(6000,this.m+delta)
+     this.steerAcross(dt,old)
+   }
    if(this.speed>25&&Math.abs(this.vx)>2.68&&descending&&this.once('turn'+section))this.contact('bike')
    this.wheel+=delta/SCALE/.343
    this.cadence=this.pedalling?Math.round(30+this.speed*1.9):0

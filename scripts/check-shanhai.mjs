@@ -394,6 +394,67 @@ console.log('Story: alternate runs',asleep.ending,asleep.happy,late.ending,late.
 assert.equal(late.ending,3)
 console.log('Story: 80 lines, 11 wishes, deadlines, 15 consequences, 6 recalls, 3 ending conditions OK')
 
+
+// The rail gap is also a rideable exit. Keep the stick and the timer live
+// throughout, without awarding main-road distance for a lap of the island.
+import {bridgeX,deckHeight,gate,riverM,span} from '../src/shanhai/bridge.ts'
+for(const fps of [20,30,60,120]){
+ const straight=Object.assign(ride(1531),{drive:1,speed:22,x:-1.56})
+ straight.advance(5)
+ assert(!straight.crossing&&straight.m>1610&&straight.x===-1.56)
+ const cancel=Object.assign(ride(1532),{drive:1,side:-1,speed:19})
+ cancel.advance(1)
+ assert(cancel.turnLeft)
+ cancel.side=1;cancel.advance(.24);cancel.side=0;cancel.advance(6)
+ assert(!cancel.crossing&&!cancel.turnLeft&&cancel.m>1620)
+ for(const start of [1534,1581,1595]){
+   const r=Object.assign(ride(start),{drive:1,side:-1,speed:start===1595?0:18,x:start===1595?-1.45:0})
+   const contacts=[]
+   r.contact=k=>contacts.push(k)
+   let entered=false,island=false,paused=false,laps=0,wasOnDeck=false
+   for(let i=0;i<48*fps;i++){
+     const old=r.m
+     r.advance(1/fps)
+     assert(r.m>=old&&r.m-old<1.6)
+     if(!r.crossing){if(entered)break;continue}
+     entered=true;r.side=0
+     const {x,y,z}=r.crossing.sample()
+     assert.equal(x,r.x)
+     assert(Number.isFinite(r.steer)&&Math.abs(r.steer)<=.43)
+     if(x< -2.07&&x>bridgeX)assert(Math.abs(z)<gate-.34,'handlebar clips gate')
+     const deck=x<=bridgeX&&x>=bridgeX-span
+     if(deck&&!wasOnDeck)laps++
+     wasOnDeck=deck
+     if(deck){
+       assert(Math.abs(z)<1.02)
+       assert.equal(y,deckHeight(x))
+     }
+     if(x< -40)island=true
+     if(x< -10&&!paused){
+       r.drive=0;r.brake=true;r.brakeForce=1;r.advance(1.5)
+       const stop=r.crossing.distance
+       r.advance(.5)
+       assert(r.speed===0&&r.crossing.distance===stop)
+       r.drive=1;r.brake=false;paused=true
+     }
+   }
+   assert(entered&&island&&paused&&laps===2&&!r.crossing)
+   assert(r.m>1607&&r.m<1609&&r.x===-.46&&!contacts.length)
+   r.advance(11)
+   assert(r.m>1700&&r.stars===1,JSON.stringify([fps,start,r.m,r.gear,r.x,r.stars]))
+ }
+}
+const bridgeStop=Object.assign(new Adventure(),{m:1584,x:-1.35,speed:8,side:-1,drive:1})
+bridgeStop.advance(4)
+assert(bridgeStop.crossing&&bridgeStop.x< -6&&!bridgeStop.cruise)
+bridgeStop.drive=0;bridgeStop.side=0;bridgeStop.brake=true;bridgeStop.advance(1.3)
+assert.equal(bridgeStop.speed,0)
+assert(!bridgeStop.penalties.includes('mosquito'),'stopping over the water is not parking in the grass')
+const riverStop=Object.assign(new Adventure(),{m:1810,x:-1.38})
+riverStop.advance(.2)
+assert(riverStop.penalties.includes('mosquito'))
+console.log('Xixiang: straight, cancel, 3 entries, gate clearance, stop/resume, both crossings, island, exit and star at 20–120 Hz OK')
+
 // Loader contract. Validate the actual exported scene, including names referenced by rig variants.
 import {gunzipSync} from 'node:zlib'
 import {readFileSync,readdirSync} from 'node:fs'
@@ -401,7 +462,7 @@ const raw=gunzipSync(readFileSync('src/shanhai/ride.glb.gz'))
 assert.equal(raw.toString('ascii',0,4),'glTF')
 const glb=JSON.parse(raw.toString('utf8',20,20+raw.readUInt32LE(12)))
 const names=new Set(glb.nodes.map(x=>x.name))
-const parts='Frame Steering Bower Islet RiverArch Swings SwingSeat Rainbow PlaySurface Wheel Crank Pedal Arm ArmKid Skin Shorts Shin Hand Oil Bite Shoe Sock Dino Paw Ball Corgi Span Rail Bump Hedge Banyan Palm Post Climb Slide Ping Hoop Lounge Sails Cone Barrier Signal Lens Plane Boat Egret Feather Marina Pier Truss Lights Cabin Gondola Dress Veil Fringe Bouquet Bench PalmFar BanyanFar HedgeFar Sleeping'.split(' ')
+const parts='ChildSeat Panniers Basket Bottle Visor StreetHead Cuff Crop Silver Pony Bob Coils Bun Tee TeeTrim Jacket JacketTrim Smock SmockTrim Jersey JerseyTrim Frame Steering Bower Islet RiverArch Swings SwingSeat Rainbow PlaySurface Wheel Crank Pedal Arm ArmKid Skin Shorts Shin Hand Oil Bite Shoe Sock Dino Paw Ball Corgi Span Rail Bump Hedge Banyan Palm Post Climb Slide Ping Hoop Lounge Sails Cone Barrier Signal Lens Plane Boat Egret Feather Marina Pier Truss Lights Cabin Gondola Dress Veil Fringe Bouquet Bench PalmFar BanyanFar HedgeFar Sleeping'.split(' ')
 for(const size of ['Little','Big'])for(const part of ['Body','Head','Cap','Vents'])parts.push(size+part)
 for(const n of parts){
  assert(names.has(n),'Missing model '+n)
@@ -426,8 +487,29 @@ const server=await createServer({
  optimizeDeps:{noDiscovery:true,include:[]},
 })
 try{
- const {atelier,bicycle}=await server.ssrLoadModule('/src/shanhai/actors.ts')
+ const {atelier,bicycle,person}=await server.ssrLoadModule('/src/shanhai/actors.ts')
+ const {walkers,runners,cyclists}=await server.ssrLoadModule('/src/shanhai/neighbours.ts')
  const make=await atelier()
+ for(const [list,type] of [[walkers,'person'],[runners,'runner']]){
+   assert.equal(list.length,traffic.filter(a=>a.type===type).length)
+   for(const look of list){
+     const p=person(new Scene(),make,false,look)
+     assert(!p.cap.visible&&!p.vents.visible&&p.head.getObjectByName(look.hair))
+     assert(p.torso.name!=='BigBody'&&p.head.getObjectByName('StreetHead'))
+   }
+ }
+ assert.equal(cyclists.length,traffic.filter(a=>a.type==='bike').length+1)
+ const family=bicycle(new Scene(),make,true)
+ assert(family.child&&family.frame.getObjectByName('ChildSeat'))
+ const kits=new Set()
+ for(const [index,look] of cyclists.entries()){
+   const c=bicycle(new Scene(),make,false,index)
+   assert(!c.child&&!c.frame.getObjectByName('ChildSeat')&&!c.root.getObjectByName('BigBody'))
+   assert(c.frame.getObjectByName(look.kit)&&!kits.has(look.kit))
+   assert(c.adult.cap.visible&&!c.adult.cap.material.color.equals(family.adult.cap.material.color))
+   kits.add(look.kit)
+ }
+ console.log('Pedestrians and runners unhelmeted, three unique cycles and one passenger seat OK')
  for(const passenger of [true,false]){
    const rig=bicycle(new Scene(),make,passenger)
    const axle=rig.frame.getObjectByName('Crank')

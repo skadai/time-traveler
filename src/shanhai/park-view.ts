@@ -1,3 +1,4 @@
+import {riverM} from './bridge'
 import * as T from 'three'
 import {group,person,V,type Studio} from './actors'
 import {SCALE,clamp,bend,height} from './ride'
@@ -99,22 +100,12 @@ function bean(scene:T.Scene){
  return {p,wings,marker}
 }
 function makeCitizen(scene:T.Scene,make:Studio,index:number){
- const actor=person(scene,make),p=actor.root
  const {kind}=incidents[index],scooter=kind==='scooter',sing=kind==='karaoke'
- actor.torso.material=actor.torso.material.clone()
- actor.torso.material.color.set(scooter?0x6ccbea:sing?0xef669b:0x8ad5ac)
- actor.cap.visible=actor.head.children[2].visible=scooter
- actor.cap.material.color.set(red)
- if(!scooter){
-   const hair=sing?0x432b40:0xdfd9c6
-   oval(actor.head,hair,0,.101,.003,.166,.115,.173)
-   for(const s of [-1,1])oval(actor.head,hair,.128*s,.01,.024,.036,.08,.088)
-   if(sing)oval(actor.head,hair,0,.143,.122,.104,.114,.114)
-   else{
-     oval(actor.head,0xeae2d4,0,-.057,-.13,.08,.025,.024)
-     for(const s of [-1,1])form(actor.head,new T.TorusGeometry(.047,.006,6,18),navy,.060*s,.008,-.147,1,1,1)
-   }
- }
+ const actor=person(scene,make,false,{
+   coat:scooter?'Jacket':sing?'Smock':'Tee',skin:0xffffff,scale:1,
+   helmet:scooter?red:undefined,hair:scooter?'Crop':sing?'Bun':'Silver',
+   dye:scooter?0x6ccbea:sing?0xef669b:0x8ad5ac
+ }),p=actor.root
  const wobble=group(p)
  if(scooter){
    for(const z of [-.55,.55]){
@@ -213,6 +204,13 @@ export function parkView(scene:T.Scene,make:Studio){
      aim.lerp(V(x,y+1.04+lift.y*.86,z-.32),ramp)
    }
    if(!bird.p.visible)return
+   if(r.crossing){
+     const lead=r.crossing.sample(1.86)
+     bird.p.position.set(lead.x,y+lead.y+2.14+Math.sin(t*3.6)*.14,-riverM/SCALE+lead.z)
+     bird.p.rotation.y=Math.atan2(x-lead.x,r.crossing.sample().z-lead.z)
+     bird.wings.forEach((o,i)=>o.rotation.z=(i?1:-1)*(.14+.94*Math.sin(t*12)))
+     return
+   }
    const home=V(x-1.02,y+2.12+Math.sin(t*3.6)*.14+lift.y*.42,z-1.06)
    const approach=wild?1:smooth(1-(r.time-p.caught)/.85)
    if(ramp>0)home.lerp(V(x+.51,y+2.32+lift.y*.73,z-2.22),ramp)

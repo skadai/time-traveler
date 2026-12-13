@@ -230,7 +230,7 @@ finish('Bench')
 
 # Xixiang footbridge. Bowed deck between stone abutments, twin arches and stays.
 def deck(i):
-    return (-.98*i,.25+1.53*sin(pi*i/30))
+    return (-.98*i,-.064+.26*i/30+1.53*sin(pi*i/30))
 for i in range(30):
     x,y=deck(i)
     xx,yy=deck(i+1)
@@ -240,7 +240,9 @@ for i in range(30):
         rod(ivory,(x,y+.98,z),(xx,yy+.98,z),.062)
         rod(blue,(x,y+.34,z),(xx,yy+.34,z),.044)
         rod(blue,(x,y,z),(x,y+.98,z),.049)
-    panel(0xe6b383,(x+xx)/2,(y+yy)/2,0,1.035,.14,2.86,.018)
+    # The deck top meets the approach and the island path at grade.
+    stitch([ring([(u,v-.14,-1.42),(u,v-.14,1.42),(u,v+.07,1.42),(u,v+.07,-1.42)],
+                 0xdba67a if i%3 else 0xe5b78a) for u,v in [(x,y),(xx,yy)]])
 for s in [-1,1]:
     z=s*1.44
     def arch(i):
@@ -256,8 +258,8 @@ for i in [0,6,24,30]:
 for x in [-.65,-29.5]:
     oval(0x47857b,x,-1.1,0,2.49,.96,4.5,8)
     for j in range(15):
-        z=rand(-3.24,3.24)
-        dx=x+rand(-1.7,1.7)
+        z=rng.choice([-1,1])*rand(1.95,3.24)
+        dx=x+rand(-1.7,.5)
         oval(rng.choice([0xb8a68a,0x96867d,0x698377]),dx,-.75,z,.55,rand(.25,.94),.69,6)
         blade(0x84b44d,[(dx+.08*i,-.43+i*.34,z+.12*i) for i in range(5)],.09)
 finish('RiverArch')

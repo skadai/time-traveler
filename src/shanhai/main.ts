@@ -131,7 +131,10 @@ function hud(){
  const gear=(r.automatic?t('Auto ','自动 '):t('Gear ','手动 '))+r.gear
  if(sh.textContent!==gear)sh.textContent=gear
  text('speed',r.speed.toFixed(1));$('meters').className=r.zone
- text('zone',r.brake?t('Brake','刹车'):r.walking?t('Walking','推行'):r.drafting?t('Drafting','跟车'):glide(r.m)?t('Coast','滑行'):r.zone==='red'?t('Shift down','太重 · 减挡'):r.zone==='blue'?t('Shift up','太轻 · 加挡'):r.surge>.48&&r.pedalling?t('Accelerating','加速中'):r.cruise?t('Cruise +15%','巡航 +15%'):r.automatic?t('Ride','骑行'):r.cadence+' rpm')
+ // The dialogue can cover the notice during the bird request. Keep a
+ // second, compact turn cue by the speedometer throughout the approach.
+ const guide=r.turnLeft?t('↑ Bridge','↑ 上桥'):r.nearBridge?t('← Bridge','← 上桥'):r.crossing?t('Bridge','桥上慢行'):''
+ text('zone',r.brake?t('Brake','刹车'):r.walking?t('Walking','推行'):guide?guide:r.drafting?t('Drafting','跟车'):glide(r.m)?t('Coast','滑行'):r.zone==='red'?t('Shift down','太重 · 减挡'):r.zone==='blue'?t('Shift up','太轻 · 加挡'):r.surge>.48&&r.pedalling?t('Accelerating','加速中'):r.cruise?t('Cruise +15%','巡航 +15%'):r.automatic?t('Ride','骑行'):r.cadence+' rpm')
  text('streak',r.combo?'×'+r.combo+(r.combo>=3?' +10%':''):'')
  $('dial').style.setProperty('--needle',({red:61,blue:-63,green:0}[r.zone]+clamp((r.cadence-65)/2,-14,14))+'deg')
  let prompt=''
@@ -148,6 +151,8 @@ function hud(){
  else if(uphill(r.m)&&!r.automatic)prompt=t('Ease off to shift','上坡 · 松开再换挡')
  else if(r.m<130)prompt=t('Steer left or right · ← / →','左右拨动转向 · ← / →')
  if(r.lane===1&&r.visitors.some(v=>v.type==='runner'&&v.at>r.m&&v.at<r.m+53&&Math.abs(v.x-r.x)<.85))prompt=t('Runner ahead · give way','前方有跑者 · 注意避让')
+ if(r.nearBridge)prompt=r.turnLeft?t('Bridge selected · right to cancel','准备上桥 · 右拨取消'):t('Steer left for the island · straight to continue','向左靠上桥 · 直行走主路')
+ if(r.crossing)prompt=r.speed<1?t('Push up to follow the bridge','上推继续过桥'):r.crossing.distance<r.crossing.length/2?t('Xixiang Bridge · island loop','西乡河桥 · 绕岛骑行'):t('Returning to the main path','沿桥返回主路')
  text('notice',prompt)
  ui.classList.toggle('gold',r.shining>r.time||r.combo>=3)
  const y=r.brake?r.brakeForce:-r.drive

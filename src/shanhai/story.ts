@@ -272,7 +272,7 @@ export class Adventure extends Ride {
    if(this.m>1500&&this.m<2500&&this.speed<1){
      this.sunTime+=dt
      if(this.sunTime>10&&this.once('sun'))this.penalize('sun')
-     if(this.x< -1.2&&this.once('mosquito'))this.penalize('mosquito')
+     if(!this.crossing&&this.x< -1.2&&this.once('mosquito'))this.penalize('mosquito')
    }else {this.sunTime=0;if(this.m<1500||this.m>=2500)this.hot=false}
    if(this.oneHand<this.time)this.flags.delete('eating')
    if(this.barefoot&&!this.request&&!this.sleeping&&this.once('collectShoe'))this.ask('shoe')

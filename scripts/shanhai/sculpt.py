@@ -52,16 +52,6 @@ oval(dark,0,.904,.30,.105,.043,.138)
 oval(red,0,.871,.407,.04,.016,.012)
 for y in (.29,.418):
     tube(dark,(.078,y,.06),(.078,.345,.55),.005)
-# Front child seat. Rigid rounded shell, side wings, step bars, foot cups.
-cut(0xb74927,[(.819,.045,.08,0,-.215),(.866,.15,.135,0,-.215),(.937,.154,.145,0,-.212)],14,.65)
-oval(0x673e3a,0,.938,-.21,.144,.038,.137)
-cut(gold,[(.88,.134,.033,0,-.102),(1.06,.146,.038,0,-.071),(1.16,.11,.028,0,-.045)],14,.68)
-for s in [-1,1]:
-    panel(gold,.135*s,.977,-.205,.031,.11,.22,.018)
-    tube(blue,(s*.095,.861,-.24),(s*.12,.737,-.367),.013)
-    panel(dark,.12*s,.723,-.373,.092,.024,.16,.01)
-    tube(gold,(s*.13,1.01,-.338),(s*.13,1.10,-.388),.016)
-tube(0x6d3940,(-.17,1.105,-.39),(.17,1.105,-.39),.016)
 # Stanchions, down tube gussets, bottle cage, rear cassette and stays.
 tube(0x19746d,(0,.35,.07),(0,.82,-.485),.041)
 tube(0x183448,(0,.427,-.03),(0,.628,-.268),.052)
@@ -73,6 +63,17 @@ for i in range(4):
     tube(0x909895,(x,.343,.55),(x+.004,.343,.55),.071-.012*i,12)
 tube(teal,(0,.802,-.49),(0,.885,-.468),.038)
 finish('Frame')
+# Front child seat. Rigid rounded shell, side wings, step bars, foot cups.
+cut(0xb74927,[(.819,.045,.08,0,-.215),(.866,.15,.135,0,-.215),(.937,.154,.145,0,-.212)],14,.65)
+oval(0x673e3a,0,.938,-.21,.144,.038,.137)
+cut(gold,[(.88,.134,.033,0,-.102),(1.06,.146,.038,0,-.071),(1.16,.11,.028,0,-.045)],14,.68)
+for s in [-1,1]:
+    panel(gold,.135*s,.977,-.205,.031,.11,.22,.018)
+    tube(blue,(s*.095,.861,-.24),(s*.12,.737,-.367),.013)
+    panel(dark,.12*s,.723,-.373,.092,.024,.16,.01)
+    tube(gold,(s*.13,1.01,-.338),(s*.13,1.10,-.388),.016)
+tube(0x6d3940,(-.17,1.105,-.39),(.17,1.105,-.39),.016)
+finish('ChildSeat')
 
 # Fork, head, stem, brake cables and bell turn together about the headset.
 tube(dark,(0,.84,-.48),(0,1.06,-.529),.021)
@@ -98,7 +99,7 @@ panel(0x23324b,0,-.04,0,.092,.02,.118,.015)
 panel(0xf6a630,0,-.04,.058,.066,.012,.005)
 finish('Pedal')
 
-def head(child,sleeping=False):
+def head(child,sleeping=False,street=False):
     prefix='Little' if child else 'Big'
     r=1 if child else .9
     cut(flesh,[(-.14,.046,.054,0,-.023),(-.106,.102,.106,0,-.024),
@@ -113,6 +114,7 @@ def head(child,sleeping=False):
             oval(hair,.053*s,-.033,-.125,.011,.019 if child else .012,.009)
             oval(0xffffff,.053*s,-.026,-.133,.004,.005,.002)
         sweep(hair,[(s*.034,0,-.129),(s*.056,.005,-.129),(s*.074,.003,-.112)],.004)
+        if street: continue
         for i in range(3):
             oval(hair,.109*s,.008,-.064+.079*i,.041,.063,.054)
         sweep(0x534054,[(.136*s,.042,-.07),(.132*s,-.067,-.046),(.077*s,-.129,-.035),(0,-.143,-.036)],.007)
@@ -122,6 +124,9 @@ def head(child,sleeping=False):
                 oval(hair,(.15+.017*i)*s,-.07-i*.015,.079,.024,.039,.026)
     oval(flesh,0,-.059,-.135,.016,.013,.015)
     sweep(0x903b36,[(-.021,-.085,-.129),(0,-.092,-.133),(.021,-.085,-.129)],.004)
+    if street:
+        finish('StreetHead')
+        return
     for i in range(7):
         a=(i-3)*.29
         oval(hair,.107*sin(a),.021+.006*cos(i*3),-.103*cos(a),.031,.034,.036)
@@ -145,6 +150,7 @@ def head(child,sleeping=False):
     oval(red,0,.074,.177,.022,.011,.005)
     finish(prefix+'Vents')
 head(False)
+head(False,street=True)
 head(True)
 head(True,True)
 
@@ -166,7 +172,7 @@ for child,prefix,coat in [(False,'Big',blue),(True,'Little',red)]:
     sweep(red,[(-.027,.288,.168),(-.002,.315,.168),(.028,.287,.168)],.004)
     finish(prefix+'Body')
 # Joint pieces in unit length along local +Y. Animation binds hands and shoes to contact targets.
-for name,c,r0,r1 in [('Arm',blue,.068,.055),('ArmKid',red,.072,.057),('Skin',flesh,.053,.03),('Shorts',0x283146,.094,.067),('Shin',0x394465,.065,.043)]:
+for name,c,r0,r1 in [('Cuff',0xffffff,.069,.055),('Arm',blue,.068,.055),('ArmKid',red,.072,.057),('Skin',flesh,.053,.03),('Shorts',0x283146,.094,.067),('Shin',0x394465,.065,.043)]:
     cut(c,[(-.09,r0*.53,r0*.5,0,0),(.01,r0,r0,0,0),(.36,r0*.99,r0,0,.002),
            (.86,r1,r1,0,.004),(1,r1*.97,r1,0,0),(1.085,r1*.39,r1*.43,0,0)],12,.96,.024)
     if name!='Skin':
@@ -184,7 +190,7 @@ for i in range(3):
     tube(cream,(-.034,.033+i*.007,-.036+i*.019),(.034,.033+i*.007,-.036+i*.019),.004)
 finish('Shoe')
 
-import span, bay
+import span, bay, neighbours
 
 # Preserve the vertex palette while reducing distant foliage to a painted silhouette.
 for name,ratio in [('Palm',.255),('Hedge',.194),('Banyan',.222)]:

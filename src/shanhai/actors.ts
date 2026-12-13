@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {loadPaintedMeshes} from '../core/painted-meshes'
 import source from './ride.glb.gz?inline&url'
+import {cyclists,type Look} from './neighbours'
 import {Ride,clamp} from './ride'
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const up=V(0,1,0)
@@ -32,17 +33,32 @@ export function joint(a:T.Vector3,b:T.Vector3,pole:T.Vector3,l:number,r:number){
 function paintMark(color:number){
    return new T.MeshLambertMaterial({emissive:color,emissiveIntensity:.85,color:0x300b0b})
 }
-export function person(parent:T.Object3D,make:Studio,kid=false){
+function dye(o:ReturnType<Studio>,color:number){
+ o.material=o.material.clone()
+ o.material.color.set(color)
+}
+export function person(parent:T.Object3D,make:Studio,kid=false,look?:Look){
  const root=group(parent)
  const prefix=kid?'Little':'Big',k=kid?.61:1
- const torso=make(root,prefix+'Body',k)
+ const torso=make(root,look?.coat??prefix+'Body',k)
+ if(look){
+   dye(torso,look.dye)
+   make(torso,look.coat+'Trim')
+   root.scale.setScalar(look.scale)
+ }
  const head=group(root)
- for(const part of ['Head','Cap','Vents']){
-   const mesh=make(head,prefix+part,kid?.92:1)
-   if(part==='Cap'){
-     mesh.material=mesh.material.clone()
-     mesh.material.color.set(kid?0xf2808f:0xffcf50)
-   }
+ const size=kid?.92:1
+ const face=make(head,look&&!look.helmet?'StreetHead':prefix+'Head',size)
+ dye(face,look?.skin??0xffffff)
+ const cap=make(head,prefix+'Cap',size)
+ const vents=make(head,prefix+'Vents',size)
+ dye(cap,look?.helmet??(kid?0xf2808f:0xffcf50))
+ if(look){
+   cap.visible=vents.visible=!!look.helmet
+   if(!look.helmet)make(head,look.hair,size)
+   else if(look.hair==='Pony')make(head,'Pony',.94)
+   else if(look.kit==='Bottle')make(head,'Visor')
+   if(look.hair==='Silver'&&look.helmet)face.scale.x*=1.08
  }
  const spikes=make(head,'Dino',.94);spikes.visible=false
  // Above the blush and outside the helmet strap, also visible in a frontal photo.
@@ -56,16 +72,18 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
  const armMark=make(root,'Bite',1.21)
  armMark.material=welt.material
  armMark.visible=wound.visible=false
- const face=head.children[0] as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
- face.material=face.material.clone()
  const normal=face.geometry,resting=kid?make(new T.Group(),'Sleeping').geometry:normal
  function eyes(sleeping:boolean){face.geometry=sleeping?resting:normal}
- const cap=head.children[1] as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
  const legs=[-1,1].map(s=>{
    const thigh=make(root,'Shorts',k),shin=make(root,'Shin',k)
    const shoe=make(root,'Shoe',kid?.59:1),palm=make(root,'Hand',k),oil=make(root,'Oil',k)
    const sock=kid?make(root,'Sock',k):null
-   const sleeve=make(root,kid?'ArmKid':'Arm',k),arm=make(root,'Skin',k)
+   const sleeve=make(root,look?'Cuff':kid?'ArmKid':'Arm',k),arm=make(root,'Skin',k)
+   if(look){
+     dye(sleeve,look.dye)
+     dye(palm,look.skin);dye(arm,look.skin)
+     if(look.coat==='Jacket'){dye(thigh,0xab8e87);dye(shin,0x997e78)}
+   }
    function pose(hip:T.Vector3,foot:T.Vector3,hand:T.Vector3,walking:boolean,bare:boolean,grease:boolean){
      const start=hip.clone().add(V(s*.093*k,0,0))
      const ankle=foot.clone().add(V(0,.041*k,.05*k))
@@ -125,9 +143,10 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
        V(s*.24,.746,-q*.225).multiplyScalar(k),true,false,false)
    }
  }
- return {root,head,cap,torso,legs,posture,walk,run,stumble,marks,eyes}
+ return {root,head,cap,vents,torso,legs,posture,walk,run,stumble,marks,eyes}
 }
-export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
+export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean,style=0){
+ const look=passenger?undefined:cyclists[style]
  const root=group(parent),frame=group(root)
  // Fork steering and wheel roll have different origins. The inclined
  // headset axis intersects the hub, so turning does not lift the tyre.
@@ -137,9 +156,25 @@ export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
  const rear=make(frame,'Wheel'),front=make(steering,'Wheel')
  rear.position.set(0,.343,.55);front.position.set(0,.343,-.62).sub(pivot)
  const grip=(point:T.Vector3)=>point.sub(pivot).applyQuaternion(steering.quaternion).add(pivot)
- make(frame,'Frame')
+ const chassis=make(frame,'Frame')
+ if(passenger)make(frame,'ChildSeat')
+ if(look?.kit){
+   // Repaint only the teal tubes. Spokes, chain and saddle keep their baked finish.
+   chassis.geometry=chassis.geometry.clone()
+   const pigment=chassis.geometry.getAttribute('color'),tone=new T.Color(look.frame)
+   for(let i=0;i<pigment.count;i++){
+     const g=pigment.getY(i)
+     if(g>.08&&g>pigment.getX(i)*3) pigment.setXYZ(i,tone.r*g*2.4,tone.g*g*2.4,tone.b*g*2.4)
+   }
+   const kit=make(look.kit==='Basket'?steering:frame,look.kit)
+   if(look.kit==='Basket')kit.position.copy(pivot).negate()
+ }
  const axle=make(frame,'Crank');axle.position.set(0,.345,.065)
- const adult=person(root,make),child=passenger?person(root,make,true):null
+ const adult=person(root,make,false,look),child=passenger?person(root,make,true):null
+ if(look){
+   root.scale.setScalar(look.scale)
+   adult.root.scale.setScalar(1)
+ }
  const pedals=[make(frame,'Pedal'),make(frame,'Pedal')]
  function pose(r:Ride,a:number,spin:number,walk=false){
    const turn=passenger&&!walk?r.steer+.095*r.shake:0
@@ -153,7 +188,7 @@ export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
    const push=passenger&&!walk?r.effort:0
    adult.torso.rotation.order='YXZ'
    adult.torso.rotation.y=-turn*.65
-   adult.posture(pelvis,brake?-.49:-.325-.135*push-.038*(passenger?r.surge:0),-turn*.72,-.025+.052*push)
+   adult.posture(pelvis,look?.lean??(brake?-.49:-.325-.135*push-.038*r.surge),-turn*.72,look?.kit==='Bottle'?.12:-.025+.052*push)
    for(const [i,{s,pose}] of adult.legs.entries()){
      // Follow the crank arm in the frame's coordinates while keeping the platform level.
      const foot=pedals[i].position.set(.143*s,0,.163*s).applyQuaternion(axle.quaternion).add(axle.position)
