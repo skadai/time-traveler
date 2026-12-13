@@ -307,6 +307,9 @@ function advance(dt:number){
 const light=new Color(1,.985,1.04)
 function cameraRig(dt:number){
  const wide=camera.aspect>1
+ const nave=r.stage===2&&mode==='run'&&!first
+ const lens=nave?(wide?72:79):(wide?58:70)
+ if(camera.fov!==lens){camera.fov=lens;camera.updateProjectionMatrix()}
  if(mode==='cover'){
   const a=.22*Math.sin(tick*.18)
   camera.position.set(wide?.79:.34,wide?13.33:13.51,-r.d+(wide?1.78:2.16)+a*.32)
@@ -333,15 +336,15 @@ function cameraRig(dt:number){
    const transit=r.wall?1-MathUtils.smoothstep(towerDistance,7.8,10.5):0
    until-=dt
    if(until<0&&!drag&&r.speed>.25){heading*=Math.exp(-3*dt);pitch=MathUtils.lerp(pitch,.1,1-Math.exp(-2*dt))}
-   const f=first&&mode==='run',rot=heading+(reverse?pi:0),back=f?0:r.activity==='chant'?5.1:4.65-1.04*transit
-   const xBound=r.wall?1.85-.35*transit:r.stage===4?3.3:r.stage===1?5.5:5.86
+   const f=first&&mode==='run',rot=heading+(reverse?pi:0),back=f?0:r.activity==='chant'?5.1:nave?6.14:4.65-1.04*transit
+   const xBound=nave?8.56:r.wall?1.85-.35*transit:r.stage===4?3.3:r.stage===1?5.5:5.86
    const px=clamp(r.x+Math.sin(rot)*back,-xBound,xBound)
    const overhead=r.wall?Math.abs(Math.sin(rot))*(1-transit):0
    const lookout=MathUtils.smoothstep(overhead,.51,.93)*Math.max(0,Math.sin(rot))
-   const high=f?1.51:r.stage===1?3.58:MathUtils.lerp(2.74+Math.max(-.37,pitch)*2+overhead*5.38+lookout*8.65,2.56,transit)
+   const high=f?1.51:nave?2.72+pitch*.75:r.stage===1?3.58:MathUtils.lerp(2.74+Math.max(-.37,pitch)*2+overhead*5.38+lookout*8.65,2.56,transit)
    camPos.set(px,Math.min(y+high,transit>.96?15.58:33),-d+Math.cos(rot)*back)
    camera.position.copy(camPos)
-   const diff=f?0:r.stage===1?-.96:r.wall?-.33-.26*transit-overhead*.83:-.23
+   const diff=f?0:nave?2.04:r.stage===1?-.96:r.wall?-.33-.26*transit-overhead*.83:-.23
    camAim.set(r.x-Math.sin(rot)*6,y+(f?1.44:1.26)+diff-pitch*(f?6:2)+(r.activity==='chant'?3.5:0),-d-Math.cos(rot)*5.2)
    if(!f&&r.wall){
      const view=MathUtils.smoothstep(overhead,.4,.9)
@@ -349,10 +352,13 @@ function cameraRig(dt:number){
    }
    if(shake>0&&!reduced)camera.position.y+=Math.sin(tick*52)*shake*.16
  }
- if(mode==='run'&&r.stage===2&&r.d<14&&!first&&!drag&&until<=0){
+ if(nave&&!r.activity&&!drag&&until<=0){
+  // A shallow upward sweep at the crossing keeps the floor and nearby
+  // objects in view when the player is steering toward a book.
+  camAim.y+=.69*(1-MathUtils.smoothstep(Math.abs(r.d-25),2,11))
   // Walk in beneath the drum, then bring the aisle back into view.
   const tilt=(1-MathUtils.smoothstep(r.d,3,13))*(1-MathUtils.smoothstep(r.temp,1.95,4.45))
-  camAim.y+=tilt*6.76
+  camAim.y+=tilt*4.79
   camera.position.y-=tilt*.62
  }
  camera.lookAt(camAim)
