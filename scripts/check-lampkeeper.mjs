@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import {walkable} from './lampkeeper/ground.mjs'
 import {feet} from './lampkeeper/feet.mjs'
+import {score} from './lampkeeper/score.mjs'
+await score()
 await walkable()
 await feet()
 import {build} from 'esbuild'

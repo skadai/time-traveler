@@ -5,7 +5,8 @@ import { World } from './world'
 import { City } from './places'
 import { Run, DeckTurn, story, rest, titles, lanterns, opening, lengths, boats, crossing, deck, tower, clamp, type Stage, type Cue } from './run'
 import lines from './voices.json'
-import { Sound } from './audio'
+import { Sound,hasTake } from './audio'
+import recordings from './recordings.json'
 import { restoreLanguage, selectLanguage, t } from '../core/language'
 import { $, zh, pair, button, stamp, drawMap, bag, items, choice, result, album, showActivity, drawActivity } from './panels'
 
@@ -111,7 +112,38 @@ function home(){
  r=new Run();first=false;change('cover');sound.stage=0
 }
 const action=(k:string,txt:string)=>button(k,txt,'gold')
+const takes=(['name','danger','signal','vespers'] as const).filter(k=>k!=='vespers'||recordings.service)
+let original=false
+let listening=-1,listenVersion=0
+function stopListening(){
+ listenVersion++;listening=-1;sound.cancelPreview()
+}
+function audition(index:number){
+ const same=index===listening
+ stopListening()
+ const version=listenVersion
+ const status=$('listen-status')
+ const select=(active:number)=>{
+  listening=active
+  takes.forEach((_,i)=>data('take'+i).setAttribute('aria-pressed',String(i===active)))
+ }
+ select(same?-1:index)
+ if(same){status.textContent=t('Stopped','已停止');return}
+ const take=takes[index]
+ const speaker=take==='vespers'?'':hasTake(take)&&!original?'Seed · ':t('Original · ','原配音 · ')
+ status.textContent=t('Loading…','载入中…')
+ void sound.listen(take,()=>{
+  if(version!==listenVersion)return
+  select(-1)
+  status.textContent=t('Finished · tap to replay','已播完，点曲目可重听')
+ },original).then(playing=>{
+  if(version!==listenVersion)return
+  if(!playing)select(-1)
+  status.textContent=playing?speaker+t('Playing · tap the same row to stop','播放中，再点一次停止'):t('Could not play. Tap to retry.','未能播放，点曲目重试。')
+ })
+}
 function popup(id:string,n=0){
+ if(modal==='audio'){stopListening();if(id!=='audio')original=false}
  modal=id;page=n;resetInput();$('overlay').hidden=!id
  document.body.classList.toggle('ending',id==='end')
  if(!id){if(mode==='run'&&cue&&voiceTime>0)$('sub').hidden=false;return}
@@ -119,6 +151,19 @@ function popup(id:string,n=0){
  if(id!=='choice'&&id!=='end')clearVoice()
  let title='',body='',actions='',cap='IV　/　1453'
  const back=button('back',t('Back','返回'))
+ if(id==='audio'){
+  title=t('Voices of the last night','最后一夜的声音')
+  cap=t('CONSTANTINOPLE　/　1453','君士坦丁堡　/　1453')
+  const actors=[t('Irene','伊琳娜'),t('Watchman','守军'),t('Captain Diedo','迪耶多船长'),t('The last service','最后的礼拜')]
+  body='<div class="reel">'+takes.map((take,i)=>{
+   const music=take==='vespers'
+   const lang=music?t('Music','配乐'):(hasTake(take)&&!original?'Seed · ':'')+(take==='signal'?t('Italian','意大利语'):t('Greek','希腊语'))
+   const line=music?t('Hagia Sophia','圣索菲亚大殿'):lines[take][zh()?2:3]
+   return button('take'+i,'<span class="disc" aria-hidden="true"></span><span class="take"><b>'+actors[i]+'</b> <small>'+lang+'</small><span>'+line+'</span></span>','recording')
+  }).join('')+'</div><small id="listen-status" role="status">'+t('Choose a track to listen','点选一段试听')+'</small>'
+  const compare=original?t('Hear Seed voices','切到 Seed 配音'):t('Hear original voices','切到原配音')
+  actions=(recordings.seed.length?button('compare',compare):'')+back
+ }
  if(id==='pause'){
   title=pair(titles[r.stage]);cap=status()+'　'+roman[r.number-1]
   body='<p>'+t('Push the stick to the edge to run. Hold C or Crouch behind the left parapet when stones fall. Aim for the moving decks. Cover and skirt the light. The ship leaves when time expires.','摇杆推到边缘可跑。落石时靠左墙按住 C 或「蹲下」，塔内可避险。甲板边缘起跳。过小门按住遮灯绕开光斑。倒计时归零，船就会离开。')+'</p>'+
@@ -170,7 +215,15 @@ function command(id:string){
  if(id==='start')begin(0)
  if(id==='select'||id==='album'||id==='pause'||id==='map'||id==='satchel')popup(id)
  if(id==='mute'){sound.toggle();popup('pause')}
- if(id==='audio'){sound.start();if(sound.muted)sound.toggle();sound.chime();say('name')}
+ if(id==='audio')popup('audio')
+ if(modal==='audio'&&/^take[0-3]$/.test(id)&&Number(id.slice(-1))<takes.length)audition(Number(id.slice(-1)))
+ if(modal==='audio'&&id==='compare'){
+  const active=listening
+  original=!original
+  popup('audio')
+  if(active>=0&&takes[active]!=='vespers')audition(active)
+  else $('listen-status').textContent=original?t('Original voices','当前为原配音'):t('Seed voices','当前为 Seed 配音')
+ }
  if(id==='turn'&&mode==='run'&&!modal&&r.stage===1&&!r.activity&&!r.air&&!r.near&&!r.pose&&turn.begin(heading,r.yaw)){
   heading=0;drag=null;pressed.clear()
  }
@@ -427,7 +480,8 @@ function frame(now:number){
  sound.stage=r.stage
  sound.quiet=r.stage===4&&!r.decided&&r.d>47
  sound.answering=!!r.activity
- if(dt>0)sound.update(dt,Math.min(...world.fires.map(l=>l.pos.distanceTo(camera.position))),speed,speed>3)
+ sound.scene(mode!=='cover',mode==='run'&&r.stage===2,!!modal&&modal!=='choice'||document.hidden)
+ if(dt>0&&mode!=='cover')sound.update(dt,Math.min(...world.fires.map(l=>l.pos.distanceTo(camera.position))),speed,speed>3)
  if(quick)renderer.render(world.scene,camera)
  else ink.render(renderer,world.scene,{camera,fogDensity:world.fog.density,whiteout:0,saturation:1.06,twilightTint:light,time:tick})
  requestAnimationFrame(frame)

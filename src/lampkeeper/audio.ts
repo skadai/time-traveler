@@ -3,6 +3,11 @@
 import { mediaPlayback, resumeAudio } from '../audio/playback'
 import { asset } from './media'
 import type {Cue} from './run'
+import { Chapel } from './score'
+import recordings from './recordings.json'
+
+export type Recording=Cue|'vespers'
+export const hasTake=(id:string)=>(recordings.seed as string[]).includes(id)
 export class Sound {
   muted=false
   stage=0
@@ -10,14 +15,21 @@ export class Sound {
   answering=false
   voice?:AudioBufferSourceNode
   token=0
-  clips=new Map<Cue,Promise<AudioBuffer>>()
+  private clips=new Map<string,Promise<AudioBuffer>>()
+  private chapel?:Chapel
+  private inService=false
+  private effects!:GainNode
+  private sceneLevel=-1
+  private preview?:AudioBufferSourceNode
+  private previewToken=0
   private score=0
   private step=0
   private heard=0
-  private sayBuffer(id:Cue){
-    if(!this.clips.has(id)){
+  private recording(id:Recording,original=false){
+    const path=id==='vespers'?recordings.service:(!original&&hasTake(id)?'seed/':'voices/')+id+'.mp3'
+    if(!this.clips.has(path)){
       const ctx=this.ctx!
-      const src=asset('voices/'+id+'.mp3')
+      const src=asset(path)
       const load=async()=>{
         if(src.startsWith('data:'))return Uint8Array.from(atob(src.slice(src.indexOf(',')+1)),c=>c.charCodeAt(0)).buffer
         const control=new AbortController()
@@ -28,9 +40,11 @@ export class Sound {
           return await res.arrayBuffer()
         }finally{clearTimeout(timer)}
       }
-      this.clips.set(id,load().then(b=>ctx.decodeAudioData(b)))
+      const result=load().then(b=>ctx.decodeAudioData(b))
+      this.clips.set(path,result)
+      result.catch(()=>{if(this.clips.get(path)===result)this.clips.delete(path)})
     }
-    return this.clips.get(id)!
+    return this.clips.get(path)!
   }
   stop(){this.token++;this.voice?.stop();this.voice=undefined}
   async say(id:Cue){
@@ -39,11 +53,50 @@ export class Sound {
     const key=this.token
     for(let tryNo=0;tryNo<2;tryNo++){
       try{
-        const buf=await this.sayBuffer(id)
+        const buf=await this.recording(id)
         if(key!==this.token||this.muted)return
         const src=this.ctx.createBufferSource()
         src.buffer=buf;src.connect(this.master);src.start();src.onended=()=>{if(this.voice===src)this.voice=undefined};this.voice=src;this.heard++;return buf.duration
-      }catch{this.clips.delete(id);if(this.token!==key)return}
+      }catch{if(this.token!==key)return}
+    }
+  }
+  cancelPreview(){
+    this.previewToken++
+    this.preview?.stop()
+    this.preview=undefined
+  }
+
+  async listen(id:Recording,done:()=>void,original=false){
+    this.start()
+    this.cancelPreview()
+    const ctx=this.ctx,key=this.previewToken
+    if(!ctx)return false
+    try{
+      const buf=await this.recording(id,original)
+      if(key!==this.previewToken)return false
+      const src=ctx.createBufferSource(),gain=ctx.createGain()
+      src.buffer=buf
+      gain.gain.value=id==='vespers'?.76:.9
+      src.connect(gain)
+      // A deliberate audition never changes the player's mute setting.
+      gain.connect(this.output)
+      src.onended=()=>{
+        src.disconnect();gain.disconnect()
+        if(key===this.previewToken){this.preview=undefined;done()}
+      }
+      src.start()
+      this.preview=src
+      return true
+    }catch{return false}
+  }
+
+  scene(inGame:boolean,inHall:boolean,paused:boolean){
+    if(!this.ctx)return
+    this.inService=this.chapel?.mix(inHall,paused||this.muted,!!this.voice,this.answering)??false
+    const level=!inGame||paused?0:inHall?.22:this.voice?.48:1
+    if(level!==this.sceneLevel){
+      this.effects.gain.setTargetAtTime(level,this.ctx.currentTime,.04)
+      this.sceneLevel=level
     }
   }
   toggle(){
@@ -64,6 +117,7 @@ export class Sound {
         this.burst(.13,ans?3000:460,1,.082,'bandpass')
       }
     }else if(key==='hit'){this.tone(988,.55,.096);this.tone(1318,.6,.07,'sine',.065)}
+    else if(key==='rubble')return
     else if(key==='warning')this.fuse()
     else if(key==='dust')this.boom(87)
     else if(key==='splash')this.burst(1.7,970,.8,.38)
@@ -75,6 +129,7 @@ export class Sound {
   }
   ctx: AudioContext | null = null
   master!: GainNode
+  private output!:DynamicsCompressorNode
   private noise!: AudioBuffer
   private crackle!: GainNode
   private drumTimer = 0
@@ -90,21 +145,24 @@ export class Sound {
     for(const evt of ['pageshow','focus','pointerdown'])window.addEventListener(evt,()=>{if(!document.hidden)resumeAudio(ctx)})
     document.addEventListener('visibilitychange',()=>{if(document.hidden){this.stop();void ctx.suspend()}else resumeAudio(ctx)})
     this.master = ctx.createGain(); this.master.gain.value = .9
-    const comp = ctx.createDynamicsCompressor(); this.master.connect(comp); comp.connect(ctx.destination)
+    this.output=ctx.createDynamicsCompressor()
+    this.master.connect(this.output);this.output.connect(ctx.destination)
+    this.effects=ctx.createGain();this.effects.gain.value=0;this.effects.connect(this.master)
+    if(recordings.service)this.chapel=new Chapel(ctx,this.master,()=>this.recording('vespers'))
     const len = ctx.sampleRate * 2; this.noise = ctx.createBuffer(1, len, ctx.sampleRate)
     const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
     // wind: band-passed noise with a slow swell
     const wind = this.loopNoise(); const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = .6
-    const wg = ctx.createGain(); wg.gain.value = .09; wind.connect(bp); bp.connect(wg); wg.connect(this.master)
+    const wg = ctx.createGain(); wg.gain.value = .09; wind.connect(bp); bp.connect(wg); wg.connect(this.effects)
     const lfo = ctx.createOscillator(); lfo.frequency.value = .07; const lg = ctx.createGain(); lg.gain.value = .05; lfo.connect(lg); lg.connect(wg.gain); lfo.start()
     const lfo2 = ctx.createOscillator(); lfo2.frequency.value = .11; const lg2 = ctx.createGain(); lg2.gain.value = 180; lfo2.connect(lg2); lg2.connect(bp.frequency); lfo2.start()
     // zurna-like distant drone from the camp (two detuned saws, heavily filtered)
     const dg = ctx.createGain(); dg.gain.value = .018; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700
     for (const f of [293.7, 295.1, 440.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start() }
-    lp.connect(dg); dg.connect(this.master)
+    lp.connect(dg); dg.connect(this.effects)
     const vib = ctx.createOscillator(); vib.frequency.value = .23; const vg = ctx.createGain(); vg.gain.value = .012; vib.connect(vg); vg.connect(dg.gain); vib.start()
     // crackle bus (gain follows distance to the nearest fire)
-    this.crackle = ctx.createGain(); this.crackle.gain.value = 0; this.crackle.connect(this.master)
+    this.crackle = ctx.createGain(); this.crackle.gain.value = 0; this.crackle.connect(this.effects)
   }
   private loopNoise() { const s = this.ctx!.createBufferSource(); s.buffer = this.noise; s.loop = true; s.start(); return s }
   private burst(dur: number, freq: number, q: number, gain: number, type: BiquadFilterType = 'bandpass', at = 0, dest?: AudioNode) {
@@ -128,7 +186,7 @@ export class Sound {
     // mehter: davul pattern  DUM . dum DUM . . dum .  with an occasional zil crash, far away
     this.score-=dt
     // Leave space for the response notes and the last footsteps at the gate.
-    if(this.score<=0&&!this.quiet&&!this.answering){
+    if(this.score<=0&&!this.inService&&!this.quiet&&!this.answering){
       const mix=this.voice?.32:1
       const tunes=[[0,7,12,7,3,7,10,7],[0,5,7,12,10,7,3,5],[0,0,2,3,2,0,-2,0],[0,1,0,7,3,1,7,10],[0,7,14,12,10,7,5,3]]
       const f=146.83*Math.pow(2,tunes[this.stage][this.step%8]/12)

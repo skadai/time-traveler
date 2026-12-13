@@ -223,3 +223,24 @@ body.ending #leaf{padding:18px 22px;background:#121a2bec}
 #leaf .route i{color:#91452b}
 #danger{white-space:nowrap}
 @media(max-width:360px){#danger{font-size:12px;padding:6px 9px}}
+
+/* The listening panel keeps every track and its translated line in one place. */
+.reel{margin:15px 0 12px;border-top:1px solid #a5744566;text-align:left}
+#leaf .recording{display:flex;align-items:center;gap:14px;width:100%;text-align:left;justify-content:flex-start;padding:12px 9px;border:0;border-radius:0;background:none;border-bottom:1px solid #a5744566}
+#leaf .recording[aria-pressed=true]{background:#aa5f3020}
+.disc{flex:none;display:grid;place-items:center;width:33px;aspect-ratio:1;border-radius:50%;color:#fff1cd;background:var(--wax);box-shadow:inset 0 0 0 2px #994832,inset 0 0 0 3px #e8b673}
+.disc:before{content:'';width:0;height:0;border:5px solid transparent;border-left:8px solid;margin-left:7px}
+.recording[aria-pressed=true] .disc:before{width:9px;height:9px;border:0;background:currentColor;margin:0}
+.take{line-height:1.4;letter-spacing:.025em;font-size:17px}
+.take small{font-size:12px;margin-left:6px}
+.take>span{display:block;font-size:14px;margin-top:3px;color:var(--sepia);letter-spacing:0}
+#listen-status{display:block;font-size:13px}
+@media(max-width:460px),(max-height:620px){
+ .reel{margin:9px 0}
+ #leaf .recording{gap:9px;padding:9px 3px}
+ .take{font-size:15px}.take>span{font-size:13px}
+}
+@media(max-height:445px) and (min-width:620px){
+ .reel{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+ .take>span{font-size:12px}.disc{width:28px}
+}
