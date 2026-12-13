@@ -181,6 +181,40 @@ function play(r){
  else if(id==='catch'){if(r.cue>.74)r.resolve('catch')}
  else r.resolve('skip')
 }
+// Ride the first three bumps in the default story mode. An automatic
+// downshift at 850 m is not a trick. The rider still earns the climb.
+const streak=new Adventure()
+Object.assign(streak,controls(0,-40))
+const rideUntil=m=>{
+ while(streak.m<m&&!streak.ending)streak.advance(.05)
+ assert(!streak.ending)
+}
+for(const [i,marker] of [180,520,1010].entries()){
+ rideUntil(marker-7)
+ assert.equal(streak.combo,i)
+ if(i===2)assert.equal(streak.gear,2)
+ streak.hop()
+ rideUntil(marker+1)
+ assert.equal(streak.combo,i+1)
+}
+rideUntil(1026)
+assert.equal(streak.combo,3)
+assert(Math.abs(streak.speed-(17.65-1.6)*1.15*1.1)<.01)
+rideUntil(1032)
+assert.equal(streak.combo,4)
+assert.equal(streak.best,4)
+assert.equal(streak.gear,5)
+Object.assign(streak,controls(0,40))
+streak.advance(.55)
+assert(streak.hard);assert.equal(streak.combo,0);assert.equal(streak.best,4)
+for(const automatic of [false,true]){
+ const r=Object.assign(new Adventure(),{automatic,m:175,speed:18,drive:1})
+ r.hop();r.advance(.5)
+ assert.equal(r.combo,1);assert.equal(r.happy,73)
+ r.automatic=!automatic;r.advance(.5)
+ assert.equal(r.combo,1)
+ r.seam();assert.equal(r.combo,0);assert.equal(r.best,1)
+}
 const stopLight=Object.assign(new Adventure(),{m:3809,speed:18,drive:1})
 stopLight.advance(.12);assert.equal(stopLight.task,'signal')
 Object.assign(stopLight,controls(0,28));stopLight.advance(2)
@@ -188,6 +222,7 @@ assert.equal(stopLight.task,'sing');assert.equal(stopLight.speed,0);assert(!stop
 const caring=run(new Adventure(),true,play)
 console.log('Story:',[...chosen].join(' '),caring.stickers,caring.memory,caring.photos,caring.elapsed)
 assert.equal(caring.ending,1)
+assert(caring.automatic&&caring.best>=3,"Story mode should earn a riding combo without manual shifting")
 assert(caring.thanks&&caring.flags.has('dry')&&caring.photos.includes('wheel')&&caring.photos.includes('climb'))
 const asleep=run(new Adventure(),true,r=>{
  if(!r.task)return

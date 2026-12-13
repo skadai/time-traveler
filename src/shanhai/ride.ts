@@ -77,7 +77,8 @@ export class Ride {
  wait(t:number){this.hold=Math.max(this.hold,t);this.speed=0;this.steady=0}
  breakCombo(){this.combo=this.steady=0}
  trick(zh:string,en:string){
-   if(!this.automatic){this.combo++;this.best=Math.max(this.best,this.combo)}
+   // Only shift() requires manual gears. Riding skills count in either mode.
+   this.combo++;this.best=Math.max(this.best,this.combo)
    this.shining=this.time+.75;this.tip(zh,en,1.85);this.sound('bonus')
  }
  shift(change:number){
