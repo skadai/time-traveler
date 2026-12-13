@@ -154,7 +154,7 @@ function makeCitizen(scene:T.Scene,make:Studio,index:number){
  const shadow=oval(p,0x4d6170,0,.018,0,.39,.012,scooter?.78:.28)
  return (r:Adventure,t:number)=>{
    const item=r.park.people[index],m=item.at,d=m-r.m
-   p.visible=d<210&&d> -26
+   p.visible=(d<210&&d> -26)||r.park.target===index
    if(!p.visible)return
    const hit=item.hit<0?-1:r.time-item.hit,react=hit<0?0:Math.sin(Math.PI*clamp(hit/1.4))
    p.position.set(bend(m)+item.x,height(m),-m/SCALE)
@@ -239,9 +239,11 @@ export function parkView(scene:T.Scene,make:Studio){
      o.rotation.z=phi+1.57
    })
    const k=smooth(age/.52)*smooth((2.18-age)/.6)
-   // The close-up shows the landing without changing the rider's position.
-   const dir=tx>0?-1:1
-   eye.lerp(V(tx+dir*1.76,ty+1.53,tz+(portrait?4.05:4.23)),k)
+   // Arc over both bicycles and film from the target's side of the lane.
+   // A late swoop can meet an oncoming scooter directly beside the rider.
+   const offset=a.kind==='scooter'?-.52:1.12
+   eye.lerp(V(tx+offset,ty+3.03,tz+(portrait?4.05:4.23)),k)
+   eye.y+=1.26*Math.sin(Math.PI*k)
    aim.lerp(V(tx,ty+1.59,tz),k)
  }
 }
