@@ -1,3 +1,4 @@
+import {playground,riverside} from './parks'
 import * as T from 'three'
 import {Adventure} from './story'
 import {clamp,SCALE,height,bend,GONDOLA_OFFSET} from './ride'
@@ -25,6 +26,7 @@ function place(o:T.Object3D,m:number,x:number,y=0,turn=0){
  o.position.set(x+bend(m),height(m)+y,-m/SCALE);o.rotation.y=turn;return o
 }
 export function coast(scene:T.Scene,make:Studio){
+ const play=playground(scene,make),river=riverside(scene,make)
  const verge=group(scene)
  // Three shared geometry pairs. Pooled plants only swap the buffer at the distance boundary.
  const source=new T.Group()
@@ -46,10 +48,14 @@ export function coast(scene:T.Scene,make:Studio){
    place(o,m,-2.87,1.7,.29)
    const pole=make(landmarks,'Post');place(pole,m,-2.87,0)
  }
+ place(board(landmarks,'儿童乐园','#c64428',3.44,1.58),2820,7.89,2.66,-.67)
+ place(make(landmarks,'Post',1.25),2820,7.89)
+ place(board(landmarks,'西乡河口','#147d83',2.86,1.32),1581,-3.04,1.87,.41)
+ place(make(landmarks,'Post'),1581,-3.04)
  const court=make(landmarks,'Climb')
  place(court,2915,9,.04,-1.42)
  for(const [type,m,x,rot] of [
-   ['Slide',2790,-5,1.18],['Slide',2960,-5,1.12],['Slide',slideSite.m,slideSite.x,slideSite.yaw],['Slide',5860,6,.63],
+   ['Slide',slideSite.m,slideSite.x,slideSite.yaw],['Slide',5860,6,.63],
    ['Ping',3200,3.76,-1],['Ping',3162,4.8,-1],['Hoop',2650,8,-1],['Hoop',2740,8,2],
    ['Lounge',4940,4.6,1.3],['Lounge',4960,4.64,1.26],['Lounge',4980,4.76,1.2],
    ['Sails',5620,8,-1.4],['Sails',5850,15,1.6]
@@ -87,7 +93,7 @@ export function coast(scene:T.Scene,make:Studio){
  lit(glow,0xffffff,true);lit(rotor,0xf1e3cc,true);lit(base,0xeddfcc,true)
  for(const cabin of cabins)lit(cabin,0xffffff,true)
  const back=group(scene)
- const track=[['person',3167,2.86],['person',3196,3.23],['person',4200,3.3],['person',5190,2.57],['person',5192,3.1],['person',2070,-1.94]] as const
+ const track=[['person',3167,2.86],['person',3196,3.23],['person',4200,3.3],['person',5182,8.41],['person',5197,8.36],['person',2070,-1.94]] as const
  const cast=track.map(([,m,x],i)=>{
    const a=person(back,make,i===2)
    place(a.root,m,x,0,i%2?Math.PI*.64:Math.PI*1.22)
@@ -97,6 +103,7 @@ export function coast(scene:T.Scene,make:Studio){
    return a
  })
  // The couple stand beside the bicycle for a souvenir, away from moving riders.
+ place(make(back,'Bower'),5191,8.99,.02,-1.03)
  const wedding=group(back),bride=person(wedding,make),groom=person(wedding,make)
  for(const a of [bride,groom]){
    const bridal=a===bride
@@ -163,6 +170,7 @@ export function coast(scene:T.Scene,make:Studio){
  }
  return (r:Adventure,t:number,endingTime:number,opening:boolean,photo:string)=>{
    const m=r.sliding?slideSite.m:r.m
+   play(m,t);river(m,t)
    climb.visible=photo==='climb'||r.task==='climb'
    if(climb.visible)onWall(r,photo==='climb'?5:r.request?.step??0)
    const family=!!r.ending&&r.ending<3&&(photo==='wheel'||!r.entering(endingTime))
@@ -171,7 +179,7 @@ export function coast(scene:T.Scene,make:Studio){
    if(photo==='photo'){
      wedding.position.set(bend(m)+r.x-.93,height(m),-m/SCALE-.64)
      wedding.rotation.y=Math.PI-.58
-   }else place(wedding,5191,1.63,.014,-.61)
+   }else place(wedding,5191,8.12,.014,-1.03)
    wedding.visible=photo==='photo'||Math.abs(m-5191)<184
    nap.root.visible=Math.abs(m-4920)<147
    const index=Math.floor(m/SCALE/9)-2
@@ -193,7 +201,7 @@ export function coast(scene:T.Scene,make:Studio){
      // Keep a window onto the water by the flight path.
      if(d>659&&d<846)palm.visible=false
      place(b,d,8.14,0,Math.PI);b.scale.z=1.54;b.rotation.z=.048*Math.sin(2*t+n)
-     if(Math.abs(d-2915)<15)b.visible=false
+     if(d>2790&&d<2940||d>5155&&d<5240)b.visible=tree.visible=false
      place(tree,d,10.69+n%4,0,n);tree.scale.setScalar(.76+(n%5)*.11)
      place(palm,d,-5.27,0,n);palm.scale.setScalar(1.06+.24*Math.sin(n))
      if(open&&n%4===0&&d>5500){palm.visible=true;place(palm,d,7.95)}
@@ -207,7 +215,7 @@ export function coast(scene:T.Scene,make:Studio){
    plane.position.set(34-11*flight,13.4-.14*flight,-m/SCALE-43+flight*.87)
    plane.rotation.set(.09,1.67,-.13)
    for(const [i,boat] of sails.entries()){
-     boat.visible=!family
+     boat.visible=!family&&(m<1380||m>1680)
      boat.position.set(-27-i*17,height(m)-1.23+Math.sin(t*.7)*.062,-m/SCALE-49-15*Math.cos(t*.09+i*4))
      boat.rotation.set(.02,1.1+i,.044*Math.sin(t*1.3+i))
    }

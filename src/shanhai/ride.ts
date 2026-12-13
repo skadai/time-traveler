@@ -47,7 +47,7 @@ export const penalties:Record<string,[string,string]>={
 export type Request={id:string,left:number,step:number,started:number,choice:string,score:number}
 export class Ride {
  climbClean=false; perfectAscent=false
- visitors=traffic.map(a=>({...a,at:a.m,met:false,walked:0}))
+ visitors=traffic.map(a=>({...a,at:a.m,met:false,walked:0,impact:-10,deflect:0}))
  m=0; x=0; vx=0; speed=0; gear=5; stamina=100; happy=70; civility=80
  elapsed=0; time=0; hold=0; ending=0; automatic=true; auto=false; stopped=false
  cadence=0; steady=0; drive=0; pedalPhase=0; wheel=0
@@ -63,6 +63,9 @@ export class Ride {
  message=['','']; messageUntil=0; shining=0; side=0; brake=false; brakeForce=1
  sound=(s:string)=>{}; say=(s:string)=>{}
  random=()=>Math.random()
+ visitorX(a:Ride['visitors'][number]){
+   return a.x+a.deflect*(1-(1-clamp((this.time-a.impact)/.31))**3)
+ }
  get lean(){return -.078*this.vx*clamp(this.speed/8)}
  get shake(){
    const t=clamp(this.time-this.wobble)
@@ -256,10 +259,23 @@ export class Ride {
    for(const b of bumps)if(b>old&&this.m>=b&&!walking)this.seam()
    for(const a of this.visitors){
      if(a.m-this.m>100||a.at<old-12)continue
+     if(a.type==='runner'&&a.met){
+       // Plant a foot, recoil and sidestep before the front hub reaches the runner.
+       const t=this.time-a.impact
+       a.at=a.m+(.36*(1-(1-clamp(t/.27))**2)-a.walked)*SCALE
+       if(t>1.1)a.walked+=dt*1.18
+       continue
+     }
      const v=a.type==='runner'?2.8:a.type==='bike'?3.82:a.type==='person'?1.05:a.type==='dog'?1.27:0
      const prev=a.at
      a.walked+=dt*v; a.at-=dt*v*SCALE
-     if(!a.met&&prev>=old-.45*SCALE&&a.at<=this.m+.58*SCALE&&Math.abs(this.x-a.x)<(a.type==='puddle'?.72:.58)){
+     const runner=a.type==='runner'
+     if(!a.met&&prev>=old-.45*SCALE&&a.at<=this.m+(runner?1.17:.58)*SCALE&&Math.abs(this.x-a.x)<(a.type==='puddle'?.72:.58)){
+       if(runner){
+         a.impact=this.time
+         const side=Math.abs(a.x-this.x)<.06?(this.vx<=0?1:-1):Math.sign(a.x-this.x)
+         a.deflect=side*1.19
+       }
        a.met=true;this.contact(a.type)
        if(this.ending)return
      }

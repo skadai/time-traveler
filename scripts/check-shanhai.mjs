@@ -90,6 +90,20 @@ for(const a of traffic.filter(v=>v.type==='runner')){
  assert.deepEqual(contact.penalties,['runner']);assert.equal(contact.civility,68)
  assert(contact.m>a.m&&contact.speed>12&&Math.abs(contact.elapsed-10)<.001)
 }
+// Runner plants a foot and clears the wheel, including at top speed.
+for(const speed of [7,18,30])for(const offset of [-.48,0,.48]){
+ const r=Object.assign(new Ride(),{m:228,x:3.18+offset,speed,drive:1})
+ const runner=r.visitors.find(v=>v.type==='runner')
+ let beside=0
+ for(let frame=0;frame<215;frame++){
+   r.advance(1/60)
+   if(Math.abs(runner.at-r.m)/3.3<.86){
+     beside++
+     assert(Math.abs(r.visitorX(runner)-r.x)>.61,'runner clips frame at '+speed)
+   }
+ }
+ assert(beside>0&&Math.abs(runner.deflect)>1&&r.penalties.join()==='runner')
+}
 for(let i=0;i<50;i++){
  const r=ride();r.combo=4;const living=i%5<3
  r.contact(['person','bike','dog','pier','rail'][i%5])
@@ -294,7 +308,7 @@ const raw=gunzipSync(readFileSync('src/shanhai/ride.glb.gz'))
 assert.equal(raw.toString('ascii',0,4),'glTF')
 const glb=JSON.parse(raw.toString('utf8',20,20+raw.readUInt32LE(12)))
 const names=new Set(glb.nodes.map(x=>x.name))
-const parts='Frame Steering Wheel Crank Pedal Arm ArmKid Skin Shorts Shin Hand Oil Bite Shoe Sock Dino Paw Ball Corgi Span Rail Bump Hedge Banyan Palm Post Climb Slide Ping Hoop Lounge Sails Cone Barrier Signal Lens Plane Boat Egret Feather Marina Pier Truss Lights Cabin Gondola Dress Veil Fringe Bouquet Bench PalmFar BanyanFar HedgeFar Sleeping'.split(' ')
+const parts='Frame Steering Bower Islet RiverArch Swings SwingSeat Rainbow PlaySurface Wheel Crank Pedal Arm ArmKid Skin Shorts Shin Hand Oil Bite Shoe Sock Dino Paw Ball Corgi Span Rail Bump Hedge Banyan Palm Post Climb Slide Ping Hoop Lounge Sails Cone Barrier Signal Lens Plane Boat Egret Feather Marina Pier Truss Lights Cabin Gondola Dress Veil Fringe Bouquet Bench PalmFar BanyanFar HedgeFar Sleeping'.split(' ')
 for(const size of ['Little','Big'])for(const part of ['Body','Head','Cap','Vents'])parts.push(size+part)
 for(const n of parts){
  assert(names.has(n),'Missing model '+n)

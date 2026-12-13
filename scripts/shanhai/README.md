@@ -44,3 +44,10 @@ shore.ts 在运行时画出 360° 前海天际线，太阳、倒影、夜色和�
 | chain.mp3 | 自行车链条，3.5–7.77 | [Rudmer_Rotteveel · Bicycle Pedalling Rolling Braking_01](https://freesound.org/people/Rudmer_Rotteveel/sounds/719482/) |
 
 在 `?play` 下操作一次，`window.__shanhai.score.status.recordings` 应变为 7。飞机和声像共享飞行时间，指认飞机不会重播。西乡河保持顺风加挡，4.47–4.94 km 的海风增强。路边录音随距离淡入淡出，风声和链条声跟随速度与踏频。
+
+## 路边场景复测
+
+- `?play&km=0.216`，在跑道横坐标 3.18 处直骑。交会时跑者先蹬地侧移，错身后开始走路。以 7、18、30 km/h 起始速度，各测试三种相对横向位置，见 `scripts/check-shanhai.mjs`。
+- `?play&km=1.515`，左侧能看到西乡河口、拱桥、浅滩和流动的水面。桥和对岸小岛由 `bay.py` 制作。河面和桥影由 `parks.ts` 绘制。
+- `?play&km=2.802`，右侧有滑梯、彩色攀爬架、双人秋千和四个孩子。两副秋千从横梁铰点摆动，孩子的手拉着绳，另外两个孩子沿场边追球。
+- `?play&km=5.165`，新人和同伴在步道外的花拱门旁。骑行镜头向右看，合影使用单独取景。两者都要复测。

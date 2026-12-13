@@ -105,6 +105,18 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
        V(s*.205,1.16-.13*reach,-.24-.24*reach),true,false,false)
    }
  }
+ function stumble(t:number,side:number){
+   // Local X points opposite to the road axis on an oncoming runner.
+   const recoil=Math.sin(Math.PI*clamp(t/.61)),plant=clamp(t/.32)
+   const hip=V(0,.89-.14*recoil,.04*recoil)
+   torso.rotation.z=.31*side*recoil
+   posture(hip,-.12+.23*recoil,-.52*side,.19*recoil)
+   for(const {s,pose} of legs){
+     const lead=s===-side,step=lead?plant:clamp((t-.16)/.41)
+     const foot=V(s*(.15+.14*recoil),.03+.14*Math.sin(Math.PI*step),s*.115)
+     pose(hip,foot,V(s*(.28+.4*recoil),.81+.71*recoil,-.17-.12*recoil),true,false,false)
+   }
+ }
  function walk(a:number){
    const hip=V(0,k*.91+.018*Math.abs(Math.cos(a)),0)
    posture(hip,-.08,.1*Math.sin(a),0)
@@ -114,7 +126,7 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
        V(s*.24,.746,-q*.225).multiplyScalar(k),true,false,false)
    }
  }
- return {root,head,cap,torso,legs,posture,walk,run,marks,eyes}
+ return {root,head,cap,torso,legs,posture,walk,run,stumble,marks,eyes}
 }
 export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
  const root=group(parent),frame=group(root)

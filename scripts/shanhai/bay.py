@@ -227,3 +227,90 @@ for s in [-1,1]:
     rod(blue,(s*.22,0,-.39),(s*.22,.25,.55),.027)
     rod(blue,(s*.22,0,.39),(s*.22,.25,-.55),.027)
 finish('Bench')
+
+# Xixiang footbridge. Bowed deck between stone abutments, twin arches and stays.
+def deck(i):
+    return (-.98*i,.25+1.53*sin(pi*i/30))
+for i in range(30):
+    x,y=deck(i)
+    xx,yy=deck(i+1)
+    for s in [-1,1]:
+        z=1.43*s
+        rod(coral,(x,y,z),(xx,yy,z),.183,8)
+        rod(ivory,(x,y+.98,z),(xx,yy+.98,z),.062)
+        rod(blue,(x,y+.34,z),(xx,yy+.34,z),.044)
+        rod(blue,(x,y,z),(x,y+.98,z),.049)
+    panel(0xe6b383,(x+xx)/2,(y+yy)/2,0,1.035,.14,2.86,.018)
+for s in [-1,1]:
+    z=s*1.44
+    def arch(i):
+        return (-.98*i,.16+6.24*sin(pi*i/30)**.82,z)
+    sweep(coral,[arch(i) for i in range(31)],.187,9)
+    for i in range(2,29,2):
+        x,y=deck(i)
+        rod(ivory,(x,y,z),arch(i),.052)
+for i in [0,6,24,30]:
+    x,y=deck(i)
+    panel(0xa79478,x,y/2-1.4,0,1.38,2.8+y,3.22,.12)
+    panel(0x535672,x,y-.34,0,1.78,.47,3.62,.1)
+for x in [-.65,-29.5]:
+    oval(0x47857b,x,-1.1,0,2.49,.96,4.5,8)
+    for j in range(15):
+        z=rand(-3.24,3.24)
+        dx=x+rand(-1.7,1.7)
+        oval(rng.choice([0xb8a68a,0x96867d,0x698377]),dx,-.75,z,.55,rand(.25,.94),.69,6)
+        blade(0x84b44d,[(dx+.08*i,-.43+i*.34,z+.12*i) for i in range(5)],.09)
+finish('RiverArch')
+
+# Two independent pendulums share a beam. The hinge is at y = 3.5.
+for s in [-1,1]:
+    for d in [-1,1]:
+        rod(coral,(s*2.24,0,d*1.43),(s*2.24,3.5,0),.095)
+        rod(gold,(s*2.24,.74,d*1.15),(s*2.24,.74,0),.056)
+    oval(gold,s*2.24,3.5,0,.18,.18,.18)
+rod(blue,(-2.46,3.5,0),(2.46,3.5,0),.126)
+for j in range(8):
+    x=-2+j*.55
+    panel([0xec5136,0xffc334,0x37cecd,ivory][j%4],x,3.81,0,.56,.14,1.65,.056)
+finish('Swings')
+for s in [-1,1]:
+    rod(0xffd682,(s*.245,0,0),(s*.245,-2.78,0),.026)
+    oval(coral,s*.245,-.074,0,.057,.119,.059)
+panel(blue,0,-2.78,0,.63,.091,.43,.03)
+finish('SwingSeat')
+# Curved climbing ladder with coloured rungs.
+for s in [-1,1]:
+    sweep(0xe45437,[(2.24*cos(i*pi/18),2.24*sin(i*pi/18),s*.78) for i in range(19)],.091)
+for i in range(17):
+    a=(i+1)*pi/18
+    rod([gold,0x50c1c3,ivory,violet][i%4],(2.24*cos(a),2.24*sin(a),-.78),(2.24*cos(a),2.24*sin(a),.78),.061)
+finish('Rainbow')
+# Poured play surface with inset hopscotch discs and a scalloped perimeter.
+panel(0x32968f,0,.005,0,8.6,.076,29.3,.03)
+for j in range(5):
+    x=.36*(-1)**j
+    z=(j-2)*5.6
+    cut([0xf3bc61,0xea7c54,0x82d1c4,0xffb34f,0xe27069][j],[(.044,3.78,2.68,x,z),(.052,3.78,2.68,x,z)],18)
+for j in range(18):
+    x=-3.4+.24*sin(j)
+    z=-12+.95*j
+    cut(ivory,[(.054,.31,.31,x,z),(.062,.285,.285,x,z)],10)
+finish('PlaySurface')
+
+# A low planted breakwater forms the opposite bank of the inlet.
+cut(0x658283,[(-2,13,6,0,0),(-.15,12,5,0,0),(.16,11.4,4.8,0,0)],20,.8)
+cut(0x8aa952,[(.13,11.4,4.8,0,0),(.26,11.2,4.5,0,0)],20,.8)
+for j in range(22):
+    x=rand(-10,10)
+    z=4.5*sqrt(1-x*x/125)
+    oval(rng.choice([0x6c7066,0xc49c78,0x608980]),x,-.39,z,1.1,rand(.57,.91),.89,6)
+finish('Islet')
+# Flower bower set back from the entire footpath.
+arch=[(-1.56,0,0)]+[(1.56*cos(i*pi/24),1.68+1.56*sin(i*pi/24),0) for i in range(24,-1,-1)]+[(1.56,0,0)]
+sweep(ivory,arch,.071)
+for i,(x,y,z) in enumerate(arch):
+    for j in range(3):
+        a=i*1.26+j*1.91
+        oval(0x3b8664,x+.15*cos(a),y+.14*sin(a),.05,.13,.17,.13,5)
+        oval([0xffad7e,0xfff1c1,0xe65357][j],x+.14*cos(a),y+.14*sin(a),.163,.115,.102,.103,6)
+finish('Bower')

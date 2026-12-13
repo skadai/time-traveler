@@ -141,15 +141,20 @@ export async function world(canvas:HTMLCanvasElement){
    }
    bars.forEach((o,i)=>o.visible=Math.abs(m-bumps[i])<425)
    for(const [idx,{a,o,pedestrian,cyclist,paws}] of visitors.entries()){
-     const {at,walked}=r.visitors[idx]
-     o.visible=at>m-4&&at<m+280
+     const v=r.visitors[idx],{at,walked}=v
+     o.visible=at>m-(v.deflect?24:4)&&at<m+280
      if(!o.visible)continue
-     follow(o,at,a.x);o.rotation.y+=Math.PI
+     follow(o,at,r.visitorX(v));o.rotation.y+=Math.PI
      paws.forEach((paw,i)=>{
        paw.position.set(i%2?.07:-.07,.192,i<2?.157:-.098)
        paw.rotation.x=.59*Math.sin(walked*11+(i===0||i===3?Math.PI:0))
      })
-     if(a.type==='runner')pedestrian!.run(walked*3.49)
+     if(v.deflect){
+       const lapse=r.time-v.impact,dir=Math.sign(v.deflect)
+       o.rotation.y+=dir*clamp(lapse/.25)*clamp((1.25-lapse)/.47)*1.12
+       if(lapse<1.1)pedestrian!.stumble(lapse,dir)
+       else pedestrian!.walk((lapse-1.1)*6.18)
+     }else if(a.type==='runner')pedestrian!.run(walked*3.49)
      else pedestrian?.walk(walked*5.24)
      cyclist?.pose(r,walked*1.34,-walked/.343)
      if(a.type==='ball')o.position.y=height(a.m)+.122+.21*Math.abs(Math.sin(t*6))
@@ -230,6 +235,7 @@ export async function world(canvas:HTMLCanvasElement){
    const onboard=riding&&view===3&&!r.walking
    const motion=riding?clamp(r.speed/24):0
    const surge=riding?r.surge:0
+   let widen=0
    hero.adult.head.visible=!onboard
    if(onboard){
      // Sight along the right grip. Keep the horizon stable while the frame leans.
@@ -243,11 +249,27 @@ export async function world(canvas:HTMLCanvasElement){
      eye.z+=.27*motion+.13*surge
      eye.y-=.19*motion
      aim.x+=.095*r.vx
+     // Ease the follow camera toward the source without moving the bike.
+     const glance=(a:number,b:number,ramp:number)=>{
+       const u=clamp(Math.min(m-a,b-m)/ramp)
+       return u*u*(3-2*u)
+     }
+     const river=glance(1410,1640,89)
+     eye.lerp(V(x+2.14,h+3.05,-m/SCALE+4.97),river)
+     aim.lerp(V(x-(portrait?2.14:2.32),h+1.16,-m/SCALE-2.71),river)
+     const park=glance(2710,2978,87),wedding=glance(5060,5280,81)
+     const right=Math.max(park,wedding)
+     if(right>0){
+       const offset=Math.max(-1.94,x-1.79)
+       eye.lerp(V(offset,h+2.37,-m/SCALE+(portrait?5.91:4.91)),right)
+       aim.lerp(V(x+1.83,h+1.19,-m/SCALE-(portrait?1.60:2.39)),right)
+       if(portrait)widen=11*right
+     }
      const watch=clamp((r.flight-2)/3)*clamp((9.5-r.flight)/2.3)
      aim.x-=(portrait?1.65:.65)*watch
      aim.y+=.72*watch
    }
-   const fov=(onboard?(portrait?96:78):baseFov)+7*motion+1.7*surge
+   const fov=(onboard?(portrait?96:78):baseFov)+widen+7*motion+1.7*surge
    if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix()}
    camera.position.copy(eye);camera.lookAt(aim)
    if(riding)camera.rotateZ((onboard?r.lean*.37:0)+.037*r.shake)
