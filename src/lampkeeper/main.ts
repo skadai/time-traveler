@@ -246,9 +246,9 @@ function hud(dt:number){
  if(r.stage===1&&!reverse&&r.d>45&&r.d<59&&!r.kitten&&!r.family&&!a)mission=t('Kitten on starboard at 54 m','54 米 · 右舷有猫叫声')
  if(r.stage===3)mission+=r.water?'  '+Math.round(r.load*100)+'%':'  '+r.cups+'/3'
  if(r.stage===3&&r.water&&r.route)mission+=t(' · Walk',' · 慢走')
- if(r.stage===3&&r.water&&r.speed>3)mission=t('Ease the stick · spilling ','松一点摇杆 · 水在洒 ')+Math.round(r.load*100)+'%'
+ if(r.stage===3&&r.water&&r.speed>3)mission=touch?t('Ease the stick · spilling ','松一点摇杆 · 水在洒 ')+Math.round(r.load*100)+'%':t('Release Shift · spilling ','松开 Shift · 水在洒 ')+Math.round(r.load*100)+'%'
  if(r.closeToGate)mission=t('Through ','过门 ')+r.arrivals+'/3　'+(a?t('Act · Latch','互动 · 落闩'):t('← Wait by the gate','← 去门旁等候'))
- if(r.stage===4&&!r.decided&&r.d<52)mission=t('Hold Cover and skirt the moving pools','按住遮灯，绕开地上的光斑')+(touch?'':' · C')
+ if(r.stage===4&&!r.decided&&r.d<52)mission=t('Cover · wait at the edge for darkness','按住遮灯，贴墙等光斑移开再走')+(touch?'':' · C')
  if(edge)mission=touch?t('Jump aboard','跳上船'):t('Jump aboard · Space','跳上船 · 空格')
  if(dock&&!r.air){
    const dir=reverse?-1:1,to=deck(onBoat+dir,r.clock+.89),delta=dir*(to[2]-r.x)
@@ -325,8 +325,8 @@ function cameraRig(dt:number){
   }
  }else if(mode==='outro'&&r.outcome!=='late'){
    const z=-r.d-city.sail
-   camera.position.set(r.x+.57+Math.sin(elapsed*.32)*.36,13.46+elapsed*.053,z-(wide?3.41:3.64)-Math.min(1,elapsed*.16))
-   camAim.set(0,wide?12.94:12.48,z+.5)
+   camera.position.set(r.x+.57+Math.sin(elapsed*.32)*.36,13.46+elapsed*.053,z-(wide?4.25:4.66)-Math.min(1,elapsed*.16))
+   camAim.set(0,wide?12.81:12.42,z+.5)
  }else{
    const d=r.d,y=12+r.h
    const towerDistance=Math.min(...[28,78,128].map(v=>Math.abs(d-v-1.85)))

@@ -91,7 +91,7 @@ function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue
       for(let j=-1;j<2;j++)b.rod(side,0,j*length*.38,side*.65,7,0,.025,ink)
       for(const f of [-1,1]){
         const end=length*.5*f
-        b.rod(side,0,end,side*.34,.62,end+f*1.05,.16,0x73413c)
+        b.rod(side,0,end,side*.34,.62,end+f*.34,.16,0x73413c)
       }
     }
   }
@@ -110,6 +110,18 @@ function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue
   }else{
     for(let i=-length*.42;i<length*.5;i+=7)for(const s of [-1,1]){
      const u=s*w*.47;b.col(u,1.04,i,.07,2.04,ink);b.lamp(u,2.05,i);star(boat,u,2.19,i,1.8)
+    }
+  }
+  if(sail)for(const f of [-1,1]){
+    const d=length*.5*f
+    // Taper both ends below the deck so ropes and rails meet the hull.
+    for(let j=0;j<6;j++){
+      const edge=1-j*.14
+      b.box(0,-.64+j*.033,d+f*(.038+.057*j),w*edge,1.12,.065,j%2?0x643a32:0x85462e)
+    }
+    b.box(0,-.38,d+f*.35,.29,1.45,.19,wood[0])
+    for(const side of [-1,1]){
+      b.rod(side*w*.17,.6,d+f*.36,0,.25,d+f*.35,.098,wood[1])
     }
   }
   for(const j of [-1,1])for(let i=-1;i<=1;i++)b.box(.48*i,.028,j*(length/2-.57),.24,.027,.24,0xffe097,pi/4,0,true)
@@ -385,13 +397,14 @@ export class City{
    district(w,new Paint(w.wall))
    const a=new Paint(this.back)
    for(let k=-25;k<=25;k++){
-     const x=k*7.5,d=242+28*rand()
+     const x=k*7.5,d=281+5*rand()
      roofs(a,x,d,6.8,5+rand()*13,7)
      if(k%4===0){
        a.col(x,9,d,5,22,0x9e7f7d);a.shape(cap,x,20,d,5.1,4.2,5.1,0x62506c)
        a.col(x,24,d,.17,4,brass)
      }
    }
+   a.box(0,-1.88,285,414,3.48,19,0x685351)
    a.finish()
    for(const [i,[l,r,x,width]] of boats.entries())this.hulls.push(ship(this.port,x,0,(l+r)/2,width,r-l,cloth[i%5],i>0&&i<6))
    this.water.push(sea(this.port),sea(this.street))
@@ -404,7 +417,22 @@ export class City{
    for(let j=-1;j<=1;j+=2){
     for(let i=0;i<22;i++){
      const x=(55+rand()*7)*j,d=9*i,h=7+rand()*11
-     roofs(distant,x,d,10,h,10)
+     roofs(distant,x,d,10,h,8.95)
+     for(let j=0;j<4;j++){
+       const u=j*(8.8+rand()*.97)-4,y=h+rand()*6
+       distant.box(x+Math.sign(x)*14*(j+1),y/2-1,d+u,8,y+1,8.1,choose(stones))
+       distant.shape(newRoof,x+Math.sign(x)*14*(j+1),y+.15,d+u,6.46,2.4,6.32,choose([red,0x91423c]))
+     }
+     distant.box(j*51,-1.36,d,16,2.45,9,0x8b6356)
+     distant.box(j*43.8,.014,d,.54,.37,9,0xe5ac78)
+     for(let k=0;k<4;k++)distant.col(j*42.69,.22,d+k*2.28,.19,3.16,ink)
+     if(i%3===1){
+       distant.box(j*39,-.22,d,9.26,.38,3.14,wood[0])
+       for(const s of [-1,1]){
+        distant.col(j*34.55,.18,d+1.39*s,.14,2.75,ink)
+        distant.lamp(j*34.55,1.54,d+1.39*s)
+       }
+     }
      distant.box(x,-2,d,24,3.1,16,ink)
     }
    }
@@ -465,9 +493,9 @@ export class City{
      shaft.col(0,2.92,.23,.053,.84,ink);shaft.lamp(0,2.45,.23)
      shaft.finish()
      const cone=place(beam,new T.Mesh(new T.CylinderGeometry(.085,1.22,2.52,28,1,true),new T.MeshBasicMaterial({color:0xffc856,transparent:true,opacity:.22,blending:T.AdditiveBlending,depthWrite:false})),0,1.3,0)
-     cone.scale.z=2.1;cone.userData.noOutline=true
+     cone.scale.z=1.54;cone.userData.noOutline=true
      const pool=place(beam,new T.Mesh(new T.CircleGeometry(1.22,40),new T.MeshBasicMaterial({color:0xffbd39,opacity:.54,transparent:true,depthWrite:false})),0,.047,0)
-     pool.scale.y=2.09;pool.rotation.x=-pi/2;pool.userData.noOutline=true
+     pool.scale.y=1.54;pool.rotation.x=-pi/2;pool.userData.noOutline=true
      star(beam,0,2.47,.23,3.7,0xffc051)
      this.crossingLight[k]=beam
      stands.rod(-4,4.76,d,4,4.76,d,.095,ink)
@@ -508,9 +536,18 @@ export class City{
    ship(this.street,0,0,160,7.5,18,red,false)
    this.endingBoat=ship(this.street,0,0,182,8.5,20,red,true)
    for(let i=0;i<6;i++)ship(this.street,(i%2?1:-1)*(14+rand()*17),-.4,156+i*12,5,15,choose(cloth),true)
+   const kindling=new Paint(this.street),tip=new T.ConeGeometry(.21,.8,6)
    for(const [d,x] of hazards){
+     for(let j=0;j<5;j++){
+       kindling.box(x,j*.068+.07,d+.14*j-.3,2.41,.13,.21,j%2?0x331e25:0x743125,Math.sin(j)*.33)
+       for(const side of [-1,1]){
+         const c=x+(.22+j*.137)*side
+         kindling.shape(tip,c,.58,d+.3*Math.sin(j),1,rand()+.55,1,0xffb842,.15,0,side*.23,true)
+       }
+     }
     for(let j=0;j<6;j++)this.fire.push(star(this.street,x+rand()*1.6-.8,.32+rand()*1.2,d+rand()-.5,2, j%2?0xff8034:0xff3b13,1))
    }
+   kindling.finish()
    for(let i=0;i<4;i++)lampLight(this.street,i%2?1:-1,2,90+i*16,28,17)
    for(const d of [19,36,49]){
     const g=place(this.street,new T.Group(),0,0,d)
@@ -551,8 +588,9 @@ export class City{
   setStage(r:Run){
    const n=r.stage,w=this.w
    this.stage=n
+   if(r.wall)w.npcs.forEach((npc,i)=>npc.position.set(people[n][i][0],12,-people[n][i][1]))
    this.port.visible=n===1;this.hall.visible=n===2;this.street.visible=n===4;w.wall.visible=r.wall
-   this.back.visible=!r.wall&&n!==2
+   this.back.visible=n===1
    for(const node of this.people)node.removeFromParent()
    this.people=[]
    this.extras.children.forEach(child=>{if(child instanceof T.InstancedMesh)child.dispose()})
@@ -645,7 +683,7 @@ export class City{
     node.pose(t+i,dt,progress<1?1.88:0,false,progress===1?.45:0)
    })
    this.rings.forEach((o,i)=>{o.visible=i<r.rings||(i===r.rings&&r.activity==='chant'&&r.good>0);o.children.forEach(c=>{if(c instanceof T.PointLight)c.intensity=i<r.rings?22+r.hymn*2.4:10+r.good*8})})
-   this.door.rotation.y=T.MathUtils.damp(this.door.rotation.y,r.bolted?0:-.63,6,dt)
+   this.door.rotation.y=T.MathUtils.damp(this.door.rotation.y,r.bolted?0:-.47,6,dt)
    this.signal.material.opacity=r.beacon?.94:.18
    this.crossingLight.forEach((u,i)=>{u.position.x=sweepX(i,r.clock)})
    this.shoreBirds.forEach((flock,i)=>{
@@ -660,7 +698,7 @@ export class City{
    })
    this.relief.forEach((o,i)=>o.visible=n===3&&i<r.cups)
    this.gust.forEach(g=>g.children.forEach((o,i)=>o.position.x=(i*.57+t*3.9)%7.6-3.8))
-   this.fire.forEach((o,i)=>o.scale.y=3.8+Math.sin(t*8+i*.8)*1.9)
+   this.fire.forEach((o,i)=>o.scale.y=2.98+Math.sin(t*8+i*.8)*1.29)
    this.smoke.forEach((o,i)=>{
      const y=(t*1.2+i*2.92)%55
      o.position.y=19+y;o.position.x=(i%2?1:-1)*(18+i%5*16)+y*.51+Math.sin(i+t*.56)*2
@@ -682,10 +720,10 @@ export class City{
    this.endingBoat.position.z=-182-this.sail-(!r.beacon&&n===4&&!r.outcome?9:0)
    const travel=end?this.sail:0
    this.friends.forEach((node,i)=>{
-     node.visible=n===4&&r.decided&&i<Math.min(5,Math.ceil(r.rescued.length/2))
+     node.visible=n===4&&r.decided&&(i!==1||r.family)&&i<Math.min(5,Math.ceil(r.rescued.length/2))
      if(!node.visible)return
-     const d=end?173.42+travel+(i>=2?1.31:0):Math.min(r.d-1.8-Math.floor(i/2)*1.42,168)
-     node.position.set((i%2?1:-1)*(end?[1.04,.82,2.31,2.17,3.36][i]:1.25+i*.13),0,-d)
+     const d=end?173.42+travel+(i>=2?(i===4?.1:1.31):0):Math.min(r.d-2.37-Math.floor(i/2)*1.61,168)
+     node.position.set((i%2?1:-1)*(end?[1.04,.82,2.22,2.05,3.23][i]:1.85+i*.095),0,-d)
      node.rotation.y=end?(i%2?.85:-.79):0
      const moving=!end&&r.speed>.24
      node.pose(t+i,dt,moving?r.speed:0,false,end?.41+.36*Math.sin(t*2.5+i):0,0,end?Math.sin(t+i)*.46:0)
@@ -701,7 +739,7 @@ export class City{
    if(r.chest){this.chest.position.set(r.x+Math.sin(r.yaw)*.255,12.8+r.h,-r.d+Math.cos(r.yaw)*.255-travel);this.chest.rotation.y=r.yaw;this.chest.scale.setScalar(.57)}
    else{this.chest.scale.setScalar(1);this.chest.rotation.y=0}
    this.waterPail.visible=r.water&&!face
-   this.waterPail.position.set(r.x-.46,12.27+r.h,-r.d-.1)
+
    const p=r.point,off=r.stage===0&&p.type==='lamp'?1.98:2.4
    this.pointer.visible=!r.outcome&&p.type!=="fork";this.pointer.position.set(p.x,12+off+.11*Math.sin(t*3),-p.d)
    const k=clamp(Math.abs(p.d-r.d)*.074,1,4)
@@ -709,7 +747,7 @@ export class City{
    this.amberLight.position.set(p.x,14,-p.d);this.amberLight.intensity=r.outcome?0:9+Math.sin(t*4)*.72
    for(const l of w.lamps){l.lit=!!(r.mask&1<<l.id);l.flame.visible=l.light.on=l.lit;l.light.intensity=l.lit?2.3:0;(l.halo.material as T.MeshBasicMaterial).opacity=l.lit?.82:0}
    w.irene.position.set(r.x,12+r.h,-r.d-travel);w.irene.rotation.y=r.yaw;w.irene.visible=!face
-   w.irene.pose(t,dt,r.speed,r.cloak||!!r.bruised,r.pose||r.activity?.87:0,r.air/.89,0,r.water||r.kitten)
+   w.irene.pose(t,dt,r.speed,r.cloak||!!r.bruised,r.pose||r.activity?.87:0,r.air/.89,0,r.water||n===1&&r.kitten||r.brace)
    this.bundle.visible=n===0&&r.repair<0&&(!r.brace||!face)
    this.bundle.position.set(1.7,12.94,-52);this.bundle.rotation.y=pi/2
    if(r.brace){w.irene.limbs[1].hand.getWorldPosition(this.bundle.position);this.bundle.rotation.y=r.yaw}

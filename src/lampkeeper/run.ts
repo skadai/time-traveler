@@ -19,7 +19,7 @@ export const wells=[[1.25,9],[-1.25,49],[1.2,96]]
 export const oil=[[[1.96,33.5],[1.96,96.5]],[[-1.7,9],[1.8,103]],[[2.3,9],[-2.4,51]],[[1.96,33.5],[1.96,96.5]],[[-2,6],[2.3,84],[-1.7,149]]]
 export const hazards=[[88,1.8],[103,-1.8],[118,.8],[133,-1.6],[142,1.6]]
 export const people=[[[ -1.55,16.2],[-1.55,50.6],[1.3,62.5],[-1.55,101.5],[.6,141],[1.24,67]],
- [[2,12],[1.7,113]],[[3,71],[-2,79],[4.4,20],[-4.4,45],[4.6,52],[-3.45,21],[3.3,28],[-2.5,30],[1.08,34],[-3.6,40],[4.92,38],[1.91,44],[-2.21,51],[2.13,59],[-3.92,65],[4.02,66]],[[ -1.55,16.2],[-1.55,50.6],[1.3,62.5],[-1.55,101.5],[.6,141],[1.24,67]],[[2.1,59],[-2.1,72],[2.3,156]]]
+ [[2,12],[1.7,113]],[[3,71],[-2,79],[4.4,20],[-4.4,45],[4.6,52],[-3.45,21],[3.3,28],[-2.5,30],[1.08,34],[-3.6,40],[4.92,38],[1.91,44],[-2.21,51],[2.13,59],[-3.92,65],[4.02,66]],[[ -1.55,21.2],[-1.55,50.6],[1.3,62.5],[-1.55,101.5],[.6,141],[1.24,67]],[[2.1,59],[-2.1,72],[2.3,156]]]
 export const furniture=[[1.9,6],[1.8,7.1],[1.8,15],[1.9,40],[1.7,52],[1.9,53.2],[-1.5,88],[1.9,99],[1.8,112],[1.9,141],[1.7,142.3],[1.9,20],[1.9,64],[1.9,117]]
 export const boats=[[-6,17,0,6],[19,32,-1,5],[34,48,1,5.5],[50,61,2,5],[63,78,-.4,6],[80,92,-1.8,5],[94,126,0,7],[126,151,0,6]]
 export function deck(i:number,t:number){
@@ -49,7 +49,7 @@ export class Run{
  hits=0; falls=0; bruised=0; hitCooldown=0; pose=0; warnings=0; faint=false; waveTime=11; near=0
  trial=false; outcome:''|'books'|'names'|'late'=''; cue:Cue|null=null; notices:string[]=[]; events:string[]=[]
  activity:Activity|null=null; choice:Decision|null=null; rhythm=0; round=0; good=0;
- pages=0;guided=0;route=0;load=0;spotted=0;wait=0;arrivals=0;brace=false;
+ pages=0;spilled=false;guided=0;route=0;load=0;spotted=0;wait=0;arrivals=0;brace=false;
  hazardX=0;hazardD=0;strikeX=0;strikeD=0
  drop=-1;side=0;lastSafe=[0,4];temp=0;lastJump=false;previous=false;passed=false
  constructor(stage:Stage=0){
@@ -59,9 +59,9 @@ export class Run{
  get number(){return this.stage+1}
  get speed(){return Math.hypot(this.vx,this.vz)}
  get impact(){return this.wall&&this.waveTime<3.2}
- get safe(){return tower(this.d)||this.cloak||Math.abs(this.x-this.hazardX)>1.13||Math.abs(this.d-this.hazardD)>4.6}
+ get safe(){return tower(this.d)||this.cloak||((this.x-this.hazardX)/1.13)**2+((this.d-this.hazardD)/4.6)**2>1}
  get pagesHeld(){return pages.filter((_,i)=>this.pages&1<<i).length}
- get scan(){return patrols.findIndex(d=>Math.abs(this.d-d)<2.55)}
+ get scan(){return patrols.findIndex(d=>Math.abs(this.d-d)<1.88)}
  get seen(){return this.scan>=0&&Math.abs(sweepX(this.scan,this.clock)-this.x)<1.22}
  get closeToGate(){return this.stage===4&&!this.decided&&this.d>54}
  get waterQuality(){return this.load>.48}
@@ -88,13 +88,13 @@ export class Run{
    const m=(x:number,d:number,name:string,en:string,type='use')=>({x,d,name,en,type})
    const end=m(0,lengths[this.stage],'走向下一段','Continue onward','exit')
    if(this.stage===0){
-    if(this.brace&&this.repair<0&&this.d>58)return m(1.24,67,'把支木交给修墙人','Bring timber to the mason','brace')
-    if(!this.brace&&this.repair<0&&this.d>39&&this.d<55)return m(1.7,52,'可选 · 取支木救修墙人','Optional · fetch timber','wood')
+    if(this.brace&&this.repair<0&&this.d>58&&this.d<74)return m(1.24,67,'把支木交给修墙人','Bring timber to the mason','brace')
+    if(!this.brace&&this.repair<0&&this.d>47&&this.d<55)return m(1.7,52,'可选 · 取支木救修墙人','Optional · fetch timber','wood')
     if(this.lit<4||this.lit<6&&this.d<96){
      const dark=lanterns.map((d,i)=>({i,d})).filter(p=>!(this.mask&1<<p.i))
      const i=dark.find(p=>p.d>=this.d-1.85)||dark.at(-1)!
      if(this.oil<9)return this.jar
-     return m(-1.92,i.d,this.lit<4?'靠近左侧哨灯':'可选 · 点齐六盏灯','Light the left beacon','lamp')
+     return m(-1.92,i.d,this.lit<4?'点亮左侧哨灯':'可选 · 点齐六盏灯','Light the left beacon','lamp')
     }
     if(!this.letter)return m(.6,141,'接过给船长的信','Take the letter')
    }
@@ -138,7 +138,7 @@ export class Run{
    if(this.stage===2&&this.rings&&!this.chosen){
     for(const [i,[x,d]] of pages.entries())if(!(this.pages&1<<i)&&this.distance(x,d)<1.66)return {x,d,name:'捡起书页',en:'Collect the leaf',type:'page'}
    }
-   if(this.stage===0)for(const [i,d] of lanterns.entries())if(!(this.mask&1<<i)&&this.distance(-1.92,d)<1.68)return {x:-1.92,d,type:'lamp',name:'点亮哨灯',en:'Light the beacon'}
+   if(this.stage===0&&this.oil>=9)for(const [i,d] of lanterns.entries())if(!(this.mask&1<<i)&&this.distance(-1.92,d)<1.68)return {x:-1.92,d,type:'lamp',name:'点亮哨灯',en:'Light the beacon'}
    if(this.stage===1&&!this.family){
     const [l,,x]=deck(3,this.clock)
     if(!this.kitten&&this.distance(x+1.55,l+4)<1.87)return {type:'cat',name:'抱起小猫',en:'Pick up kitten',x:x+1.55,d:l+4}
@@ -221,7 +221,7 @@ export class Run{
         if(this.route===1&&this.waterQuality)this.guided++
         this.cups++;this.route=0;this.water=false;this.events.push('pour')
         this.note('送达 '+this.cups+'/3　·　照料人家 '+this.guided,'Delivered '+this.cups+'/3　·　Households '+this.guided)
-      }else{this.water=true;this.load=1;this.events.push('pour');this.signal('water')}
+      }else{this.spilled=false;this.water=true;this.load=1;this.events.push('pour');this.signal('water')}
     }else{this.choice='help';this.signal('hurt')}
     break
    case 4:
@@ -293,6 +293,7 @@ export class Run{
     this.waveTime=this.stage===0?11:7+this.lit*.41+Math.max(0,this.repair)*.5
    }
   }
+  if(this.stage===1&&this.glass&&this.side<3&&this.d>=117){this.side=3;this.signal('glass')}
   if(this.stage===1&&this.d>6&&this.temp>3.6&&this.side===0){this.side++;this.signal('child')}
   if(this.stage===1&&this.d>13&&this.temp>7.1&&this.side===1){this.side++;if(this.d<92)this.signal('jump')}
   if(press&&!this.pose&&this.nearby){this.use(this.nearby);return}
@@ -388,7 +389,7 @@ export class Run{
    if(this.water){
     this.load=Math.max(0,this.load-dt*(this.air?.69:this.speed>3?.133:this.bruised?.46:0))
     if(!this.load){
-      this.water=false;this.route=0;this.note('水洒光了，返回水桶','Spilled it all. Return to the well.')
+      this.spilled=true;this.water=false;this.route=0;this.note('水洒光了，返回水桶','Spilled it all. Return to the well.')
     }
    }
    for(const [x,d] of wells)push(x,d,.66)
@@ -396,7 +397,10 @@ export class Run{
   }
   const w=range(this.stage,this.d);this.x=clamp(this.x,-w,w)
   if(this.stage===2&&!this.rings)this.d=Math.min(this.d,22)
-  if(this.stage===3&&this.cups<3&&!this.water)this.d=Math.min(this.d,wells[this.cups][1]+3.1)
+  if(this.stage===3&&this.cups<3&&!this.water&&this.d>wells[this.cups][1]+3.1&&!this.load&&this.bruised===0){
+    // Keep the first trip at the well. After a spill, let the player walk back.
+    if(!this.spilled)this.d=wells[this.cups][1]+3.1
+   }
   if(this.stage!==4&&this.d>=lengths[this.stage]-.05&&!this.air){
    if(this.point.type==='exit')this.next()
    else{this.d-=.42;if(i.z>0)this.note('还有事没做完，请看地图','Check the map before leaving')}
