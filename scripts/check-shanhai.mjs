@@ -83,6 +83,49 @@ for(const dir of [-1,1]){
  slow.side=0;slow.advance(.65)
  assert(Math.abs(slow.steer)<.001&&Math.abs(slow.lean)<.001)
 }
+// A continuous scrape counts once. Releasing the turn or steering back, even
+// after coasting to a complete stop, must get the family clear of the edge.
+for(const [dir,edge] of [[-1,-1.94],[1,7.19]])for(const hz of [10,60,120]){
+ const run=(r,t)=>{for(let n=0;n<Math.round(t*hz);n++)r.advance(1/hz)}
+ const drive=dir<0?'ArrowLeft':'KeyD',away=dir<0?'ArrowRight':'KeyA'
+ const near=()=>Object.assign(ride(41),{x:edge-dir*.24,speed:14},controls(0,0,'ArrowUp',drive))
+ const r=near()
+ let bumps=0
+ r.sound=id=>{if(id==='bump')bumps++}
+ run(r,2.2)
+ assert.equal(bumps,1,'only one slowdown per scrape')
+ assert.equal(r.vx,0)
+ assert(r.speed>16&&Math.abs((edge-r.x)*dir-.3)<.01)
+ const m=r.m
+ Object.assign(r,controls(0,-50));run(r,1)
+ assert((edge-r.x)*dir>1 && r.m>m+12 && r.speed>16,'straight ahead must leave the edge')
+ const x=r.x
+ run(r,.5)
+ assert(Math.abs(x-r.x)<.03,'stay in the same lane once clear')
+ Object.assign(r,controls(44*dir,-35));run(r,1)
+ assert.equal(bumps,2,'a new collision still counts')
+ assert.deepEqual(r.penalties,[])
+ const stopped=near()
+ run(stopped,.4);Object.assign(stopped,controls(0,0));run(stopped,3)
+ assert.equal(stopped.speed,0)
+ const at=stopped.m,parked=stopped.x
+ Object.assign(stopped,controls(0,0,away));run(stopped,.8)
+ assert((parked-stopped.x)*dir>.7&&stopped.m===at,'opposite key alone must free a stopped bike')
+ Object.assign(stopped,controls(0,-40));run(stopped,1)
+ assert(stopped.m>at+2)
+ const reverse=near()
+ run(reverse,.4);Object.assign(reverse,controls(-dir*42,-36));run(reverse,.2)
+ assert((edge-reverse.x)*dir>.22,'reverse stick must work immediately')
+ const bendRide=Object.assign(near(),{m:dir<0?2750:2690})
+ const contact=bendRide.contact.bind(bendRide)
+ let scrapes=0
+ bendRide.contact=type=>{if(type==='rail')scrapes++;contact(type)}
+ run(bendRide,10)
+ assert((edge-bendRide.x)*dir>.29&&bendRide.speed>16)
+ Object.assign(bendRide,controls(0,-50));run(bendRide,9)
+ assert(bendRide.m>3000&&(edge-bendRide.x)*dir>1)
+ assert.equal(scrapes,1,'S bend must not pull a released bike back into the rail')
+}
 const safe=Object.assign(new Ride(),{x:4.41,drive:1})
 while(safe.m<1501&&!safe.ending){if(safe.bump-safe.m<7)safe.hop();safe.advance(.05);assert.equal(safe.lane,1)}
 assert(safe.m>=1500);assert.deepEqual(safe.penalties,[]);assert.equal(safe.civility,80)

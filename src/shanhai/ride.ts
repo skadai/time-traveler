@@ -1,6 +1,7 @@
 // Route metres are compressed along the path, lateral coordinates stay in metres.
 // The physics clock advances in real seconds, independent of render refresh rate.
 export const SCALE=3.3, LIMIT=540, START=17*60+20
+const leftEdge=-1.94,rightEdge=7.19,railGap=.30,clearance=1.24
 // The observation car runs in front of the A-frame. Keep its entire shell clear.
 export const GONDOLA_OFFSET=18
 export const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x))
@@ -49,6 +50,7 @@ export class Ride {
  climbClean=false; perfectAscent=false
  visitors=traffic.map(a=>({...a,at:a.m,met:false,walked:0,impact:-10,deflect:0}))
  m=0; x=0; vx=0; speed=0; gear=5; stamina=100; happy=70; civility=80
+ private rail=0
  elapsed=0; time=0; hold=0; ending=0; automatic=true; auto=false; stopped=false
  cadence=0; steady=0; drive=0; pedalPhase=0; wheel=0
  combo=0; best=0; drafting=false; overtake=0; bell=-20; npc=0
@@ -173,6 +175,33 @@ export class Ride {
  }
  // A ride is also usable without the story, for deterministic handling tests.
  events(_dt:number,_old:number){}
+ private steerAcross(dt:number,old:number){
+   // One contact lasts until we clear the shoulder. Follow the boundary
+   // through bends instead of feeding road curvature back into the impact.
+   if(this.rail){
+     const edge=this.rail<0?leftEdge:rightEdge
+     const gap=(edge-this.x)*this.rail
+     const inward=this.side*this.rail<0
+     const target=this.side*this.rail>0||(!inward&&this.speed===0)?railGap:clearance
+     const assist=clamp((target-gap)*8,0,2)
+     // A foot on the ground can push the bike away even at zero speed.
+     const move=inward?Math.max(assist,-this.rail*this.vx):assist
+     this.x-=this.rail*move*dt
+     // On a bend, leave the bike parallel to the road until the player
+     // steers again, otherwise the next curve can drag it into the same rail.
+     if((edge-this.x)*this.rail>=clearance-.01&&(this.side||!bend(this.m)))this.rail=0
+     return
+   }
+   // Side input alone can walk the bike at up to 1.2 m/s without pedalling.
+   const roll=clamp(this.speed/5,this.side&&!this.brake?.42:0)
+   this.x+=this.vx*dt*roll+bend(old)-bend(this.m)
+   if(this.x<=leftEdge||this.x>=rightEdge){
+     this.rail=this.x<0?-1:1
+     this.x=clamp(this.x,leftEdge,rightEdge)
+     this.vx=this.steer=0
+     this.contact('rail')
+   }
+ }
  advance(seconds:number){
    while(seconds>1e-8&&!this.ending){const d=Math.min(seconds,1/60);this.step(d);seconds-=d}
  }
@@ -225,18 +254,14 @@ export class Ride {
    this.surge+=(clamp(gain/(dt*5.55))-this.surge)*(1-Math.exp(-4*dt))
    if(this.speed>25&&descending&&this.once('fast'+drops.filter(d=>d<=this.m).length)){this.say('X41');this.mood(-10)}
    const drift=this.wobbly>this.time?.88*Math.sin(this.time*1.8):this.oneHand>this.time?.3:0
-   const steering=this.side*(this.sleeping?1.75:2.85)+drift
+   const steering=this.rail*this.side>0?0:this.side*(this.sleeping?1.75:2.85)+(this.rail?0:drift)
    this.vx+=(steering-this.vx)*Math.min(1,dt*(this.sleeping?3.4:9))
    const limit=(25-17*clamp(this.speed/20))*Math.PI/180
    const turn=walking?0:clamp(steering/2.85,-1,1)
    this.steer+=(turn*limit-this.steer)*(1-Math.exp(-13*dt))
    const delta=this.speed*dt*SCALE/3.6
    this.m=Math.min(6000,this.m+delta)
-   this.x+=(this.vx*dt)*clamp(this.speed/5)+bend(old)-bend(this.m)
-   if(this.x< -1.94||this.x>7.19){
-     this.x=clamp(this.x,-1.94,7.19)
-     if(this.once('rail'+Math.floor(this.time)))this.contact('rail')
-   }
+   this.steerAcross(dt,old)
    if(this.speed>25&&Math.abs(this.vx)>2.68&&descending&&this.once('turn'+section))this.contact('bike')
    this.wheel+=delta/SCALE/.343
    this.cadence=this.pedalling?Math.round(30+this.speed*1.9):0
