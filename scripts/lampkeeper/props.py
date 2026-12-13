@@ -27,13 +27,14 @@ brass, gold, rope = 0xBF7B39, 0xFFD57B, 0xC9A473
 
 BOW, STERN, DEPTH = .2, .13, 1.55
 ROUND = 1.            # how far the ends taper (1 = to a point); the jumpable deck hull keeps them blunt
+SHEER = .55           # rise of the gunwale and bulwark toward bow and stern; flat on the deck hull
 
 
 def station(z):
     """Hull section at normalised z (deck ends at +-.5): returns taper, sheer, keel depth."""
     over = (z - .5) / BOW if z > .5 else (-.5 - z) / STERN if z < -.5 else 0
     taper = sqrt(max(.015, 1 - (ROUND * over) ** 2))
-    return taper, .55 * over * over + .04, DEPTH * (1 - .55 * over * over), over
+    return taper, SHEER * over * over + .04, DEPTH * (1 - .55 * over * over), over
 
 
 def shell_point(z, down, lift=0.):
@@ -44,11 +45,11 @@ def shell_point(z, down, lift=0.):
     return x, y
 
 
-def build_hull(suffix, bow, stern, dressed, round_):
+def build_hull(suffix, bow, stern, dressed, round_, sheer=.55):
     """Hull + HullBand. The harbour's jumpable ships use the 'Deck' pair: short blunt ends that stay inside
-    the walkable rectangle, no bowsprit and no stern cabin, so the gap and the landing stay in view."""
-    global BOW, STERN, ROUND
-    BOW, STERN, ROUND = bow, stern, round_
+    the walkable rectangle, no sheer, no bowsprit and no stern cabin, so the gap and the landing marks stay in view."""
+    global BOW, STERN, ROUND, SHEER
+    BOW, STERN, ROUND, SHEER = bow, stern, round_, sheer
     verts.clear(); faces.clear(); dyes.clear()
     # ------------------------------------------------------------------ hull shell: lapstrake planks
     ZS = [(.5 + BOW) - (1 + BOW + STERN) * i / 72 for i in range(73)]
@@ -101,7 +102,7 @@ def build_hull(suffix, bow, stern, dressed, round_):
         outer, inner, cap_o, cap_i = [], [], [], []
         for z in zs:
             taper, sheer, _, over = station(z)
-            h = .3 + .55 * over * over
+            h = .3 + SHEER * over * over
             x = s * (.5 + .014) * taper
             outer.append(ring([(x, sheer, z)], oak))
             cap_o.append(ring([(x + s * .006 * taper, sheer + h, z)], oak_dk))
@@ -156,18 +157,20 @@ def build_hull(suffix, bow, stern, dressed, round_):
 
 
     s0 = len(verts)
-    # Stem: a curved post continuing the bow up into a scroll.
-    stem = [(0, -DEPTH * .4 * (1 - t) + 1.25 * t, at(.5 + BOW * (.985 + .17 * t * t))) for t in [i / 10 for i in range(11)]]
-    sweep(oak_dk, stem, [.07, .085, .09, .09, .088, .085, .08, .075, .07, .065, .06], 8, .7)
-    sweep(oak_dk, [stem[-1][:2] + (stem[-1][2],), (0, 1.42, stem[-1][2] - .12), (0, 1.36, stem[-1][2] - .26), (0, 1.25, stem[-1][2] - .2)],
-          [.06, .05, .04, .03], 8, .7)
-    oval(gold, 0, 1.2, stem[-1][2] - .02, .075, .06, .06, 8)
-    # Sternpost and a broad rudder with its tiller.
-    zs = at(-.5 - STERN)
-    post = [(0, -DEPTH * .45 * (1 - t) + .95 * t, zs - .25 * t) for t in [i / 6 for i in range(7)]]
-    sweep(oak_dk, post, .07, 8, .7)
-    cut(oak, [(y, .05, .26 - .12 * (y + 1.4) / 2.0, 0, zs - .32) for y in (-1.4, -.9, -.2, .4)], 10, .6)
-    sweep(tar, [(0, .5, zs - .3), (0, .6, zs + .9)], .03, 6)
+    # Stem, sternpost, rudder and tiller rise above the deck ends, so only the dressed hulls carry them.
+    if dressed:
+        # Stem: a curved post continuing the bow up into a scroll.
+        stem = [(0, -DEPTH * .4 * (1 - t) + 1.25 * t, at(.5 + BOW * (.985 + .17 * t * t))) for t in [i / 10 for i in range(11)]]
+        sweep(oak_dk, stem, [.07, .085, .09, .09, .088, .085, .08, .075, .07, .065, .06], 8, .7)
+        sweep(oak_dk, [stem[-1][:2] + (stem[-1][2],), (0, 1.42, stem[-1][2] - .12), (0, 1.36, stem[-1][2] - .26), (0, 1.25, stem[-1][2] - .2)],
+              [.06, .05, .04, .03], 8, .7)
+        oval(gold, 0, 1.2, stem[-1][2] - .02, .075, .06, .06, 8)
+        # Sternpost and a broad rudder with its tiller.
+        zs = at(-.5 - STERN)
+        post = [(0, -DEPTH * .45 * (1 - t) + .95 * t, zs - .25 * t) for t in [i / 6 for i in range(7)]]
+        sweep(oak_dk, post, .07, 8, .7)
+        cut(oak, [(y, .05, .26 - .12 * (y + 1.4) / 2.0, 0, zs - .32) for y in (-1.4, -.9, -.2, .4)], 10, .6)
+        sweep(tar, [(0, .5, zs - .3), (0, .6, zs + .9)], .03, 6)
     # Bowsprit
     if dressed:
         sweep(oak_lt, [(0, .45, at(.5 + BOW * .7)), (0, 1.35, at(.5 + BOW) + 2.0)], [.09, .06], 8)
@@ -221,7 +224,7 @@ def build_hull(suffix, bow, stern, dressed, round_):
 
 
 build_hull('', .2, .13, True, 1.)
-build_hull('Deck', .05, .05, False, .6)
+build_hull('Deck', .05, .05, False, .6, 0.)   # flat ends keep the landing marks in view
 
 # ------------------------------------------------------------------ sail
 LOW, TOP, BELLY = 2.55, 8.35, .82

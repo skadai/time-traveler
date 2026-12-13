@@ -32,7 +32,7 @@ python3 scripts/slim-glb.py public/lampkeeper/cast.glb.gz public/lampkeeper/cast
 node scripts/check-lampkeeper.mjs
 ```
 
-`body.py` tailors the skinned costume below the head and `props.py` the harbour ships and the book chest. `slim-glb.py` (needs numpy) drops normals, which the loaders rebuild, stores colours and skin weights in 8 bits and, for the cast and props, positions in 16 bits, and keeps only the cast parts `cast.ts` still uses. It keeps the chapter's first download about the size it was before the costume and ships were added.
+`body.py` tailors the skinned costume below the head and `props.py` the harbour ships and the book chest. `slim-glb.py` (needs numpy; uses zopfli when installed) drops normals, which the loaders rebuild, stores colours and skin weights in 8 bits and, for the cast and props, positions in 16 bits, and keeps only the cast parts `cast.ts` still uses. It keeps the chapter's first download about the size it was before the costume and ships were added.
 
 The original prototype scripts for individual characters are archival. They are outside the build. No graphics generation services or credentials are required.
 

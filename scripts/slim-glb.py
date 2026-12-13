@@ -10,7 +10,8 @@ usage: python3 scripts/slim-glb.py <in.glb.gz> <out.glb.gz> [--keep Name,Name,..
   * --quantize stores POSITION as normalised SHORT per primitive; the primitive's extras.q holds the
     scale and offset that restoreSlim() in src/core/painted-meshes.ts applies on load (sub-millimetre
     for props a few metres across). Only for files read through restoreSlim, so not the walls.
-Positions, indices, joints, skins and animations are copied untouched.
+Positions, indices, joints, skins and animations are copied untouched. Output is gzip, through zopfli
+(pip install zopfli) when it is installed.
 """
 import sys, gzip, json, struct
 import numpy as np
@@ -114,5 +115,9 @@ js = json.dumps(g, separators=(',', ':')).encode()
 js += b' ' * (-len(js) % 4)
 glb = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(out)) + struct.pack('<I', len(js)) + b'JSON' + js \
     + struct.pack('<I', len(out)) + b'BIN\x00' + bytes(out)
-gzip.open(dst, 'wb', 9).write(glb)
+try:                                    # zopfli writes ordinary gzip, about 7% smaller than level 9
+    import zopfli.gzip
+    open(dst, 'wb').write(zopfli.gzip.compress(glb, numiterations=15))
+except ImportError:
+    gzip.open(dst, 'wb', 9).write(glb)
 print(f'{src}: {len(raw)} -> {len(glb)} bytes raw')
