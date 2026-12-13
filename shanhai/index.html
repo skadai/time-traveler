@@ -4,12 +4,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>山海连城 · 时间旅人</title><link rel="icon" href="/mark.svg">
 </head><body>
+<!--arrival-->
 <canvas id="bay"></canvas>
-<section id="launch"><h1>山海连城</h1><p>2026 年，深圳。带着三岁的敦敦从西乡出发，在摩天轮亮灯之前骑到欢乐港湾。</p><a href="/">返回选章</a><div id="load">正在准备山地车…</div></section>
+<section id="launch"><h1>山海连城</h1><p>2026 年，深圳。带着三岁的敦敦从西乡出发，在摩天轮亮灯之前骑到欢乐港湾。</p><a href="/">返回选章</a></section>
 <main id="ui"></main><aside id="overlay"></aside>
-<script>
-function retry(){var note=document.getElementById('load');if(note)note.innerHTML='加载较慢，请检查网络并用支持 WebGL2 的浏览器打开。<button onclick="location.reload()">重试 · Retry</button>'}
-addEventListener('error',retry,true);addEventListener('unhandledrejection',retry);setTimeout(retry,12000)
-</script>
 <script type="module" src="/src/shanhai/main.ts"></script>
 </body></html>

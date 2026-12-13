@@ -1,3 +1,4 @@
+import {quick} from '../core/scene'
 import {mural, groundShadow} from './paint'
 import {coast} from './coast'
 import {moments,slideSite} from './moments'
@@ -63,7 +64,9 @@ function road(scene:T.Scene){
  return (m:number)=>{const a=first(m-480);g.setDrawRange(a,first(m+925)-a)}
 }
 export async function world(canvas:HTMLCanvasElement){
- const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
+ let renderer:T.WebGLRenderer
+ try{renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})}
+ catch(error){window.dispatchEvent(new Event('chapter:graphics-error'));throw error}
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.055,420)
  const paper=cityRenderer(renderer,'pardon')
  renderer.info.autoReset=false
@@ -111,7 +114,7 @@ export async function world(canvas:HTMLCanvasElement){
    const paws=a.type==='dog'?Array.from({length:4},()=>make(o,'Paw')):[]
    return {a,o,pedestrian,cyclist,paws,runnerMaterials}
  })
- let quality=1,baseFov=51
+ let quality=quick?.77:1,baseFov=51
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h)return

@@ -52,6 +52,8 @@ for(const id of ['notes','crime','demons','idiot','brothers']){
 }
 assert(read('404.html').includes('noindex'))
 assert.equal(chapters.filter(c=>c.finale).length,1)
+assert.equal(chapters.at(-1).id,'shanhai')
+assert.equal(chapters[3].id,'lampkeeper')
 assert(home.includes('class="finale">终章 · </span>2026') && home.includes('href="/shanhai/"'))
 assert(read('shanhai/index.html').includes('山海连城</h1>'))
 assert(read('shanhai/index.html').includes('敦敦'))
@@ -121,7 +123,7 @@ for (const { id } of chapters) {
     }
   }else if (id !== 'ski') {
     assert(!quick.match(/\/assets\/[\w.-]+\.gz/))
-    const model = id === 'pardon' ? 'src/winter/corner.glb.gz' : 'src/cat/minette.glb.gz'
+    const model = {pardon:'src/winter/corner.glb.gz',cat:'src/cat/minette.glb.gz',shanhai:'src/shanhai/ride.glb.gz'}[id]
     assert(quick.includes(readFileSync(model).toString('base64')))
   }
 }

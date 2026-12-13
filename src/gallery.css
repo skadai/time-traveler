@@ -51,21 +51,23 @@ footer{bottom:max(3.7svh,env(safe-area-inset-bottom));gap:3vw}
 nav{display:flex;pointer-events:auto;align-items:stretch;flex:1;min-width:0;overflow:auto;scrollbar-width:none;
   background:#fff8e9ed;box-shadow:0 3px 0 #fff8e977,0 10px 21px -14px #47291580;border-block:1px solid var(--hair);
   counter-reset:chapter}
-nav a{display:flex;gap:clamp(9px,1vw,22px);align-items:center;flex:1 0 24%;min-width:0;position:relative;
-  color:var(--paper);padding:clamp(8px,1.3svh,17px) 1vw;counter-increment:chapter;transition:background .2s ease-out}
+nav a{display:flex;gap:clamp(6px,.75vw,18px);align-items:center;flex:1 1 0;min-width:0;position:relative;
+  color:var(--paper);padding:clamp(8px,1.3svh,17px) .68vw;counter-increment:chapter;transition:background .2s ease-out}
 nav a+a:before{content:"";position:absolute;left:0;height:62%;width:1px;background:var(--hair)}
 nav a:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--gold);transform:scaleX(0);transition:transform .36s}
 nav a:is(:hover,[aria-current=true]):after{transform:scaleX(1)}
 nav a:is(:hover,[aria-current=true]){color:var(--gold);background:#eed3aa48}
 nav a:focus-visible{outline-offset:-3px}
-.print{position:relative;width:clamp(76px,7.4vw,142px);aspect-ratio:1.65;overflow:hidden;flex:none}
+.print{position:relative;width:clamp(48px,5vw,116px);aspect-ratio:1.65;overflow:hidden;flex:none}
 .print:after{content:counter(chapter,upper-roman);position:absolute;left:4px;top:0;background:#3c3241eb;color:#fff9df;font:13px/1.45 Georgia,serif;min-width:1.55em;text-align:center;padding:1px 3px 4px;clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%)}
 nav img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s ease-out}
 nav a:hover img{transform:scale(1.08)}
 nav small{font:clamp(11px,.88vw,16px) Georgia,'Songti SC',serif;letter-spacing:.075em;display:block;margin-bottom:.43em;color:var(--gold)}
-nav strong{display:block;line-height:1.17;font-size:clamp(15px,1.3vw,26px);font-weight:600;letter-spacing:.075em}
+nav strong{display:block;line-height:1.17;font-size:clamp(13px,1.22vw,26px);font-weight:600;letter-spacing:.075em}
 :lang(en) nav strong{letter-spacing:-.016em}
-/* Four chapter titles share the strip with the paging controls. */
+nav .town{letter-spacing:0}
+@media(max-width:1550px){:lang(en) nav .town{display:none}}
+/* Five chapter titles share the strip with the paging controls. */
 nav svg{display:none}
 .step{color:var(--gold);font:18px Georgia,serif;gap:11px}
 .step i{width:5px;height:5px}
@@ -74,9 +76,9 @@ nav svg{display:none}
  :root{--edge:4vw;--hub:69%;--dial:min(54vw,63svh)}
  article{width:35vw}#story{margin:2.8svh 0 3.8svh}
  .step{gap:7px}
- .print{width:7.7vw}nav small{letter-spacing:0}
+ .print{width:5vw}nav small{letter-spacing:0}
 }
-@media(max-width:1050px), (max-aspect-ratio: 5/4){
+@media(max-width:1370px), (max-aspect-ratio: 5/4){
  #count,#total,.step i{display:none}
  .town{display:none}
 }
@@ -88,7 +90,7 @@ nav svg{display:none}
  .chapter,.where{font-size:13px;gap:9px}#year{font-size:18px}#story{margin:1.8svh 0 2.4svh;font-size:13px;line-height:1.58}
  #enter{font-size:14px;height:40px;min-width:156px;padding:0 19px;gap:12px}
  .legend{font-size:11px;top:100%}footer{bottom:2svh}nav a{gap:8px}nav strong{font-size:14px}nav small{font-size:11px;margin-bottom:3px}
- .print{width:clamp(48px,7vw,82px)}
+ .print{width:clamp(38px,5.6vw,72px)}
 }
 @media(max-height:500px) and (orientation:landscape){
  #story,.legend,nav small{display:none}#enter{margin-top:2.4svh}
@@ -114,10 +116,10 @@ nav svg{display:none}
  .step{position:fixed;left:3vw;right:3vw;top:calc(57svh - 5px);justify-content:space-between;pointer-events:none}
  .step button{width:40px;height:40px;pointer-events:auto}
  footer{bottom:max(1.7svh,env(safe-area-inset-bottom));left:3.4vw;right:3.4vw}
- nav{max-width:680px;margin:auto}nav a{display:grid;gap:.7svh;justify-items:center;align-content:center;grid-template-columns:1fr;padding:1svh 2vw 1.15svh}
+ nav{max-width:680px;margin:auto}nav a{display:grid;gap:.7svh;justify-items:center;align-content:center;grid-template-columns:minmax(0,1fr);padding:1svh 1vw 1.15svh}
  .print{width:100%;height:clamp(36px,6.6svh,104px);aspect-ratio:auto}
- .print:after{min-width:1.6em;font-size:11px}nav strong{text-align:center;font-size:clamp(12px,3.45vw,18px);letter-spacing:.015em}
- nav small{display:none} :lang(en) nav strong{font-size:clamp(11px,3vw,17px)}
+ .print:after{min-width:1.6em;font-size:11px}nav strong{text-align:center;font-size:clamp(10px,3.12vw,18px);letter-spacing:.015em}
+ nav small{display:none} :lang(en) nav strong{font-size:clamp(10px,2.9vw,17px)}
  .frame{border-radius:2px}.frame.focused{box-shadow:0 0 0 2px #ebcb8b,0 0 0 4px #71351f,0 12px 27px #36201f66}
 }
 @media(max-aspect-ratio:11/10) and (max-height:760px){
@@ -172,3 +174,5 @@ h1 img{filter:brightness(.46) sepia(1) saturate(2) hue-rotate(-26deg)}
  :lang(en) #story{font-size:clamp(13px,1.9svh,17px);margin:1.65svh 0 2.25svh}
  :lang(en) h2{font-size:min(5.1vw,7svh)}
 }
+
+@media(min-aspect-ratio:11/10) and (max-width:940px){nav a{gap:5px}nav strong,:lang(en) nav strong{font-size:clamp(11px,1.46vw,14px)}nav small{font-size:10px}}

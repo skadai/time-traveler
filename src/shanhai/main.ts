@@ -11,7 +11,7 @@ const $=(id:string)=>document.getElementById(id)!
 const ui=$('ui'), overlay=$('overlay'),canvas=$('bay') as HTMLCanvasElement
 const q=new URLSearchParams(location.search),debug=q.has('play')||q.has('ending')
 let r=new Adventure()
-const view=await world(canvas)
+let view:Awaited<ReturnType<typeof world>>
 let mode=debug?'ride':'intro',angle=Number(q.get('view'))||0
 let start=performance.now(),previous=start,painted='',paused=false,mute=false
 const score=new Soundtrack()
@@ -43,7 +43,6 @@ function setup(){
  }
  Object.defineProperty(window,'__shanhai',{value:{get state(){return r},view,get ride(){return r},score,get mode(){return mode},get paused(){return paused}}})
 }
-setup()
 const btn=(id:string,text:string,cls='')=>'<button type="button" data-act="'+id+'" class="'+cls+'">'+text+'</button>'
 const parts=[['桥下时光','Viaduct'],['西乡河','Xixiang River'],['运动公园','Sports park'],['十字路口','Crossing'],['前海暮色','Qianhai'],['欢乐港湾','Bay Glory']]
 const top=()=>'<div class="tools">'+btn('lang',language==='zh'?'EN':'中文')+btn('audio',mute?'♪ ×':'♪')+btn('pause','Ⅱ')+'</div>'
@@ -364,4 +363,12 @@ function loop(now:number){
  view.draw(r,seconds,mode==='intro'||mode==='check',mode==='end'?1:angle,finalTime,mode==='check')
  requestAnimationFrame(loop)
 }
-loop(performance.now());$('launch').remove()
+async function launch(){
+ view=await world(canvas)
+ setup()
+ start=previous=performance.now()
+ loop(previous)
+ $('launch').remove()
+ $('arrival')?.remove()
+}
+void launch()
