@@ -123,7 +123,7 @@ export class World {
     const band = (tex: Texture, meta: { w: number; h: number; skyline: number }, R: number, start: number, len: number, horizon: number, r0: number) => {
       const w = R * len, hAll = w * meta.h / meta.w, bottom = horizon - hAll * (1 - meta.skyline)
       const cols = 96, pos: number[] = [], uv: number[] = [], idx: number[] = []
-      const rowsY = [-1, bottom, bottom + hAll], rowsV = [0.004, 0.004, 1]
+      const rowsY = [-25, bottom, bottom + hAll], rowsV = [0.004, 0.004, 1]
       for (let j = 0; j < 3; j++) for (let i = 0; i <= cols; i++) {
         const th = start + len * i / cols
         pos.push(Math.sin(th) * R, rowsY[j], -75 + Math.cos(th) * R); uv.push(1 - i / cols, rowsV[j])
@@ -131,41 +131,13 @@ export class World {
       for (let j = 0; j < 2; j++) for (let i = 0; i < cols; i++) { const a0 = j * (cols + 1) + i, a1 = a0 + cols + 1; idx.push(a0, a0 + 1, a1, a0 + 1, a1 + 1, a1) }
       const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx)
       const m = new Mesh(g, new MeshBasicMaterial({ map: tex, side: DoubleSide, transparent: true, fog: false, depthWrite: false, alphaTest: .02 }))
-      m.userData.noOutline = true; m.renderOrder = -5; s.add(m)
-      // ground ring: colours = heavily averaged bottom strip of the painting, per angle
-      const img = tex.image as CanvasImageSource & { width: number; height: number }
-      // alpha-weighted average of the lowest painted rows (transparent keyed pixels must not darken it)
-      const cv = document.createElement('canvas'); cv.width = 24; cv.height = 16
-      const cx = cv.getContext('2d')!; cx.drawImage(img, 0, img.height * (1 - meta.skyline * .0 - .3), img.width, img.height * .3, 0, 0, 24, 16)
-      const raw = cx.getImageData(0, 0, 24, 16).data, px = new Float32Array(24 * 4)
-      for (let i = 0; i < 24; i++) {
-        let r = 0, gg = 0, b = 0, a = 0
-        for (let j = 0; j < 16; j++) { const o = (j * 24 + i) * 4, w = raw[o + 3]; r += raw[o] * w; gg += raw[o + 1] * w; b += raw[o + 2] * w; a += w }
-        a = Math.max(a, 1); px[i * 4] = r / a; px[i * 4 + 1] = gg / a; px[i * 4 + 2] = b / a
-      }
-      const gp: number[] = [], gc: number[] = [], gi: number[] = [], RC = 6
-      for (let j = 0; j <= RC; j++) {
-        const f = j / RC, r = r0 + (R - 2 - r0) * f, dim = .35 + .3 * f
-        for (let i = 0; i <= cols; i++) {
-          const th = start + len * i / cols, u = (1 - i / cols) * 23, k = Math.floor(u), q = u - k, k2 = Math.min(23, k + 1)
-          gp.push(Math.sin(th) * r, -.6, -75 + Math.cos(th) * r)
-          for (let c = 0; c < 3; c++) { const v = (px[k * 4 + c] * (1 - q) + px[k2 * 4 + c] * q) / 255; gc.push(Math.pow(v, 2.2) * dim) }
-        }
-      }
-      for (let j = 0; j < RC; j++) for (let i = 0; i < cols; i++) { const a0 = j * (cols + 1) + i, a1 = a0 + cols + 1; gi.push(a0, a1, a0 + 1, a0 + 1, a1, a1 + 1) }
-      const gg = new BufferGeometry(); gg.setAttribute('position', new BufferAttribute(new Float32Array(gp), 3)); gg.setAttribute('color', new BufferAttribute(new Float32Array(gc), 3)); gg.setIndex(gi)
-      const gm = new Mesh(gg, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })); gm.userData.noOutline = true; s.add(gm)
+      m.userData.noOutline = true; m.renderOrder = -5; this.wall.add(m)
     }
-    // three: theta measured from +Z towards +X. West (camp) = pi..2pi, east (city) = 0..pi
-    band(camp, bands.camp, 760, Math.PI * 1.03, Math.PI * .94, 17, 120)
-    band(city, bands.city, 720, Math.PI * .05, Math.PI * .9, 19, 34)
-
-    // ---------------- ground beyond the 3D strip: dark plain to the west (camp side), lower city to the east
-    const plain = new Mesh(new PlaneGeometry(192, 1400), toon({ color: 0x4f4c3e })); plain.rotation.x = -Math.PI / 2
-    plain.position.set(-130, -.2, -75); this.wall.add(plain)
-
+    // The painted skyline is seen through the same haze as the last row of roofs.
+    band(camp, bands.camp, 460, Math.PI, Math.PI, 22, 0)
+    band(city, bands.city, 460, 0, Math.PI, 23, 0)
     // ---------------- walls (Blender) with tri-planar painted stone
-    const wallMat = toon({ color:0xc4d5f9, vertexColors: true, detail: stone })
+    const wallMat = toon({ side:DoubleSide,color:0xd1d8ed, vertexColors: true, detail: stone })
     walls.scene.traverse(o => {
       if ((o as Mesh).isMesh) {
         const m = o as Mesh
@@ -189,6 +161,9 @@ export class World {
       this.lights.push(light)
       this.lamps.push({ id: sc.id, pos, lit: false, flame, halo, light, z: pos.z })
     }
+    for(const d of [28,78,128])for(const side of [-1,1]){
+      this.lights.push({pos:B(side*1.34,d+side*2.32,14.3),color:new Color(0xffad5b),intensity:4,range:8,flicker:1,on:true})
+    }
     // oil jars (refill points)
     const jarMat = toon({ color: 0xb8643a })
     for (const y of [33.5, 96.5]) {
@@ -201,7 +176,7 @@ export class World {
     for (const pr of layout.props.filter((p: Layout['props'][number]) => p.kind === 'brazier')) {
       const p = B(pr.x, pr.y, layout.walkZ + 1.25)
       const f = glow(1.8, 0xff8a3a, .9); f.position.copy(p).add(new Vector3(0, .2, 0)); this.wall.add(f); this.billboards.push(f)
-      const coal = new Mesh(new ConeGeometry(.28, .35, 7), new MeshBasicMaterial({ color: 0xff7a2a, fog: false })); coal.position.copy(p).add(new Vector3(0, .05, 0)); coal.userData.noOutline = true; this.wall.add(coal)
+      const coal = new Mesh(new ConeGeometry(.17, .42, 9), new MeshBasicMaterial({ color: 0xff7a2a, fog: false })); coal.position.copy(p).add(new Vector3(0, .05, 0)); coal.userData.noOutline = true; this.wall.add(coal)
       const L: Light = { pos: p.clone().add(new Vector3(0, .6, 0)), color: new Color(0xff8c3c), intensity: 2.2, range: 12, flicker: 2.5, on: true }
       this.lights.push(L); this.fires.push(L)
     }

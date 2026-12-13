@@ -219,7 +219,7 @@ $('play').addEventListener('pointerdown',e=>{if(e.target===$('play')&&!r.activit
 $('play').addEventListener('pointermove',e=>{
  if(!drag||drag.pointerId!==e.pointerId)return
  heading=clamp(heading-(e.clientX-drag.clientX)*.005,-1.24,1.24)
- pitch=clamp(pitch+(e.clientY-drag.clientY)*.002,-.22,.4);drag=e;until=2.8
+ pitch=clamp(pitch+(e.clientY-drag.clientY)*.002,-.22,.84);drag=e;until=2.8
 })
 $('play').addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.pointerId)drag=null})
 function hud(dt:number){
@@ -297,7 +297,7 @@ function cameraRig(dt:number){
  if(mode==='cover'){
   const a=.22*Math.sin(tick*.18)
   camera.position.set(wide?.79:.34,wide?13.33:13.51,-r.d+(wide?1.78:2.16)+a*.32)
-  camAim.set(wide?-3.48:-.44,wide?13.03:11.66,-r.d-2.4)
+  camAim.set(wide?-3.48:-.44,wide?13.03:11.55,-r.d-2.4)
  }else if(mode==='intro'){
   const t=elapsed/18.9
   camera.position.set(5.3+Math.sin(t*5)*2.5,22+Math.sin(t*pi)*8-t*6,-3-t*48)
@@ -310,13 +310,13 @@ function cameraRig(dt:number){
    const d=r.d,y=12+r.h,nearTower=r.wall&&[28,78,128].some(v=>d>v-6&&d<v+10)
    until-=dt
    if(until<0&&!drag&&r.speed>.25){heading*=Math.exp(-3*dt);pitch=MathUtils.lerp(pitch,.1,1-Math.exp(-2*dt))}
-   const f=first&&mode==='run',rot=heading+(reverse?pi:0),back=f?0:nearTower?2.79:r.activity==='chant'?5.1:4.48
+   const f=first&&mode==='run',rot=heading+(reverse?pi:0),back=f?0:nearTower?3.58:r.activity==='chant'?5.1:4.48
    const xBound=r.wall?nearTower?1.48:1.91:r.stage===4?3.3:r.stage===1?5.5:5.86
    const px=clamp(r.x+Math.sin(rot)*back,-xBound,xBound)
-   const high=f?1.46:nearTower?2.05:r.stage===1?3.58:2.57+pitch*2
-   camPos.set(px,Math.min(y+high,nearTower?14.93:33),-d+Math.cos(rot)*back)
+   const high=f?1.51:nearTower?2.51:r.stage===1?3.58:2.67+pitch*2+(r.wall?Math.abs(Math.sin(rot))*3.96:0)
+   camPos.set(px,Math.min(y+high,nearTower?15.29:33),-d+Math.cos(rot)*back)
    camera.position.copy(camPos)
-   const diff=nearTower?-.22:r.stage===1?-.96:.16
+   const diff=nearTower?-.6:r.stage===1?-.96:r.wall?-.31-Math.abs(Math.sin(rot))*1.35:.16
    camAim.set(r.x-Math.sin(rot)*6,y+(f?1.44:1.26)+diff-pitch*(f?6:2)+(r.activity==='chant'?3.5:0),-d-Math.cos(rot)*5.2)
    if(shake>0&&!reduced)camera.position.y+=Math.sin(tick*52)*shake*.16
  }

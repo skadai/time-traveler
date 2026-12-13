@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { district } from './district'
 import { Actor } from './cast'
 import { World, glow, toon, GLOW } from './world'
 import { boats, wave, hazards, people, wells, stations, taps, oil, Run, clamp, tower } from './run'
@@ -23,7 +24,7 @@ function choose(a:number[]){return a[Math.floor(rand()*a.length)]}
 const unit=new T.Vector3(0,1,0),matrix=new T.Object3D()
 const basic=new T.MeshBasicMaterial({side:T.DoubleSide})
 const lit=toon({side:T.DoubleSide})
-class Paint {
+export class Paint {
   batches=new Map<T.BufferGeometry,{m:T.Matrix4[];c:number[];glow:boolean}[]>()
   constructor(public root:THREEObject){}
   shape(geo:T.BufferGeometry,x:number,y:number,d:number,w:number,h:number,z:number,c:number,rx=0,ry=0,rz=0,light=false,q?:T.Quaternion){
@@ -262,9 +263,8 @@ function moonTexture(){
  gr.addColorStop(0,'#ffc789');gr.addColorStop(.94,'#ffdd9f');gr.addColorStop(1,'#fff3bd')
  ctx.fillStyle=gr;ctx.arc(192,192,190,0,tau);ctx.fill();ctx.clip()
  for(let i=0;i<90;i++){ctx.beginPath();ctx.fillStyle='rgba(144,64,53,.045)';ctx.arc(rand()*384,rand()*384,rand()*34,0,tau);ctx.fill()}
- const shade=ctx.createRadialGradient(114,136,115,120,130,206)
- shade.addColorStop(0,'#77394a');shade.addColorStop(.88,'#b35448');shade.addColorStop(1,'#de7445')
- ctx.fillStyle=shade;ctx.beginPath();ctx.arc(124,130,188,0,tau);ctx.fill()
+ ctx.globalCompositeOperation='destination-out'
+ ctx.beginPath();ctx.arc(118,121,182,0,tau);ctx.fillStyle='#000';ctx.fill()
  const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;return t
 }
 function tabby(){
@@ -310,6 +310,7 @@ export class City{
    this.moon=place(s,new T.Sprite(new T.SpriteMaterial({map:moonTexture(),transparent:true,depthWrite:false,fog:false})),135,167,685)
    this.moon.scale.setScalar(88);this.moon.renderOrder=-7;this.moon.userData.noOutline=true
    this.horizon=star(s,135,167,685,298,0xffad4b,.52);this.horizon.renderOrder=-8
+   district(w,new Paint(w.wall))
    const a=new Paint(this.back)
    for(let k=-25;k<=25;k++){
      const x=k*7.5,d=242+28*rand()
@@ -501,13 +502,13 @@ export class City{
    const sky=(w.sky.material as T.MeshBasicMaterial)
    sky.color.setHex(n===3?0xffbaa2:0xffffff).multiplyScalar(1+dawn*.5)
    w.hemi.color.setHex(n===2?0xffe6bb:0xb0b9ff);w.hemi.groundColor.setHex(n===2?0x814738:0x86616c)
-   w.hemi.intensity=(n===2?1.15:1.29)+dawn*.55
+   w.hemi.intensity=(n===2?1.15:1.18)+dawn*.55
    w.moon.color.setHex(n===2?0xffc975:n===3?0xffb59c:0xffdfc6)
    w.moon.intensity=(n===2?1.07:1.28)+dawn
-   this.moon.position.set(n===1?-108:128,166+dawn*50, -r.d-604);this.horizon.position.copy(this.moon.position)
-   this.moon.material.opacity=1-dawn;this.horizon.material.opacity=.64+dawn*.18
+   this.moon.position.set(n===1?-108:235,172+dawn*50, -r.d-604);this.horizon.position.copy(this.moon.position)
+   this.moon.material.opacity=1-dawn;this.horizon.material.opacity=.34+dawn*.18
    w.fog.color.setHex(n===2?0x9c5935:n===3?0x783838:0x585878).lerp(warmHaze,dawn)
-   w.fog.density=(n===2?.016:n===4?.012:.0053)+(r.oil<1?.052:r.cloak?.023:0)
+   w.fog.density=(n===2?.016:n===4?.012:.0076)+(r.oil<1?.052:r.cloak?.023:0)
    for(const u of this.water){u.time.value=t;u.dawn.value=dawn}
    this.hulls.forEach((o,i)=>{o.position.y=wave(i,r.clock);o.rotation.z=wave(i,r.clock)*.073})
    this.rings.forEach((o,i)=>{o.visible=i<r.rings||(i===r.rings&&r.activity==='chant'&&r.good>0);o.children.forEach(c=>{if(c instanceof T.PointLight)c.intensity=i<r.rings?22+r.hymn*2.4:10+r.good*8})})
@@ -591,7 +592,7 @@ export class City{
    lamp.range=r.cloak?1.1:3+r.oil*.08;lamp.intensity=r.cloak?.03:end?.15:r.oil>0?.48:.07
    vec.set(r.x+.37,13.07+r.h,-r.d-.4)
    if(!face)w.irene.wick.getWorldPosition(vec)
-   w.ireneHalo.position.copy(vec);w.ireneHalo.visible=!face&&!r.cloak&&r.oil>0
+   w.ireneHalo.position.copy(vec);w.ireneHalo.position.z+=.145;w.ireneHalo.visible=!face&&!r.cloak&&r.oil>0
    w.irene.wick.visible=w.ireneHalo.visible
    lamp.pos.copy(vec);lamp.pos.y+=.145
    if(r.impact){(w.flash.material as T.MeshBasicMaterial).opacity=.87*Math.abs(Math.sin(t*7))}
