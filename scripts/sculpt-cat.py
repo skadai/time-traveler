@@ -168,20 +168,51 @@ def action(name, frames, keys, loop=True):
     track = rig.animation_data.nla_tracks.new(); track.name = name; track.strips.new(name, 1, act); rig.animation_data.action = None
     return act
 d = math.radians
-def run_pose(ph):  # ph 0..1, a bounding trot/gallop
-    s = math.sin(ph * 2 * math.pi); c = math.cos(ph * 2 * math.pi)
-    return {
-        'arm_l': (d(35 * s), 0, 0), 'forearm_l': (d(-25 * max(0, -s) - 10), 0, 0),
-        'arm_r': (d(35 * math.sin(ph * 2 * math.pi + .5)), 0, 0), 'forearm_r': (d(-25 * max(0, -math.sin(ph * 2 * math.pi + .5)) - 10), 0, 0),
-        'thigh_l': (d(-35 * s), 0, 0), 'shin_l': (d(20 * max(0, s)), 0, 0), 'foot_l': (d(-15 * s), 0, 0),
-        'thigh_r': (d(-35 * math.sin(ph * 2 * math.pi + .5)), 0, 0), 'shin_r': (d(20 * max(0, math.sin(ph * 2 * math.pi + .5))), 0, 0),
-        'hips': (d(6 * c), 0, 0), 'chest': (d(-8 * c), 0, 0), 'head': (d(6 * c), 0, 0),
-        'tail1': (d(-20), 0, 0), 'tail2': (d(-12 + 8 * s), d(6 * c), 0), 'tail3': (d(-10 + 6 * s), d(8 * c), 0), 'tail4': (d(-6), d(10 * c), 0), 'tail5': (d(-4), 0, 0),
-    }, .015 * abs(c)
+def sweep(p, amp, duty, bias=0.):
+    """Leg swing angle for phase p (0..1). Stance (0..duty) carries the foot back
+    in a straight line; the swing (duty..1) brings it forward again with an ease."""
+    p %= 1
+    if p < duty:
+        return d(bias + amp * (1 - 2 * p / duty))
+    u = (p - duty) / (1 - duty)
+    return d(bias - amp + 2 * amp * (0.5 - 0.5 * math.cos(math.pi * u)))
+def lift(p, duty):
+    """0 in stance, a single bump during the swing: folds the lower leg."""
+    p %= 1
+    return 0. if p < duty else math.sin(math.pi * (p - duty) / (1 - duty))
+def gait(ph, phases, amp, duty, flex, spine, bob, head, tail):
+    """phases: offsets for (back-left, back-right, front-left, front-right)."""
+    bl, br, fl, fr = [(ph + o) % 1 for o in phases]
+    w = 2 * math.pi
+    pose = {
+        'arm_l': (sweep(fl, amp[0], duty), 0, 0), 'forearm_l': (d(flex[0] * lift(fl, duty) - 4), 0, 0),
+        'arm_r': (sweep(fr, amp[0], duty), 0, 0), 'forearm_r': (d(flex[0] * lift(fr, duty) - 4), 0, 0),
+        # The back leg sign is mirrored: positive tucks the thigh forward.
+        'thigh_l': (sweep(bl, amp[1], duty), 0, 0),
+        'shin_l': (d(-flex[1] * lift(bl, duty)), 0, 0), 'foot_l': (d(flex[1] * .7 * lift(bl, duty)), 0, 0),
+        'thigh_r': (sweep(br, amp[1], duty), 0, 0),
+        'shin_r': (d(-flex[1] * lift(br, duty)), 0, 0), 'foot_r': (d(flex[1] * .7 * lift(br, duty)), 0, 0),
+        # Spine flexes and extends once per stride; the head counters to stay level.
+        'hips': (d(spine * math.sin(w * ph)), 0, 0), 'chest': (d(-spine * math.sin(w * ph)), 0, 0),
+        'neck': (d(head * .5 * math.sin(w * ph)), 0, 0), 'head': (d(head * math.sin(w * ph + .4)), 0, 0),
+        'tail1': (d(-18 + tail * .4 * math.sin(w * ph)), 0, 0), 'tail2': (d(-10 + tail * math.sin(w * ph - .6)), d(5 * math.cos(w * ph)), 0),
+        'tail3': (d(-8 + tail * math.sin(w * ph - 1.2)), d(7 * math.cos(w * ph - .5)), 0),
+        'tail4': (d(-4 + tail * .8 * math.sin(w * ph - 1.8)), d(9 * math.cos(w * ph - 1)), 0), 'tail5': (d(-2), d(6 * math.cos(w * ph - 1.5)), 0),
+    }
+    return pose, bob * (0.5 - 0.5 * math.cos(w * ph))
+# A rotary gallop: back pair, then front pair half a stride later. Short stance,
+# long reach, the spine bunching and stretching and the body rising off the roof.
 keys = []
-for i in range(9):
-    pose, z = run_pose(i / 8); keys.append((1 + i * 2, pose, z))
+for i in range(17):
+    pose, z = gait(i / 16, (0, .08, .46, .54), (48, 44), .38, (70, 60), 9, .045, 7, 8)
+    keys.append((1 + i, pose, z))
 action('run', 17, keys)
+# A four-beat walk: left hind, left fore, right hind, right fore.
+keys = []
+for i in range(25):
+    pose, z = gait(i / 24, (0, .5, .25, .75), (24, 22), .62, (45, 38), 2.5, .008, 3, 5)
+    keys.append((1 + i * 1, pose, z))
+action('walk', 25, keys)
 keys = []
 for i in range(5):
     ph = i / 4; s = math.sin(ph * 2 * math.pi)

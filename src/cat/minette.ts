@@ -1,5 +1,5 @@
 import { modelBytes } from '../core/model'
-// Minette, the tabby: Blender-built (scripts/sculpt-cat.py), skinned, five NLA clips.
+// Minette, the tabby: Blender-built (scripts/sculpt-cat.py), skinned, six NLA clips.
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -9,7 +9,7 @@ import { contact } from '../pardon/finish'
 import { Paint } from '../pardon/paint'
 import { meshOf } from './town'
 
-export type Clip = 'run' | 'idle' | 'crouch' | 'jump' | 'climb'
+export type Clip = 'run' | 'walk' | 'idle' | 'crouch' | 'jump' | 'climb'
 
 export async function loadMinette() {
   const raw = await modelBytes(file)

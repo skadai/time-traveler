@@ -831,7 +831,10 @@ function pose(dt: number) {
   else if (r.climbing) cat.play('climb', 1.65)
   else if (jumping) cat.play('jump')
   else if (now - lastLand < 0.095) cat.play('crouch')
-  else if (r.speed > 0.28) cat.play('run', Math.max(0.72, r.speed / 3.8))
+  // A four-beat walk while she picks her way along, a gallop once she is moving.
+  // Each clip's rate follows her ground speed so the paws do not skate.
+  else if (r.speed > 1.25) cat.play('run', Math.max(0.9, r.speed / 3.4))
+  else if (r.speed > 0.28) cat.play('walk', Math.max(0.8, r.speed / 0.42))
   else cat.play(r.atLip ? 'crouch' : 'idle')
   cat.mixer.update(dt)
   const tilt = angle(r.x, r.z)
