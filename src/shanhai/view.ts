@@ -1,3 +1,4 @@
+import {parkView} from './park-view'
 import {quick} from '../core/scene'
 import {mural, groundShadow} from './paint'
 import {coast} from './coast'
@@ -75,6 +76,7 @@ export async function world(canvas:HTMLCanvasElement){
  const ambient=new T.HemisphereLight(0xfffaff,0xffdfec,1.985)
  sun.position.set(-7,9,5);scene.add(sun,ambient)
  const make=await atelier()
+ const parkDraw=parkView(scene,make)
  const seasideDraw=seaside(scene),coastDraw=coast(scene,make)
  const ribbon=road(scene),offBike=moments(scene,make)
  const hero=bicycle(scene,make,true),rider=bicycle(scene,make,false)
@@ -183,8 +185,20 @@ export async function world(canvas:HTMLCanvasElement){
    hero.root.rotation.order='YXZ'
    hero.root.rotation.y-=clamp(r.speed/5)*Math.atan2(r.vx,Math.max(4,r.speed/3.6))*.52
    hero.root.rotation.z=r.lean+.16*r.shake
+   const jump=r.park.pose(r)
+   if(jump.y||jump.turn){
+     hero.root.rotation.x+=jump.turn
+     const pivot=V(0,.98,0)
+     hero.root.position.add(pivot).sub(pivot.clone().applyQuaternion(hero.root.quaternion))
+     hero.root.rotation.x+=jump.tilt
+     hero.root.position.y+=jump.y
+   }
    hero.pose(r,r.pedalPhase,r.wheel,r.walking)
    follow(shadow,m,r.x,.024)
+   if(jump.y&&!r.airborne){
+     shadow.position.y+=jump.y+.034
+     shadow.rotation.x=jump.tilt
+   }
    const h=height(m),x=r.x+bend(m)
    const view=angle|| (intro?1:0)
    if(view){
@@ -247,7 +261,7 @@ export async function world(canvas:HTMLCanvasElement){
    }
    if(offBike(r,endTime,photo,eye,aim,camera.aspect))hero.root.visible=shadow.visible=false
    const riding=hero.root.visible&&!intro&&!r.ending&&!r.mini&&!photo&&!r.sliding
-   const onboard=riding&&view===3&&!r.walking
+   const onboard=riding&&view===3&&!r.walking&&!r.airborne&&r.park.target<0
    const motion=riding?clamp(r.speed/24):0
    const surge=riding?r.surge:0
    let widen=0
@@ -284,6 +298,7 @@ export async function world(canvas:HTMLCanvasElement){
      aim.x-=(portrait?1.65:.65)*watch
      aim.y+=.72*watch
    }
+   parkDraw(r,t,riding,eye,aim,portrait)
    const fov=(onboard?(portrait?96:78):baseFov)+widen+7*motion+1.7*surge
    if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix()}
    // A side swipe can send the runner towards the lens instead. Ease out

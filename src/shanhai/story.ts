@@ -1,3 +1,4 @@
+import {Park} from './park.ts'
 import {Ride,clamp,LIMIT} from './ride.ts'
 import {lines} from './lines.ts'
 
@@ -22,6 +23,9 @@ export const lyrics=['红灯停','绿灯行','黄灯亮了','等一等','小手�
 export const spots=[['飞机','Plane'],['白鹭','Egret'],['黑脸琵鹭','Spoonbill'],['柯基','Corgi'],['帆船','Sailboat']]
 export const pointables=['plane','bird','rare','ping','boat']
 export class Adventure extends Ride {
+ park=new Park()
+ override get airborne(){return this.park.flying}
+ override hop(){if(!this.park.jump(this))super.hop()}
  line='';lineUntil=0;lineQueue:string[]=[];captionTime=0
  missed:string[]=[]; promises=0; rest=0; sunTime=0; lastClang=0; seat='ride'
  caughtAt=-10; arrived=false
@@ -261,6 +265,7 @@ export class Adventure extends Ride {
  }
  override events(dt:number,old:number){
    if(this.ending)return
+   this.park.step(this,old,dt)
    if(this.flightStart===null&&this.m>=632)this.flightStart=this.time-this.flight
    if(this.flight>=3.75&&this.flight<6.75&&this.once('planeCall'))this.ask('plane')
    if(this.lineQueue.length&&this.time>=this.lineUntil)this.say(this.lineQueue.shift()!)

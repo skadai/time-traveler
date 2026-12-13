@@ -185,3 +185,12 @@ body:has(#ui.ride .tools) #resume-audio:not([hidden]):after{content:"♪ ↻";fo
 @media(orientation:portrait){.onSlide .activity{top:auto;bottom:max(5vh,var(--bottom));left:5vw;width:90vw;max-width:90vw;transform:none}}
 #cost:not(:empty){display:inline-block;padding:0 6px;border-radius:5px;background:#a03524;color:#fff8dd;font-size:13px;line-height:18px;font-weight:700}
 @media (max-height:510px) and (orientation:landscape){#cost:not(:empty){padding:0 3px;font-size:11px;line-height:15px}}
+#park{position:absolute;right:var(--right);bottom:calc(var(--bottom) + 216px);min-width:124px;min-height:55px;border-radius:24px 24px 6px 24px;color:#123747;background:#a5efd9;border:2px solid #fff5cb;box-shadow:0 3px 12px #19203350,inset 0 -4px #183e4c21;padding:7px 13px 10px;font-size:15px;display:grid;line-height:1.2}
+#park small{font-size:11px;font-weight:500}
+#park[hidden]{display:none}
+#park.jump{background:#ffda73;color:#512e2b}
+#park.hit{background:#fff0c7}
+#park:active{transform:translateY(2px)}
+@media(min-width:761px) and (min-height:651px){#park{right:calc(var(--right) + 118px);bottom:calc(var(--bottom) + 172px)}}
+@media(max-height:650px) and (orientation:landscape){#park{top:calc(var(--top) + 60px);bottom:auto;min-height:44px;font-size:13px;padding:5px 9px 7px}}
+@media(max-height:680px) and (orientation:portrait){#park{bottom:calc(var(--bottom) + 214px);min-height:45px;padding:5px 8px;font-size:13px}}

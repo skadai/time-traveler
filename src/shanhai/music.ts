@@ -102,6 +102,23 @@ export class Soundtrack {
      break
     case 'boat':this.tone(97,t,.082,1.66,95,'triangle',.25);break
     case 'bonus':for(const [i,n] of [74,78,81].entries())this.tone(note(n),t+i*.071,.049,.49);break
+    case 'chirp':case 'swoop':case 'flip':
+     for(let i=0;i<3;i++)this.tone((id==='flip'?290:1120)+i*180,t+i*.082,.085,.21,id==='swoop'?520:1950+i*260)
+     break
+    case 'splat':case 'land':
+     this.tone(290,t,.22,.38,61);this.air(id==='land'?620:1760,t,.18,.24)
+     if(id==='splat')this.tone(520,t+.08,.105,.26,1300)
+     break
+    case 'spit':
+     this.air(720,t,.119,.16);this.air(2950,t+.17,.21,.21);this.tone(311,t+.35,.093,.128,84);break
+    case 'scooter':
+     for(const delay of [0,.18])this.tone(824,t+delay,.071,.217,810,'square')
+     this.tone(334,t+.08,.041,1.17,123,'triangle');break
+    case 'karaoke':{
+     const f=note([67,70,74,72,70,66][this.events[id]%6])
+     this.tone(f,t,this.voice?.028:.067,.41,f*.98,'triangle')
+     this.tone(f*.5,t+.04,.049,.25,f*.5,'triangle');break
+    }
     case 'sing':this.tone(note([62,64,66,69,71,69][this.events[id]%6]),t,.113,.56);break
     default:this.tone(392,t,.04,.22,id==='lift'?788:311,'triangle')
    }

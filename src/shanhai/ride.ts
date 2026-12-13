@@ -78,6 +78,7 @@ export class Ride {
  get section(){return sections.slice(1,-1).filter(x=>this.m>=x).length}
  get cruise(){return this.steady>=3.6}
  get moving(){return this.hold<=0&&!this.ending&&!this.stopped}
+ get airborne(){return false}
  get walking(){return this.stamina<=0||this.flags.has('tired')}
  get lane(){return this.x<2?0:this.x<4.5?1:2}
  get distanceToRider(){return (this.npc-this.m)/SCALE}
@@ -182,6 +183,13 @@ export class Ride {
    if(this.hold>0||this.stopped){
      this.pedalling=false;this.steady=this.cadence=this.vx=this.steer=this.effort=this.surge=0
      this.hold=Math.max(0,this.hold-dt);this.stamina=Math.min(100,this.stamina+dt*1.8)
+     this.events(dt,old);return
+   }
+   if(this.airborne){
+     // Momentum carries the bicycle until the wheels are back on the ground.
+     const metres=this.speed*dt/3.6
+     this.m+=metres*SCALE;this.wheel+=metres/.343
+     this.vx=this.steer=this.cadence=0;this.pedalling=false
      this.events(dt,old);return
    }
    const descending=glide(this.m), walking=this.walking

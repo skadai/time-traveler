@@ -1,5 +1,6 @@
 import {directionCodes,rideInput,stickAxes} from './controls'
 import {Soundtrack,samples} from './music'
+import {titles} from './park'
 import {Adventure} from './story'
 import {bag,map,prompt,subtitles,diary} from './notebook'
 import {costs,penalties,Ride,clamp,glide,hills,uphill,wind,LIMIT} from './ride'
@@ -51,7 +52,7 @@ function drawUI(){
  document.documentElement.lang=language==='zh'?'zh-CN':'en'
  ui.className=mode;overlay.innerHTML=''
  if(paused){
-   ui.innerHTML='<div class="veil"><section class="page"><small>SHENZHEN &nbsp; / &nbsp; 2026</small><h2>'+t('A quiet moment','歇一会儿')+'</h2><p>'+t('Push the stick up to ride, down to brake, left or right to steer. Use WASD or the arrow keys. J lifts, Space rings, F points, V changes view. Q / E shift manually. Tap the gear to switch back to auto.','摇杆上推骑行，左右转向，下拉刹车。电脑用方向键或 WASD，J 提车，空格按铃，F 指给她看，V 切换视角。默认自动换挡，点 − / ＋ 或按 Q / E 手动换挡，点挡位切回自动。')+'</p>'+btn('pause',t('Continue','继续骑行'),'primary')+btn('restart',t('Restart','重新出发'))+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></section></div>';return
+   ui.innerHTML='<div class="veil"><section class="page"><small>SHENZHEN &nbsp; / &nbsp; 2026</small><h2>'+t('A quiet moment','歇一会儿')+'</h2><p>'+t('Push the stick up to ride, down to brake, left or right to steer. Use WASD or the arrow keys. J lifts, Space rings, F points, V changes view. Q / E shift manually. Tap the gear to switch back to auto. Press K to catch Bean, then K when a nuisance is marked. Approach a ramp at 11 km/h or more and press J before takeoff or just after it.','摇杆上推骑行，左右转向，下拉刹车。电脑用方向键或 WASD，J 提车，空格按铃，F 指给她看，V 切换视角。默认自动换挡，点 − / ＋ 或按 Q / E 手动换挡，点挡位切回自动。看到小鸟按 K 收服，出现目标再按 K 投便便。运动公园靠蓝道中间上跳台，时速至少 11 公里，起跳前或刚腾空时按 J 空翻。')+'</p>'+btn('pause',t('Continue','继续骑行'),'primary')+btn('restart',t('Restart','重新出发'))+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></section></div>';return
  }
  if(mode==='check'){
    ui.innerHTML=top()+'<section class="intro gearCheck"><div class="eyebrow">'+t('01 · CHOOSE A HELMET','01　给敦敦挑顶头盔')+'</div>'+
@@ -73,6 +74,7 @@ function drawUI(){
  '<div id="meters"><div id="dial"><b id="speed"></b><small>km/h</small></div><span id="zone"></span><em id="streak"></em></div>'+
  '<div id="shifts">'+btn('lower','−')+btn('auto','5','gear')+btn('higher','＋')+'</div>'+
  '<div id="pad"><div id="stick" role="group" aria-label="'+t('Push up to ride, pull down to brake, move sideways to steer','上推骑行，下拉刹车，左右转向')+'"><span></span><b></b><b></b><b></b><b></b><i id="knob"></i></div></div>'+
+ '<button id="park" hidden><span></span><small></small></button>'+
  '<div id="actions">'+btn('bell',t('Bell','车铃'))+btn('point',t('Point','指给她'))+btn('hop',t('Lift','提车'))+'</div>'+
  '<button id="mini" data-act="map" aria-label="'+t('Map','地图')+'"></button>'+
  '<div id="pack">'+btn('bag',t('Bag','背包'))+btn('view','◉')+'</div>'
@@ -81,7 +83,35 @@ function gearText(){return r.automatic?t('Auto shift','自动变速'):t('Manual'
 function text(id:string,v:string){
  const el=$(id);if(el.textContent!==v)el.textContent=v
 }
+function parkAction(){
+ const p=r.park,lip=p.near(r.m),i=p.mark(r),button=$('park') as HTMLButtonElement
+ const jump=!!lip||p.flying,wild=p.wild(r),age=r.time-p.sent
+ const hit=p.target>=0&&age>=1.02
+ const landed=r.time-p.landed<1.35&&p.spin>=0
+ const caught=r.time-p.caught<1.35
+ button.hidden=r.mini||r.sliding||!(jump||wild||landed||caught||i>=0||p.target>=0)
+ if(button.hidden){delete button.dataset.act;return}
+ const canFlip=p.flying?!p.trick&&p.duration>1&&p.progress(r.time)<.74:!!lip&&!p.armed
+ const active=canFlip||wild||i>=0
+ button.disabled=!active
+ button.dataset.act=jump?'flip':'bird'
+ button.className=jump||landed?'jump':hit||caught?'hit':''
+ const who=i<0?'':titles[p.people[i].kind][language==='zh'?0:1]
+ let title='',hint=''
+ if(jump){
+   title=p.missed&&p.trick?t('Too late','起翻太迟'):p.trick?t('Backflip','后空翻 360°'):p.armed?t('Ready!','已蓄力'):active?t('Flip · J','空翻 · J'):t('Airborne','腾空中')
+   hint=p.flying?(p.progress(r.time)>.34&&!p.trick?t('Too late','已过时机'):t('In the air','腾空中')):Math.abs(r.x)>1.24?t('Centre lane','回到蓝色车道'):r.speed<11?t('Speed up to 11','加速到 11 km/h'):t('Ramp','跳台')+' · '+Math.ceil(lip-r.m)+' m'
+ }else if(landed){title=p.missed?t('Bumpy!','颠了一下'):t('Landed!','漂亮落地！');hint=p.missed?t('Lost 3 s','时间 −3 秒'):t('+100 · Joy +5','+100 分 · 开心 +5')}
+ else if(caught){title=t('Got Bean!','抓到豆豆啦');hint=t('Bird on your team','小鸟跟上啦')}
+ else if(wild){title=t('Catch bird · K','抓小鸟 · K');hint=t('A flying friend','让它跟着你')}
+ else if(i>=0){title=t('Poop · K','投便便 · K');hint=who+' · '+Math.ceil(p.people[i].at-r.m)+' m'}
+ else if(p.target>=0){title=hit?t('Splat!','命中！'):t('Incoming','豆豆出击');hint=hit?t('+50 · Joy +3','+50 分 · 开心 +3'):titles[p.people[p.target].kind][language==='zh'?0:1]}
+ const top=button.firstElementChild!,bottom=button.lastElementChild!
+ if(top.textContent!==title)top.textContent=title
+ if(bottom.textContent!==hint)bottom.textContent=hint
+}
 function hud(){
+ parkAction()
  narrative()
  const zh=language==='zh'
  text('clock','☀ '+r.clock);$('clock').style.setProperty('--drop',Math.floor(r.elapsed/540*9)+'px');text('place',parts[r.section][zh?0:1])
@@ -136,12 +166,12 @@ function act(id:string){
  if(id==='close'||panel&&id==='pause'){panelView('');return}
  if(id==='wipe'){r.oily=false;panelView('bag');return}
  if(id?.startsWith('use:')){
-   const item=id.slice(4) as keyof Ride['bag']
-   if(r.bag[item]>0){
-     // Restore the ride's sound and captions before the child reacts to oily hands.
-     panelView('')
-     r.give(item)
-   }
+  const item=id.slice(4) as keyof Ride['bag']
+  if(r.bag[item]>0){
+    // Restore the ride's sound and captions before the child reacts to oily hands.
+    panelView('')
+    r.give(item)
+  }
   return
  }
  if(panel)return
@@ -173,7 +203,8 @@ function act(id:string){
      r.shift(id==='lower'?-1:1)
    }
    break
- case 'hop':r.hop();break
+ case 'flip':case 'hop':r.hop();break
+ case 'bird':r.park.useBird(r);break
  case 'bell':r.ring();break
  case 'point':r.resolve('point');break
  }
@@ -186,7 +217,7 @@ function checkTyre(at:number){
 let stick={x:0,y:0}
 const swipes=new Map<number,number>()
 const keys=new Set<string>()
-const bindings:Record<string,string>={KeyJ:'hop',KeyQ:'lower',KeyE:'higher',KeyF:'point',Space:'bell',KeyV:'view',Escape:'pause',KeyB:'bag',KeyM:'map'}
+const bindings:Record<string,string>={KeyK:'bird',KeyJ:'hop',KeyQ:'lower',KeyE:'higher',KeyF:'point',Space:'bell',KeyV:'view',Escape:'pause',KeyB:'bag',KeyM:'map'}
 function syncInput(){Object.assign(r,rideInput(keys,stick))}
 function releaseStick(){
  const id=heldStick
@@ -236,6 +267,7 @@ document.addEventListener('pointerdown',e=>{
  const el=e.target===ui?document.elementFromPoint(e.clientX,e.clientY):e.target as Element
  if(!el)return
  const a=el.closest<HTMLElement>('[data-act]')?.dataset.act
+ if(el.closest('button:disabled'))return
  if(a==='tyre'){
    unlock()
    if(!squeeze&&!r.checked)squeeze={pointer:e.pointerId,start:e.timeStamp}
@@ -338,7 +370,7 @@ function loop(now:number){
    if(finalTime>82)mode='diary'
  }
  if(!paused&&!panel&&mode==='ride'&&!document.hidden){
-   r.advance(dt)
+   r.advance(dt*(r.park.target>=0?.68:r.park.trick?.76:1))
    if(r.combo>=3&&r.time>drum){drum=r.time+.42;sound('drum')}
    if(r.ending){mode='end';resetKeys()}
  }

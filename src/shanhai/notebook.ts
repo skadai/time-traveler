@@ -11,6 +11,7 @@ export function subtitles(id:string){
  return '<span>'+v[0]+'</span><small>'+v[1]+'</small>'
 }
 export const labels:Record<string,[string,string]>={
+ companion:['小鸟豆豆','Bean the bird'],flip:['空翻 360°','Backflip'],
  play:['攀岩墙','Climbing wall'],slide:['滑梯','Slide'],plane:['飞机','Plane'],bird:['白鹭','Egret'],rare:['琵鹭','Spoonbill'],thirst:['喝水','Water'],hungry:['饼干','Biscuit'],dog:['柯基','Corgi'],boat:['帆船','Sailboat'],bell:['按铃','Bell'],steer:['扶稳车把','Steer'],help:['修车','Repair'],signal:['红灯','Red light'],pee:['洗手间','Restroom'],comfort:['哄敦敦','Comfort'],sing:['儿歌','Song'],sleep:['好梦','Dream'],why:['高架桥','Bridge'],fish:['鱼','Fish'],helmetWhy:['头盔','Helmet'],ping:['接球','Catch'],photo:['合影','Portrait'],climb:['攀岩','Climb'],wheel:['摩天轮','Wheel']
 }
 export function map(r:Adventure,big=false){
@@ -100,6 +101,7 @@ export function diary(r:Adventure,album:Map<string,string>){
  return '<div class="veil"><article class="page diary"><small>SHENZHEN · 2026　 /　'+r.clock+'</small><h2>'+t('Our ride','敦敦的骑行日记')+'</h2><p>'+t('Dundun gives Dad ','敦敦给爸爸打了 ')+score+t(' out of 100.',' 分。')+t('  Courtesy ','　文明 ')+r.civility+t('　Combo ','　连击 ')+r.best+'</p>'+
  '<svg viewBox="0 0 300 70"><path d="M12 10V63H288" stroke="#ab8759" fill="none"/><polyline fill="none" stroke="#ae4d2e" stroke-width="2" points="'+graph+'"/>'+marks+'</svg>'+
  '<small>'+t('Dundun’s joy · ','开心曲线 · ')+Math.round(r.happy)+'/100</small>'+
+ (r.park.ramps||r.park.pet?'<p>'+t('Bonus points ','趣味分 ')+r.park.points+t(' · Jumps ','　腾空 ')+r.park.ramps+t(' · Flips ','　空翻 ')+r.park.flips+(r.park.pet?t(' · Bird hits ','　豆豆命中 ')+r.park.hits:'')+'</p>':'')+
  '<h3>'+t('Stickers','今天的贴纸')+'</h3>'+list(r.stickers)+
  '<h3>'+t('Sightings','路上遇见')+'</h3>'+list(r.finds)+
  '<h3>'+t('Our album','纪念相册')+'</h3>'+Array.from(new Set(r.photos)).map(tag=>album.has(tag)?'<figure tabindex="0" role="button"><img src="'+album.get(tag)+'" alt="'+name(tag)+'"><figcaption>'+name(tag)+'</figcaption></figure>':name(tag)).join('')+
