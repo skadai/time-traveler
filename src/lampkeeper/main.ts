@@ -5,7 +5,7 @@ import { World } from './world'
 import { City } from './places'
 import { Run, DeckTurn, story, rest, titles, lanterns, opening, lengths, boats, crossing, deck, tower, clamp, type Stage, type Cue } from './run'
 import lines from './voices.json'
-import { Sound,hasTake } from './audio'
+import { Sound,hasTake,isMusic } from './audio'
 import recordings from './recordings.json'
 import { restoreLanguage, selectLanguage, t } from '../core/language'
 import { $, zh, pair, button, stamp, drawMap, bag, items, choice, result, album, showActivity, drawActivity } from './panels'
@@ -112,7 +112,7 @@ function home(){
  r=new Run();first=false;change('cover');sound.stage=0
 }
 const action=(k:string,txt:string)=>button(k,txt,'gold')
-const takes=(['name','danger','signal','vespers'] as const).filter(k=>k!=='vespers'||recordings.service)
+const takes=['name','danger','signal','vespers','alternate'] as const
 let original=false
 let listening=-1,listenVersion=0
 function stopListening(){
@@ -130,7 +130,7 @@ function audition(index:number){
  select(same?-1:index)
  if(same){status.textContent=t('Stopped','已停止');return}
  const take=takes[index]
- const speaker=take==='vespers'?'':hasTake(take)&&!original?'Seed · ':t('Original · ','原配音 · ')
+ const speaker=isMusic(take)?'':hasTake(take)&&!original?'Seed · ':t('Original · ','原配音 · ')
  status.textContent=t('Loading…','载入中…')
  void sound.listen(take,()=>{
   if(version!==listenVersion)return
@@ -154,11 +154,11 @@ function popup(id:string,n=0){
  if(id==='audio'){
   title=t('Voices of the last night','最后一夜的声音')
   cap=t('CONSTANTINOPLE　/　1453','君士坦丁堡　/　1453')
-  const actors=[t('Irene','伊琳娜'),t('Watchman','守军'),t('Captain Diedo','迪耶多船长'),t('The last service','最后的礼拜')]
+  const actors=[t('Irene','伊琳娜'),t('Watchman','守军'),t('Captain Diedo','迪耶多船长'),t('Last service · A','最后的礼拜 · A'),t('Last service · B','最后的礼拜 · B')]
   body='<div class="reel">'+takes.map((take,i)=>{
-   const music=take==='vespers'
-   const lang=music?t('Music','配乐'):(hasTake(take)&&!original?'Seed · ':'')+(take==='signal'?t('Italian','意大利语'):t('Greek','希腊语'))
-   const line=music?t('Hagia Sophia','圣索菲亚大殿'):lines[take][zh()?2:3]
+   const music=isMusic(take)
+   const lang=music?(take==='vespers'?'1:16':'0:42'):(hasTake(take)&&!original?'Seed · ':'')+(take==='signal'?t('Italian','意大利语'):t('Greek','希腊语'))
+   const line=music?(take==='vespers'?t('Hagia Sophia · in game','圣索菲亚 · 游戏配乐'):t('Alternate excerpt','另一版节选')):lines[take][zh()?2:3]
    return button('take'+i,'<span class="disc" aria-hidden="true"></span><span class="take"><b>'+actors[i]+'</b> <small>'+lang+'</small><span>'+line+'</span></span>','recording')
   }).join('')+'</div><small id="listen-status" role="status">'+t('Choose a track to listen','点选一段试听')+'</small>'
   const compare=original?t('Hear Seed voices','切到 Seed 配音'):t('Hear original voices','切到原配音')
@@ -216,12 +216,12 @@ function command(id:string){
  if(id==='select'||id==='album'||id==='pause'||id==='map'||id==='satchel')popup(id)
  if(id==='mute'){sound.toggle();popup('pause')}
  if(id==='audio')popup('audio')
- if(modal==='audio'&&/^take[0-3]$/.test(id)&&Number(id.slice(-1))<takes.length)audition(Number(id.slice(-1)))
+ if(modal==='audio'&&/^take[0-4]$/.test(id)&&Number(id.slice(-1))<takes.length)audition(Number(id.slice(-1)))
  if(modal==='audio'&&id==='compare'){
   const active=listening
   original=!original
   popup('audio')
-  if(active>=0&&takes[active]!=='vespers')audition(active)
+  if(active>=0&&!isMusic(takes[active]))audition(active)
   else $('listen-status').textContent=original?t('Original voices','当前为原配音'):t('Seed voices','当前为 Seed 配音')
  }
  if(id==='turn'&&mode==='run'&&!modal&&r.stage===1&&!r.activity&&!r.air&&!r.near&&!r.pose&&turn.begin(heading,r.yaw)){

@@ -244,3 +244,20 @@ body.ending #leaf{padding:18px 22px;background:#121a2bec}
  .reel{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
  .take>span{font-size:12px}.disc{width:28px}
 }
+
+#leaf button[data-do=compare]{flex:1.5}
+@media(max-height:640px){
+ .reel{margin:5px 0 7px}
+ #leaf .recording{padding:6px 3px}
+ .take small{font-size:11px}
+ #leaf button[data-do=compare]{font-size:13px;padding:6px}
+}
+@media(max-height:445px) and (min-width:620px){
+ #leaf:has(.reel){padding:12px 20px}
+ #leaf:has(.reel) h2{font-size:21px;margin:3px 0}
+ #leaf:has(.reel) .caption{display:none}
+ #leaf .reel .recording:first-child{grid-column:span 2}
+ #leaf:has(.reel) .actions{margin-top:6px}
+ #leaf .recording{padding:4px 2px}
+ .take{line-height:1.25}
+}

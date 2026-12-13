@@ -12,7 +12,9 @@ The story order is defined in `run.ts`, independently of the model IDs. The main
 - `walls.py` builds the connected walkway and three vaulted towers, including their thresholds. `district.ts` puts the lanes, hillside roofs and domes, moat, fires, cypresses and tent rows on either side. The sky, distant horizon paintings and base stone texture are retained from the prototype.
 - `places.ts` stages the tidal harbour, nave, relief route and escape. `world.ts` manages light sources. The offline edition uses the same outline pass as the regular game. The quick entry skips the pass.
 - `panels.ts` contains the maps, choices, results and archive. Historical image credits are in `public/lampkeeper/archive/sources.txt`. The gate story is disputed. Characters, cargo and passenger routes are fictional.
-- `voices.json` stores dialogue and translations. The 33 local speech clips were created using macOS speech synthesis and FFmpeg. The score runs in Web Audio.
+- `voices.json` stores dialogue and translations. The original 33 macOS speech clips stay in `voices/`. The three Seed Audio 1.0 samples in `seed/` share the original cue IDs. Only the takes listed in `recordings.json` override in-game playback. The cover player can switch to the original voice and restart the same line.
+- PowerPack delivered two music variants. `vespers.mp3` is a 76-second excerpt of A for Hagia Sophia. `vespers-b.mp3` is a 42-second preview of B. The build checks their inclusion in the quick route and standalone chapter. The music clock pauses with the game and ducks during speech and sung responses. The rest of the score and the response notes use Web Audio.
+- These are test takes. The Greek words for the age and falling stones need pronunciation review before a final voice pass.
 
 ## Rebuilding the active meshes
 

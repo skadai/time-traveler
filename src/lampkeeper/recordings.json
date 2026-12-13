@@ -1,1 +1,5 @@
-{"seed":[],"service":""}
+{
+  "seed": ["name", "danger", "signal"],
+  "service": "vespers.mp3",
+  "alternate": "vespers-b.mp3"
+}

@@ -6,7 +6,10 @@ import type {Cue} from './run'
 import { Chapel } from './score'
 import recordings from './recordings.json'
 
-export type Recording=Cue|'vespers'
+export type Recording=Cue|'vespers'|'alternate'
+export function isMusic(id:Recording):id is 'vespers'|'alternate'{
+  return id==='vespers'||id==='alternate'
+}
 export const hasTake=(id:string)=>(recordings.seed as string[]).includes(id)
 export class Sound {
   muted=false
@@ -26,7 +29,8 @@ export class Sound {
   private step=0
   private heard=0
   private recording(id:Recording,original=false){
-    const path=id==='vespers'?recordings.service:(!original&&hasTake(id)?'seed/':'voices/')+id+'.mp3'
+    const path=isMusic(id)?(id==='vespers'?recordings.service:recordings.alternate):
+      (!original&&hasTake(id)?'seed/':'voices/')+id+'.mp3'
     if(!this.clips.has(path)){
       const ctx=this.ctx!
       const src=asset(path)
@@ -53,7 +57,7 @@ export class Sound {
     const key=this.token
     for(let tryNo=0;tryNo<2;tryNo++){
       try{
-        const buf=await this.recording(id)
+        const buf=await this.recording(id,tryNo>0&&hasTake(id))
         if(key!==this.token||this.muted)return
         const src=this.ctx.createBufferSource()
         src.buffer=buf;src.connect(this.master);src.start();src.onended=()=>{if(this.voice===src)this.voice=undefined};this.voice=src;this.heard++;return buf.duration
@@ -76,7 +80,7 @@ export class Sound {
       if(key!==this.previewToken)return false
       const src=ctx.createBufferSource(),gain=ctx.createGain()
       src.buffer=buf
-      gain.gain.value=id==='vespers'?.76:.9
+      gain.gain.value=isMusic(id)?.76:.9
       src.connect(gain)
       // A deliberate audition never changes the player's mute setting.
       gain.connect(this.output)
