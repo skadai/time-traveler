@@ -273,7 +273,9 @@ export class Ride {
      if(!a.met&&prev>=old-.45*SCALE&&a.at<=this.m+(runner?1.17:.58)*SCALE&&Math.abs(this.x-a.x)<(a.type==='puddle'?.72:.58)){
        if(runner){
          a.impact=this.time
-         const side=Math.abs(a.x-this.x)<.06?(this.vx<=0?1:-1):Math.sign(a.x-this.x)
+         // In a head-on encounter use the side away from the right shoulder
+         // camera, unless the rider is already steering that way.
+         const side=Math.abs(a.x-this.x)<.06?(this.vx<-.1?1:-1):Math.sign(a.x-this.x)
          a.deflect=side*1.19
        }
        a.met=true;this.contact(a.type)

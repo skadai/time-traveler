@@ -89,16 +89,27 @@ export async function world(canvas:HTMLCanvasElement){
  const bars=bumps.map(m=>{const o=make(scene,'Bump');follow(o,m);return o})
  const visitors=traffic.map(a=>{
    const pedestrian=a.type==='person'||a.type==='runner'?person(scene,make):null,cyclist=a.type==='bike'?bicycle(scene,make,false):null
+   const runnerMaterials=new Set<T.MeshLambertMaterial>()
    if(a.type==='runner'){
      pedestrian!.cap.visible=false
      pedestrian!.head.children[2].visible=false
+     make(pedestrian!.head,'Fringe',1.08)
+     // Separate the runner from the shared vertex-paint material. Fading one
+     // passer-by must never change the opacity of the bicycle or street.
+     const shared=pedestrian!.torso.material,cloth=shared.clone()
+     pedestrian!.root.traverse(part=>{
+       if(!(part instanceof T.Mesh))return
+       if(part.material===shared)part.material=cloth
+       runnerMaterials.add(part.material)
+     })
      pedestrian!.torso.material=pedestrian!.torso.material.clone()
+     runnerMaterials.add(pedestrian!.torso.material)
      pedestrian!.torso.material.color.set(a.x<3.3?0x58e6ed:0xfe886e)
    }
    const o=pedestrian?.root||cyclist?.root||(a.type==='puddle'?group(scene):make(scene,a.type==='dog'?'Corgi':'Ball'))
    follow(o,a.m,a.x,a.type==='ball'?.122:0);o.rotation.y+=Math.PI
    const paws=a.type==='dog'?Array.from({length:4},()=>make(o,'Paw')):[]
-   return {a,o,pedestrian,cyclist,paws}
+   return {a,o,pedestrian,cyclist,paws,runnerMaterials}
  })
  let quality=1,baseFov=51
  function resize(){
@@ -271,6 +282,18 @@ export async function world(canvas:HTMLCanvasElement){
    }
    const fov=(onboard?(portrait?96:78):baseFov)+widen+7*motion+1.7*surge
    if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix()}
+   // A side swipe can send the runner towards the lens instead. Ease out
+   // before the head fills the frame, even if the rider steers back across.
+   for(const {o,runnerMaterials} of visitors){
+     if(!o.visible||!runnerMaterials.size)continue
+     const distance=Math.hypot(eye.x-o.position.x,eye.z-o.position.z)
+     const k=onboard?clamp((distance-.44)/.45):clamp((distance-1.55)/1.3)
+     if(!k){o.visible=false;continue}
+     for(const mat of runnerMaterials){
+       mat.opacity=k*k*(3-2*k)
+       mat.transparent=k<1
+     }
+   }
    camera.position.copy(eye);camera.lookAt(aim)
    if(riding)camera.rotateZ((onboard?r.lean*.37:0)+.037*r.shake)
    seasideDraw(camera,t,r.elapsed,dusk)

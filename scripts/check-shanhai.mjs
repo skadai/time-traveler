@@ -103,6 +103,7 @@ for(const speed of [7,18,30])for(const offset of [-.48,0,.48]){
    }
  }
  assert(beside>0&&Math.abs(runner.deflect)>1&&r.penalties.join()==='runner')
+ if(!offset)assert(runner.deflect<0,'Head-on runner must exit opposite the right shoulder camera')
 }
 for(let i=0;i<50;i++){
  const r=ride();r.combo=4;const living=i%5<3
