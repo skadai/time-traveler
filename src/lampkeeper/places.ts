@@ -1,9 +1,10 @@
 import * as T from 'three'
+import { StreetFire } from './streetFire'
 import { district } from './district'
 import { loadMinette } from '../cat/minette'
 import { Actor } from './cast'
 import { World, glow, toon, GLOW } from './world'
-import { boats, deck, wave, hazards, pages, screens, forks, refuge, sweepX, people, wells, stations, taps, oil, Run, clamp, tower } from './run'
+import { boats, deck, wave, pages, screens, forks, refuge, sweepX, people, wells, stations, taps, oil, Run, clamp, tower } from './run'
 
 const warmHaze=new T.Color(0xffbd98)
 const pi=Math.PI,tau=2*pi
@@ -462,7 +463,7 @@ function shop(b:Paint,s:number,d:number,i:number){
  for(let i=-5;i<=5;i++)bay(3.59,h-.211,i*.624,1.45,.17,.125,wood[2])
  b.shape(newRoof,s*7.38,h+.815,d,5.2,1.89,5.02,0x994132)
 }
-function town(g:T.Group){
+function town(g:T.Group,fire:StreetFire){
  const b=new Paint(g),gate=place(g,new T.Group(),-2,0,61)
  b.box(0,-.49,72.9,8.6,.94,156,0x756161)
  // The old market continues along both shoulders of the quay, behind the shops.
@@ -530,14 +531,13 @@ function town(g:T.Group){
        b.box(s*2.548,4.63,d,.06,.096,1.35,brass)
      }
    }
-   b.box(u,2.45,d,.39,.14,.23,brass)
    for(let j=0;j<5;j++)b.box(s*5.4,1+j*1.88,d,3.04,.12,7,red)
    b.box(s*5.36,10.5,d,3,1.74,3.7,choose(stones))
-   b.lamp(s*3.68,2.55,d);star(g,s*3.68,2.83,d,2.8)
+   fire.sconce(b,s,2.44,d)
   }
   for(let d=70;d<148;d+=7){
     shop(b,s,d,d/7)
-    if(d%3){b.lamp(s*3.8,2.06,d);star(g,s*3.8,2.32,d,2.3)}
+    if(d%3)fire.sconce(b,s,2.04,d+1.15,true)
   }
  }
  // A recessed gate in the western wall leaves the port road open.
@@ -585,7 +585,7 @@ export class City{
   moon!:T.Sprite
   horizon!:T.Sprite
   smoke:T.Sprite[]=[]
-  fire:T.Sprite[]=[]
+  fire=new StreetFire(this.street)
   gust:T.Group[]=[]
   people:Actor[]=[]
   friends:Actor[]=[]
@@ -659,7 +659,7 @@ export class City{
    }
    distant.finish()
    this.rings=lanternHall(this.hall)
-   this.door=town(this.street)
+   this.door=town(this.street,this.fire)
    const zone=place(w.wall,this.danger,0,12.042,0)
    for(const radius of [1,.89]){
      const rim=place(zone,new T.Mesh(new T.RingGeometry(radius-.055,radius,56),new T.MeshBasicMaterial({color:0x77ffcb,side:T.DoubleSide})),0,0,0)
@@ -782,19 +782,9 @@ export class City{
    ship(this.street,0,0,160,7.5,18,red,false)
    this.endingBoat=ship(this.street,0,0,182,8.5,20,red,true)
    for(let i=0;i<6;i++)ship(this.street,(i%2?1:-1)*(14+rand()*17),-.4,156+i*12,5,15,choose(cloth),true)
-   const kindling=new Paint(this.street),tip=new T.ConeGeometry(.21,.8,6)
-   for(const [d,x] of hazards){
-     for(let j=0;j<5;j++){
-       kindling.box(x,j*.068+.07,d+.14*j-.3,2.41,.13,.21,j%2?0x331e25:0x743125,Math.sin(j)*.33)
-       for(const side of [-1,1]){
-         const c=x+(.22+j*.137)*side
-         kindling.shape(tip,c,.58,d+.3*Math.sin(j),1,rand()+.55,1,0xffb842,.15,0,side*.23,true)
-       }
-     }
-    for(let j=0;j<6;j++)this.fire.push(star(this.street,x+rand()*1.6-.8,.32+rand()*1.2,d+rand()-.5,2, j%2?0xff8034:0xff3b13,1))
-   }
+   const kindling=new Paint(this.street)
+   this.fire.finish(kindling)
    kindling.finish()
-   for(let i=0;i<4;i++)lampLight(this.street,i%2?1:-1,2,90+i*16,28,17)
    for(const d of [19,36,49]){
     const g=place(this.street,new T.Group(),0,0,d)
     for(let j=0;j<13;j++){
@@ -945,7 +935,7 @@ export class City{
    })
    this.relief.forEach((o,i)=>o.visible=n===3&&i<r.cups)
    this.gust.forEach(g=>g.children.forEach((o,i)=>o.position.x=(i*.57+t*3.9)%7.6-3.8))
-   this.fire.forEach((o,i)=>o.scale.y=2.98+Math.sin(t*8+i*.8)*1.29)
+   if(n===4)this.fire.update(t,r.d)
    this.smoke.forEach((o,i)=>{
      const y=(t*1.2+i*2.92)%55
      o.position.y=19+y;o.position.x=(i%2?1:-1)*(18+i%5*16)+y*.51+Math.sin(i+t*.56)*2
