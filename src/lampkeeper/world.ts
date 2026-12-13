@@ -1,3 +1,4 @@
+import { loadProps } from './props'
 import { asset } from './media'
 import { modelBytes } from '../core/model'
 import layout from './layout.json'
@@ -96,7 +97,7 @@ export class World {
     const image = (file:string)=>tl.loadAsync(asset(file))
     const [walls, sky, camp, city, stone] = await Promise.all([
       read('walls'), image('sky.webp'), image('camp.webp'), image('city.webp'),
-      image('stone.jpg'), Actor.load()
+      image('stone.jpg'), Actor.load(), loadProps()
     ])
     this.layout = layout
     this.stone = stone

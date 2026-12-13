@@ -4,6 +4,7 @@ import { district } from './district'
 import { loadMinette } from '../cat/minette'
 import { Actor } from './cast'
 import { World, glow, toon, GLOW } from './world'
+import { hull, rig, bookChest } from './vessel'
 import { boats, deck, wave, pages, screens, forks, refuge, sweepX, people, wells, stations, taps, oil, Run, clamp, tower } from './run'
 
 const warmHaze=new T.Color(0xffbd98)
@@ -24,6 +25,7 @@ let seed=1453
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 function choose(a:number[]){return a[Math.floor(rand()*a.length)]}
 const unit=new T.Vector3(0,1,0),matrix=new T.Object3D()
+const flipY=new T.Quaternion().setFromAxisAngle(unit,Math.PI)
 const basic=new T.MeshBasicMaterial({side:T.DoubleSide})
 const lit=toon({side:T.DoubleSide})
 export class Paint {
@@ -72,7 +74,11 @@ function lampLight(g:THREEObject,x:number,y:number,d:number,power=8,range=12){
 function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue:number,sail:boolean){
   const boat=place(root,new T.Group(),x,y,d),b=new Paint(boat)
   const dock=!sail
-  b.box(0,-.42,0,w,.8,length,ink)
+  if(dock)b.box(0,-.42,0,w,.8,length,ink)
+  else{
+    // Sailing ships get a lofted hull with a raised bow and stern.
+    boat.add(hull(w,length,hue))
+  }
   for(let i=0;i<length/.35;i++){
     const k=-length/2+.17+i*.35
     b.box(0,-.042,k,w,.09,Math.min(.335,Math.max(.015,length/2-k+.17)),choose(wood))
@@ -80,7 +86,7 @@ function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue
   }
   for(const s of [-1,1]){
     const side=s*w/2
-    for(let j=0;j<5;j++)b.box(side,-.14-j*.26,0,.12,.24,length, j===1?ochre:j===2?hue:0x6c433b)
+    if(dock)for(let j=0;j<5;j++)b.box(side,-.14-j*.26,0,.12,.24,length, j===1?ochre:j===2?hue:0x6c433b)
     if(dock)for(let k=-length/2;k<=length/2;k+=3){
       b.col(side,-.27,k,.14,1.9,ink);b.col(side,.5,k,.16,.18,cream);b.hoop(side,.35,k,.15,ochre)
       if(k+3<=length/2){
@@ -88,23 +94,15 @@ function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue
       }
     }
     else{
-      b.box(side,.12,0,.105,.3,length,0xb06239);b.box(side,.28,0,.15,.045,length,brass)
-      for(let j=-1;j<2;j++)b.rod(side,0,j*length*.38,side*.65,7,0,.025,ink)
-      for(const f of [-1,1]){
-        const end=length*.5*f
-        b.rod(side,0,end,side*.34,.62,end+f*.34,.16,0x73413c)
-      }
+      // Port shrouds run to the masthead; the starboard side stays clear for jumps between decks.
+      if(s<0)for(let j=-1;j<2;j++)b.rod(side,.3,j*length*.24,-w*.42,8.55,0,.022,ink)
     }
   }
   if(sail){
     const a=-w*.42
-    b.col(a,4.36,0,.104,9.6,ink);b.col(a,8.71,0,.17,.24,brass)
-    b.rod(a,6.7,-length*.32,a,9,length*.32,.078,ink)
-    for(let i=0;i<12;i++){
-      const u=i/12,z=length*(u-.46)*.57
-      const top=6.94+2*u,low=2.3+u*.78
-      b.shape(cube,a-.26-.52*Math.sin(pi*u),.5*(low+top),z,.06,top-low,length*.052,(i%4===0||i===11)?hue:0xf3d6b5,.04,.03,0)
-    }
+    boat.add(rig(a,length,hue))
+    // Forestay to the stem head, backstay to the stern cabin.
+    b.rod(a,8.9,0,0,1.35,-length*.7,.02,ink);b.rod(a,8.9,0,0,1.8,length*.6,.02,ink)
     b.box(a+.68,8.75,0,1.33,.42,.05,red,-.18,.13)
     b.col(w*.45,.75,-1,.06,1.62,ink);b.lamp(w*.45,1.6,-1)
     star(boat,w*.45,1.76,-1,1.65)
@@ -115,12 +113,8 @@ function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue
   }
   if(sail)for(const f of [-1,1]){
     const d=length*.5*f
-    // Taper both ends below the deck so ropes and rails meet the hull.
-    for(let j=0;j<6;j++){
-      const edge=1-j*.14
-      b.box(0,-.64+j*.033,d+f*(.038+.057*j),w*edge,1.12,.065,j%2?0x643a32:0x85462e)
-    }
-    b.box(0,-.38,d+f*.35,.29,1.45,.19,wood[0])
+    // Stem and sternpost rise out of the lofted hull.
+    b.box(0,.05,d+f*(f<0?length*.2:length*.13)*.92,.22,1.25,.2,wood[0],0,0)
     for(const side of [-1,1]){
       b.rod(side*w*.17,.6,d+f*.36,0,.25,d+f*.35,.098,wood[1])
     }
@@ -802,10 +796,7 @@ export class City{
    dust.setAttribute('position',new T.BufferAttribute(v,3))
    this.snow=new T.Points(dust,new T.PointsMaterial({map:GLOW,transparent:true,color:0xffcc78,blending:T.AdditiveBlending,depthWrite:false,size:.11}))
    this.snow.userData.noOutline=true;s.add(this.snow)
-   const b=new Paint(this.chest)
-   b.box(0,.26,0,.87,.5,.5,0x844b35)
-   for(const x of [-.31,.31])b.box(x,.27,0,.06,.56,.55,brass)
-   b.box(0,.43,-.25,.25,.17,.08,brass);b.finish()
+   this.chest.add(bookChest())
    const pail=new Paint(this.waterPail)
    pail.col(0,.24,0,.25,.45,wood[0]);pail.col(0,.48,0,.228,.04,0x5ad5ee,true)
    pail.shape(half,0,.437,0,.235,.213,.18,ink)
@@ -1029,6 +1020,12 @@ export class City{
    w.irene.position.set(end?0:r.x,12+r.h,-r.d-travel)
    w.irene.rotation.y=end?.64-.93*Math.min(1,travel*.092):r.yaw;w.irene.visible=!face
    w.irene.pose(t,dt,r.speed,r.cloak,r.pose||r.activity?.87:0,r.air/.89,end?-.35+.28*Math.sin(t):0,r.water||n===1&&r.kitten||r.brace,r.impulse,Math.sin(pi*Math.min(1,r.bruised/.74)))
+   if(r.chest&&!end){
+    // Strapped to her back: follow the torso so it leans and bobs with her stride.
+    const torso=w.irene.torso;w.irene.updateMatrixWorld(true)
+    torso.localToWorld(this.chest.position.set(0,.7,-.32))
+    torso.getWorldQuaternion(this.chest.quaternion).multiply(flipY)
+   }
    this.bundle.visible=n===0&&r.repair<0&&(!r.brace||!face)
    this.bundle.position.set(1.7,12.94,-52);this.bundle.rotation.y=pi/2
    if(r.brace){w.irene.limbs[1].hand.getWorldPosition(this.bundle.position);this.bundle.rotation.y=r.yaw}

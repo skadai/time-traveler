@@ -7,7 +7,8 @@ export async function feet() {
  const js=(await build({entryPoints:['src/lampkeeper/cast.ts'],write:false,bundle:true,format:'esm'})).outputFiles[0].text
  const shadow={createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}
  globalThis.document={createElement:()=>({getContext:()=>shadow})}
- globalThis.window={lampFiles:{'cast.glb.gz':'data:application/gzip;base64,'+readFileSync('public/lampkeeper/cast.glb.gz').toString('base64')}}
+ const gz=name=>'data:application/gzip;base64,'+readFileSync('public/lampkeeper/'+name).toString('base64')
+ globalThis.window={lampFiles:{'cast.glb.gz':gz('cast.glb.gz'),'costume.glb.gz':gz('costume.glb.gz')}}
  let Actor
  try{
   ;({Actor}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64')))
@@ -19,9 +20,11 @@ export async function feet() {
  let count=0,drift=0,height=0
  for(let persona=0;persona<6;persona++){
   const actor=new Actor(persona)
-  const boot=actor.limbs[0].ankle.children[0].geometry
-  boot.computeBoundingBox()
-  const sole=boot.boundingBox.min.y
+  // The boots are part of the skinned costume, tailored in the torso's rest frame.
+  let low=Infinity
+  for(const {geometry} of Actor.costume){geometry.computeBoundingBox();low=Math.min(low,geometry.boundingBox.min.y)}
+  const sole=low-actor.limbs[0].ankle.getWorldPosition(actor.position.clone()).y/actor.scale.y
+  if(process.env.FEET_DEBUG)console.log("sole",persona,low,sole)
   for(const [speed,duck] of [[2.42,false],[4.6,false],[2.14,true]]){
    const last=[null,null],dt=1/60
    for(let i=0;i<192;i++){

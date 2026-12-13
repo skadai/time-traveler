@@ -1,8 +1,24 @@
 import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { loadPaintedMeshes } from '../core/painted-meshes'
+import { modelBytes } from '../core/model'
 import { asset } from './media'
 
 type Sculpt = Awaited<ReturnType<typeof loadPaintedMeshes>>
+// The costume below the head is one skinned mesh tailored in Blender (scripts/lampkeeper/body.py).
+// Its weights name the joints below, so the procedural pose drives one deforming body.
+type Costume = {geometry:T.BufferGeometry,dye:string,bones:string[]}[]
+async function loadCostume(file:string):Promise<Costume>{
+ const {scene}=await new GLTFLoader().parseAsync(await modelBytes(file),'')
+ const parts:Costume=[]
+ scene.traverse(o=>{
+  const m=o as T.SkinnedMesh
+  if(!m.isSkinnedMesh)return
+  if(!m.geometry.getAttribute('color'))throw Error('Missing vertex colour: costume')
+  parts.push({geometry:m.geometry,dye:(m.material as T.Material).name,bones:m.skeleton.bones.map(b=>b.name)})
+ })
+ return parts
+}
 const coats = [0x25647a,0x346481,0xbe6840,0x5c7890,0x498b78,0x9e4844,0x84638c,0x48757e]
 const shawls = [0xd74434,0xaa3831,0x3b7684,0xe4af64,0xeea441,0x278480,0xd28555,0xa6573a]
 const pigment=new Map<number,T.Material>()
@@ -29,7 +45,10 @@ const lightPool=()=>{
 const shadeMat=lightPool(),quad=new T.PlaneGeometry()
 export class Actor extends T.Group {
  static sculpt:Sculpt
- static async load(){Actor.sculpt=await loadPaintedMeshes(asset('cast.glb.gz'))}
+ static costume:Costume
+ static async load(){
+  [Actor.sculpt,Actor.costume]=await Promise.all([loadPaintedMeshes(asset('cast.glb.gz')),loadCostume(asset('costume.glb.gz'))])
+ }
  torso=joint(this)
  head=joint(this.torso,0,1.295,0)
  hem=joint(this.torso,0,1.24,-.118)
@@ -60,12 +79,20 @@ export class Actor extends T.Group {
    this.head.scale.setScalar(persona===4?1.66:1.51)
    this.head.position.y=1.311
    add('Portrait'+persona,this.head)
-   add('Robe',this.torso,coat);add('Harness',this.torso)
-   add('Cowl',this.torso,shawls[variant%8]);add('Pin',this.torso)
-   if(persona===0||persona===1||persona===3)add('Cape',this.hem,persona===3?0xffcd9f:0xffffff)
-   for(const p of this.limbs){
-    add('Sleeve',p.arm,coat);add('Forearm',p.elbow,coat)
-    add('Hand',p.elbow);add('Thigh',p.hip);add('Shin',p.knee);add('Boot',p.ankle)
+   const cape=persona===0||persona===1||persona===3
+   const joints:Record<string,T.Object3D>={torso:this.torso,hem:this.hem}
+   for(const l of this.limbs){
+    const t=l.side<0?'N':'P'
+    Object.assign(joints,{['arm'+t]:l.arm,['elbow'+t]:l.elbow,['hip'+t]:l.hip,['knee'+t]:l.knee,['ankle'+t]:l.ankle})
+   }
+   this.updateMatrixWorld(true)
+   for(const {geometry,dye,bones} of Actor.costume){
+    if(dye==='cape'&&!cape)continue
+    const tint=dye==='coat'?coat:dye==='shawl'?shawls[variant%8]:dye==='cape'&&persona===3?0xffcd9f:0xffffff
+    const mesh=new T.SkinnedMesh(geometry,shade(tint))
+    mesh.frustumCulled=false
+    this.torso.add(mesh);mesh.updateMatrixWorld(true)
+    mesh.bind(new T.Skeleton(bones.map(n=>joints[n]) as T.Bone[]),mesh.matrixWorld)
    }
    if(!persona){
     add('Cage',this.grip)
@@ -108,12 +135,15 @@ export class Actor extends T.Group {
    const lean=-(c*.70+.13*fast+.08*b+.12*lift+.18*impulse*(1-c))+.22*flinch
    const v=this.torso
    // Rx(lean) Ry(π) reverses the local X axis. Counter-rotate in local space.
+   // The torso stays square so each stance foot stays planted; the head, cape and
+   // the skinned skirt carry the counter-motion that makes the walk read from behind.
+   const sway=.052*wave*(1-c)*(1-.5*fast),turn=.085*wave*(1-c)
    v.rotation.set(lean,Math.PI,0)
    const reach=span*.5*wave
    const height=Math.sqrt(.701**2-reach**2)-.226*c-.035*Math.max(0,-impulse)-.003*(1+Math.sin(p))
    v.position.set(0,height+.083-.785*Math.cos(lean),-.785*Math.sin(lean))
-   this.head.rotation.set(lean*.74+.043*Math.sin(p*.67)+.12*b,look+.12*Math.sin(.71*p)-.09*wave,.033*Math.cos(.53*p))
-   this.hem.rotation.set(.026+.14*fast+.064*Math.sin(2*this.phase)*step+.03*Math.sin(p*1.57)+.32*c,.105*Math.sin(p)*(.38+fast),.056*wave)
+   this.head.rotation.set(lean*.74+.043*Math.sin(p*.67)+.12*b,look+.12*Math.sin(.71*p)-.09*wave-turn*.8,.033*Math.cos(.53*p)-sway*.7)
+   this.hem.rotation.set(.026+.14*fast+.11*Math.sin(2*this.phase)*step+.03*Math.sin(p*1.57)+.32*c,.105*Math.sin(p)*(.38+fast)-turn*.6,.11*wave)
    for(const {arm,elbow,hip,knee,ankle,side:s} of this.limbs){
      const holding=this.persona===0&&s===-1, bucket=!this.persona&&s===1&&carry
      const swing=s*wave,arc=Math.max(0,s*Math.cos(this.phase))*step
@@ -125,8 +155,9 @@ export class Actor extends T.Group {
      knee.rotation.x=bend
      ankle.rotation.x=-thigh-bend+.21*arc+.33*lift
      arm.rotation.z=s*(holding?.47:bucket?.46:.175+.035*Math.cos(p)+.27*lift+.24*flinch+.19*Math.max(0,-impulse))
-     arm.rotation.x=lean+(holding?-.45-.57*b+.12*wave-.42*c:bucket?-.12: .46*swing-.06-.56*b)
-     elbow.rotation.x=holding?-1.36-.36*b+.54*c:bucket?-.16:-.23-.45*fast-.57*b-.025*Math.cos(p)
+     arm.rotation.x=lean+(holding?-.45-.57*b+.16*wave-.42*c:bucket?-.12: .64*swing-.06-.56*b)
+     // The forearm folds as the arm swings forward and opens on the back swing.
+     elbow.rotation.x=holding?-1.36-.36*b+.54*c:bucket?-.16:-.23-.45*fast-.57*b-.025*Math.cos(p)-.32*Math.max(0,-swing)*(1-c)
      if(holding){
        this.grip.quaternion.copy(arm.quaternion).multiply(elbow.quaternion).invert()
        this.grip.rotateX(lean+.105*Math.sin(p)+.22*wave)
