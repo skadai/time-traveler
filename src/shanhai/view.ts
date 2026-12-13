@@ -1,3 +1,5 @@
+import {slipstream} from './slipstream'
+import {starView} from './star-view'
 import {parkView} from './park-view'
 import {quick} from '../core/scene'
 import {mural, groundShadow} from './paint'
@@ -23,16 +25,19 @@ function road(scene:T.Scene){
    for(let a=m;a<n;a+=5){
      const b=Math.min(n,a+5)
      const l=surface(a,x,dy),r=surface(a,x+w,dy),u=surface(b,x,dy),v=surface(b,x+w,dy)
-     const side=a%66,lit=side<11?.80:1
+     const side=a%(20*SCALE),lit=side<3.3*SCALE?.80:1
      metres.push(a,a,a,b,b,b)
      for(const p of [l,r,u,u,r,v]){pos.push(p.x,p.y,p.z);rgb.push(c.r*lit,c.g*lit,c.b*lit)}
    }
  }
  for(const [x,w,c] of [[-2.45,.45,'#ecd6b3'],[-2,4,'#4887a4'],[2,2.5,'#be6455'],[4.5,3,'#b8b2ab'],[7.5,24,'#658853']] as const)strip(x,w,-80,6200,c)
  for(const x of [-2,1.92,4.45,7.42])strip(x,.07,-80,6200,'#fff4d2',.008)
- for(let m=28;m<6100;m+=14)strip(-.034,.068,m,m+6,'#e5e9d9',.011)
- // Small inset edge reflectors give a regular near-field speed reference.
- for(let m=0;m<6050;m+=10)for(const x of [-1.94,1.78])strip(x,.14,m,m+.38,'#ffdc90',.014)
+ for(let m=0;m<6100;m+=10)strip(-.043,.086,m,m+4.2,'#fff4d8',.011)
+ // Paired studs and the shorter lane dashes give a close reference for speed.
+ for(let m=0;m<6050;m+=10)for(const x of [-1.94,1.76]){
+   strip(x,.16,m,m+.62,'#ffda78',.014)
+   strip(x,.16,m+1.16,m+1.44,'#fff0ad',.014)
+ }
  strip(-.67,1.45,5391,5399,'#335774',.018)
  const g=new T.BufferGeometry()
  // Sort each triangle by route distance so a contiguous draw range covers the visible road.
@@ -45,7 +50,7 @@ function road(scene:T.Scene){
    s.vertexShader='varying vec3 pavement;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n pavement=position;')
    s.fragmentShader='varying vec3 pavement;\n'+s.fragmentShader.replace('#include <color_fragment>', `
     #include <color_fragment>
-    float metres=-pavement.z*3.3;
+    float metres=-pavement.z*${SCALE};
     float lane=pavement.x;
     float covered=1.-step(1500.,metres)+step(2500.,metres)-step(5480.,metres);
     float idx=mod(-pavement.z+lane*.55+4.,20.);
@@ -76,7 +81,8 @@ export async function world(canvas:HTMLCanvasElement){
  const ambient=new T.HemisphereLight(0xfffaff,0xffdfec,1.985)
  sun.position.set(-7,9,5);scene.add(sun,ambient)
  const make=await atelier()
- const parkDraw=parkView(scene,make)
+ const breeze=slipstream(scene),reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const parkDraw=parkView(scene,make),drawStar=starView(scene)
  const seasideDraw=seaside(scene),coastDraw=coast(scene,make)
  const ribbon=road(scene),offBike=moments(scene,make)
  const hero=bicycle(scene,make,true),rider=bicycle(scene,make,false)
@@ -145,11 +151,12 @@ export async function world(canvas:HTMLCanvasElement){
    for(let i=0;i<spans.length;i++){
      const {pier,rail}=spans[(first+i+24)%spans.length],z=(first+i)*20*SCALE
      follow(pier,z);follow(rail,z)
-     const rise=height(z+33)-height(z-33)
-     const arc=bend(z+33)-bend(z-33)
+     const half=10*SCALE
+     const rise=height(z+half)-height(z-half)
+     const arc=bend(z+half)-bend(z-half)
      for(const part of [pier,rail]){
-       part.position.y=(height(z+33)+height(z-33))/2
-       part.position.x=(bend(z+33)+bend(z-33))/2
+       part.position.y=(height(z+half)+height(z-half))/2
+       part.position.x=(bend(z+half)+bend(z-half))/2
        part.rotation.x=Math.atan2(rise,20);part.rotation.y=-Math.atan2(arc,20)
        part.scale.z=Math.sqrt(400+rise*rise+arc*arc)/20+.001
      }
@@ -237,8 +244,8 @@ export async function world(canvas:HTMLCanvasElement){
    }
    if(!view&&!intro&&!cabin&&m>4480&&m<5420){
      const f=clamp(Math.min(m-4480,5420-m)/148)
-     eye.lerp(V(x+2.57,h+1.69,-m/SCALE+4.4),portrait?.48*f:f)
-     aim.lerp(V(x-.94,h+1.05,-m/SCALE-1.15),portrait?.48*f:f)
+     eye.lerp(V(x+2.57,h+1.69,-m/SCALE+4.4),portrait?.39*f:f)
+     aim.lerp(V(x-.94,h+1.05,-m/SCALE-1.15),portrait?.39*f:f)
    }
    if(!cabin&&!r.ending&&r.x>4.8){
      const y=clamp((r.x-4.8)/1.75)
@@ -262,8 +269,8 @@ export async function world(canvas:HTMLCanvasElement){
    if(offBike(r,endTime,photo,eye,aim,camera.aspect))hero.root.visible=shadow.visible=false
    const riding=hero.root.visible&&!intro&&!r.ending&&!r.mini&&!photo&&!r.sliding
    const onboard=riding&&view===3&&!r.walking&&!r.airborne&&r.park.target<0
-   const motion=riding?clamp(r.speed/24):0
-   const surge=riding?r.surge:0
+   const motion=riding?clamp(r.speed/26):0
+   const surge=riding&&!reduced.matches?r.surge:0
    let widen=0
    hero.adult.head.visible=!onboard
    if(onboard){
@@ -275,8 +282,12 @@ export async function world(canvas:HTMLCanvasElement){
      if(portrait)aim.set(x-.37+.065*r.vx,h-2.32+ahead,-m/SCALE-4.65)
      else aim.set(x+.24+.37*r.vx,h-1.10+ahead,-m/SCALE-4.65)
    }else if(riding&&!view){
-     eye.z+=.27*motion+.13*surge
-     eye.y-=.19*motion
+     // Drop toward the road as the bike gathers speed. Keep the wheels
+     // framed as the lens widens, and keep the skyline steady in a coast.
+     const chase=motion*(1-clamp((m-5350)/100))
+     eye.z+=.17*surge-.32*chase
+     eye.y-=.63*chase
+     aim.y-=.18*chase
      aim.x+=.095*r.vx
      // Ease the follow camera toward the source without moving the bike.
      const glance=(a:number,b:number,ramp:number)=>{
@@ -298,8 +309,9 @@ export async function world(canvas:HTMLCanvasElement){
      aim.x-=(portrait?1.65:.65)*watch
      aim.y+=.72*watch
    }
+   drawStar(r,riding)
    parkDraw(r,t,riding,eye,aim,portrait)
-   const fov=(onboard?(portrait?96:78):baseFov)+widen+7*motion+1.7*surge
+   const fov=(onboard?(portrait?96:78):baseFov)+widen+(view?7:12)*motion+2.1*surge
    if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix()}
    // A side swipe can send the runner towards the lens instead. Ease out
    // before the head fills the frame, even if the rider steers back across.
@@ -315,6 +327,7 @@ export async function world(canvas:HTMLCanvasElement){
    }
    camera.position.copy(eye);camera.lookAt(aim)
    if(riding)camera.rotateZ((onboard?r.lean*.37:0)+.037*r.shake)
+   breeze(r,camera,riding&&(!view||onboard)&&!r.airborne&&!reduced.matches)
    seasideDraw(camera,t,r.elapsed,dusk)
    renderer.info.reset()
    if(!photo){paper.render(scene,camera,quality<.8);return}

@@ -27,6 +27,14 @@ h1{font-size:clamp(36px,7vmin,74px);line-height:1.1}
 .track i{display:block;background:var(--gold);height:100%;width:0;max-width:100%}
 #stats{top:var(--top);left:calc(215px + var(--edge));padding:8px 13px;min-width:116px}
 #energy{background:#87e2ae}
+#stars{float:right;font-weight:700;color:#ffda77;margin-left:7px;font-size:.9em}
+#refill{float:right;color:#a5ffd1;font-weight:750}
+#stats.tired #energy{background:#ff9466}
+#stats.refuel{box-shadow:inset 0 0 0 1px #ffe8a4,0 0 12px #ffcb5799}
+#stats.refuel #energy{background:#ffdf83}
+#stats.refuel #stars{animation:shineStar .45s ease-out}
+@keyframes shineStar{40%{transform:scale(1.22);color:white}}
+@media(prefers-reduced-motion:reduce){#stats.refuel #stars{animation:none}}
 #notice,#speech{top:calc(var(--top) + 85px);padding:8px 17px;left:50%;transform:translateX(-50%);text-align:center;max-width:min(85%,480px);width:max-content;font-size:14px;letter-spacing:.02em}
 #notice:empty,#speech:empty{display:none}
 #pad{left:calc(var(--edge) + 6px);bottom:calc(var(--bottom) + 6px)}
@@ -191,7 +199,7 @@ body:has(#ui.ride .tools) #resume-audio:not([hidden]):after{content:"♪ ↻";fo
 #park.jump{background:#ffda73;color:#512e2b}
 #park.hit{background:#fff0c7}
 #park:active{transform:translateY(2px)}
-@media(min-width:761px) and (min-height:651px){#park{right:calc(var(--right) + 118px);bottom:calc(var(--bottom) + 172px)}}
+@media(min-width:761px) and (min-height:651px){#park{right:calc(var(--right) + 104px);bottom:calc(var(--bottom) + 215px)}}
 @media(max-height:650px) and (orientation:landscape){#park{top:calc(var(--top) + 60px);bottom:auto;min-height:44px;font-size:13px;padding:5px 9px 7px}}
 @media(max-height:680px) and (orientation:portrait){#park{bottom:calc(var(--bottom) + 214px);min-height:45px;padding:5px 8px;font-size:13px}}
 

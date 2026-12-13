@@ -131,6 +131,10 @@ export class Soundtrack {
      break
     case 'boat':this.tone(97,t,.082,1.66,95,'triangle',.25);break
     case 'bonus':for(const [i,n] of [74,78,81].entries())this.tone(note(n),t+i*.071,.049,.49);break
+    case 'star':
+     this.tone(note(83),t,.042,.24)
+     this.tone(note(90),t+.079,.036,.41)
+     break
     case 'chirp':case 'swoop':case 'flip':
      for(let i=0;i<3;i++)this.tone((id==='flip'?290:1120)+i*180,t+i*.082,.085,.21,id==='swoop'?520:1950+i*260)
      break
