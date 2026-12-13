@@ -4,7 +4,7 @@ import { district } from './district'
 import { loadMinette } from '../cat/minette'
 import { Actor } from './cast'
 import { World, glow, toon, GLOW } from './world'
-import { hull, rig, bookChest } from './vessel'
+import { hull, rig, farShip, bookChest } from './vessel'
 import { boats, deck, wave, pages, screens, forks, refuge, sweepX, people, wells, stations, taps, oil, Run, clamp, tower } from './run'
 
 const warmHaze=new T.Color(0xffbd98)
@@ -71,13 +71,14 @@ function star(parent:THREEObject,x:number,y:number,d:number,size=2,color=0xffb25
 function lampLight(g:THREEObject,x:number,y:number,d:number,power=8,range=12){
  return place(g,new T.PointLight(0xffbc6d,power,range,1.6),x,y,d)
 }
-function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue:number,sail:boolean){
+function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue:number,sail:boolean,jump=false,far=false){
   const boat=place(root,new T.Group(),x,y,d),b=new Paint(boat)
   const dock=!sail
   if(dock)b.box(0,-.42,0,w,.8,length,ink)
+  else if(far)boat.add(farShip(w,length,hue,-w*.42))
   else{
-    // Sailing ships get a lofted hull with a raised bow and stern.
-    boat.add(hull(w,length,hue))
+    // Sailing ships get a lofted hull; the ones the player hops between keep their ends inside the deck.
+    boat.add(hull(w,length,hue,jump))
   }
   for(let i=0;i<length/.35;i++){
     const k=-length/2+.17+i*.35
@@ -100,9 +101,10 @@ function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue
   }
   if(sail){
     const a=-w*.42
-    boat.add(rig(a,length,hue))
-    // Forestay to the stem head, backstay to the stern cabin.
-    b.rod(a,8.9,0,0,1.35,-length*.7,.02,ink);b.rod(a,8.9,0,0,1.8,length*.6,.02,ink)
+    if(!far)boat.add(rig(a,length,hue))
+    // Forestay to the stem head, backstay to the stern cabin (to the deck ends on the hopping ships).
+    if(jump){b.rod(a,8.9,0,0,.9,-length*.47,.02,ink);b.rod(a,8.9,0,0,.9,length*.47,.02,ink)}
+    else{b.rod(a,8.9,0,0,1.35,-length*.7,.02,ink);b.rod(a,8.9,0,0,1.8,length*.6,.02,ink)}
     b.box(a+.68,8.75,0,1.33,.42,.05,red,-.18,.13)
     b.col(w*.45,.75,-1,.06,1.62,ink);b.lamp(w*.45,1.6,-1)
     star(boat,w*.45,1.76,-1,1.65)
@@ -114,8 +116,8 @@ function ship(root:T.Group,x:number,y:number,d:number,w:number,length:number,hue
   if(sail)for(const f of [-1,1]){
     const d=length*.5*f
     // Stem and sternpost rise out of the lofted hull.
-    b.box(0,.05,d+f*(f<0?length*.2:length*.13)*.92,.22,1.25,.2,wood[0],0,0)
-    for(const side of [-1,1]){
+    if(!jump)b.box(0,.05,d+f*(f<0?length*.2:length*.13)*.92,.22,1.25,.2,wood[0],0,0)
+    if(!jump)for(const side of [-1,1]){
       b.rod(side*w*.17,.6,d+f*.36,0,.25,d+f*.35,.098,wood[1])
     }
   }
@@ -610,12 +612,12 @@ export class City{
    }
    a.box(0,-1.88,285,414,3.48,19,0x685351)
    a.finish()
-   for(const [i,[l,r,x,width]] of boats.entries())this.hulls.push(ship(this.port,x,0,(l+r)/2,width,r-l,cloth[i%5],i>0&&i<6))
+   for(const [i,[l,r,x,width]] of boats.entries())this.hulls.push(ship(this.port,x,0,(l+r)/2,width,r-l,cloth[i%5],i>0&&i<6,true))
    this.water.push(sea(this.port),sea(this.street))
    const distant=new Paint(this.port)
    for(let i=0;i<13;i++){
      const side=i%2?1:-1
-     const far=ship(this.port,side*(17+rand()*32),-.3,i*12,4.8,12,choose(cloth),true);far.rotation.y=rand()*.58
+     const far=ship(this.port,side*(17+rand()*32),-.3,i*12,4.8,12,choose(cloth),true,true,true);far.rotation.y=rand()*.58
      if(i%3===0)lampLight(this.port,side*4,2,i*12+3,9,15)
    }
    for(let j=-1;j<=1;j+=2){
@@ -649,7 +651,7 @@ export class City{
     distant.shape(cap,x,-1.2,d,20,h+.27,18,0x696057)
     distant.box(x,h-1.26,d,6,.7,11,0x754439)
     for(let j=-4;j<=4;j++)distant.rod(x-3,h-.85,d+j,x+3,h-.85,d+j,.19,ochre)
-    ship(this.port,x,h,d,4.8,10,0xd8884d,true).rotation.y=.29
+    ship(this.port,x,h,d,4.8,10,0xd8884d,true,true,true).rotation.y=.29
    }
    distant.finish()
    this.rings=lanternHall(this.hall)
@@ -775,7 +777,7 @@ export class City{
    }
    ship(this.street,0,0,160,7.5,18,red,false)
    this.endingBoat=ship(this.street,0,0,182,8.5,20,red,true)
-   for(let i=0;i<6;i++)ship(this.street,(i%2?1:-1)*(14+rand()*17),-.4,156+i*12,5,15,choose(cloth),true)
+   for(let i=0;i<6;i++)ship(this.street,(i%2?1:-1)*(14+rand()*17),-.4,156+i*12,5,15,choose(cloth),true,true,true)
    const kindling=new Paint(this.street)
    this.fire.finish(kindling)
    kindling.finish()

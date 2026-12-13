@@ -1,4 +1,5 @@
 import { loadProps } from './props'
+import { restoreSlim } from '../core/painted-meshes'
 import { asset } from './media'
 import { modelBytes } from '../core/model'
 import layout from './layout.json'
@@ -139,6 +140,7 @@ export class World {
     band(city, bands.city, 460, 0, Math.PI, 23, 0)
     // ---------------- walls (Blender) with tri-planar painted stone
     const wallMat = toon({ side:DoubleSide,color:0xd1d8ed, vertexColors: true, detail: stone })
+    restoreSlim(walls.scene)
     walls.scene.traverse(o => {
       if ((o as Mesh).isMesh) {
         const m = o as Mesh

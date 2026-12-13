@@ -26,12 +26,13 @@ canvas, canvas_dk = 0xF3DEC0, 0xE2C7A4
 brass, gold, rope = 0xBF7B39, 0xFFD57B, 0xC9A473
 
 BOW, STERN, DEPTH = .2, .13, 1.55
+ROUND = 1.            # how far the ends taper (1 = to a point); the jumpable deck hull keeps them blunt
 
 
 def station(z):
     """Hull section at normalised z (deck ends at +-.5): returns taper, sheer, keel depth."""
     over = (z - .5) / BOW if z > .5 else (-.5 - z) / STERN if z < -.5 else 0
-    taper = sqrt(max(.015, 1 - over * over))
+    taper = sqrt(max(.015, 1 - (ROUND * over) ** 2))
     return taper, .55 * over * over + .04, DEPTH * (1 - .55 * over * over), over
 
 
@@ -43,172 +44,184 @@ def shell_point(z, down, lift=0.):
     return x, y
 
 
-# ------------------------------------------------------------------ hull shell: lapstrake planks
-ZS = [(.5 + BOW) - (1 + BOW + STERN) * i / 72 for i in range(73)]
-STRAKES = 9
-rows = []
-for z in ZS:
-    pts = []
-    cols = []
-    # starboard (x>0) from the gunwale down to the keel and back up port; each strake gets an outer
-    # upper edge and an inset lower lap so the plank lines catch light and ink.
-    half = []
-    for k in range(STRAKES):
-        for t, lap in ((0, .0), (.5, .004), (.94, .007)):
-            half.append(((k + t) / STRAKES, lap, k))
-    half.append((1, 0, STRAKES - 1))
-    for d, lap, k in half:
-        x, y = shell_point(z, d, lap)
-        pts.append((x, y, z))
-        cols.append(k)
-    for d, lap, k in reversed(half[:-1]):
-        x, y = shell_point(z, d, lap)
-        pts.append((-x, y, z))
-        cols.append(k)
-    rows.append((pts, cols))
+def build_hull(suffix, bow, stern, dressed, round_):
+    """Hull + HullBand. The harbour's jumpable ships use the 'Deck' pair: short blunt ends that stay inside
+    the walkable rectangle, no bowsprit and no stern cabin, so the gap and the landing stay in view."""
+    global BOW, STERN, ROUND
+    BOW, STERN, ROUND = bow, stern, round_
+    verts.clear(); faces.clear(); dyes.clear()
+    # ------------------------------------------------------------------ hull shell: lapstrake planks
+    ZS = [(.5 + BOW) - (1 + BOW + STERN) * i / 72 for i in range(73)]
+    STRAKES = 9
+    rows = []
+    for z in ZS:
+        pts = []
+        cols = []
+        # starboard (x>0) from the gunwale down to the keel and back up port; each strake gets an outer
+        # upper edge and an inset lower lap so the plank lines catch light and ink.
+        half = []
+        for k in range(STRAKES):
+            for t, lap in ((0, .0), (.5, .004), (.94, .007)):
+                half.append(((k + t) / STRAKES, lap, k))
+        half.append((1, 0, STRAKES - 1))
+        for d, lap, k in half:
+            x, y = shell_point(z, d, lap)
+            pts.append((x, y, z))
+            cols.append(k)
+        for d, lap, k in reversed(half[:-1]):
+            x, y = shell_point(z, d, lap)
+            pts.append((-x, y, z))
+            cols.append(k)
+        rows.append((pts, cols))
 
 
-def strake_colour(k, z):
-    if k == 0:
-        return oak_dk
-    if k >= 6:
-        return tar
-    return [oak, oak_lt, oak, oak_lt, oak][k - 1] if k != 2 else 0xFFFFFF
+    def strake_colour(k, z):
+        if k == 0:
+            return oak_dk
+        if k >= 6:
+            return tar
+        return [oak, oak_lt, oak, oak_lt, oak][k - 1] if k != 2 else 0xFFFFFF
 
 
-out_rows = []
-for pts, cols in rows:
-    start = len(verts)
-    for (x, y, z), k in zip(pts, cols):
-        verts.append((x, -z, y))
-        c = strake_colour(k, z)
-        dyes.append(0xD69D54 if c == 0xFFFFFF else c)    # the band strake is re-tinted in HullBand
-    out_rows.append(list(range(start, len(verts))))
-for a, b in zip(out_rows, out_rows[1:]):
-    for i in range(len(a) - 1):
-        faces.append([a[i], a[i + 1], b[i + 1], b[i]])
-
-# Bulwarks: inner face and cap rail along each side, beside the deck only (|z| <= .5 plus the ends).
-for s in (-1, 1):
-    zs = [z for z in ZS]
-    outer, inner, cap_o, cap_i = [], [], [], []
-    for z in zs:
-        taper, sheer, _, over = station(z)
-        h = .3 + .55 * over * over
-        x = s * (.5 + .014) * taper
-        outer.append(ring([(x, sheer, z)], oak))
-        cap_o.append(ring([(x + s * .006 * taper, sheer + h, z)], oak_dk))
-        cap_i.append(ring([(x - s * .02 * taper, sheer + h, z)], oak_dk))
-        inner.append(ring([(x - s * .02 * taper, sheer - .02, z)], oak_lt))
-    strip = [o + co + ci + i for o, co, ci, i in zip(outer, cap_o, cap_i, inner)]
-    for a, b in zip(strip, strip[1:]):
-        for i in range(3):
+    out_rows = []
+    for pts, cols in rows:
+        start = len(verts)
+        for (x, y, z), k in zip(pts, cols):
+            verts.append((x, -z, y))
+            c = strake_colour(k, z)
+            dyes.append(0xD69D54 if c == 0xFFFFFF else c)    # the band strake is re-tinted in HullBand
+        out_rows.append(list(range(start, len(verts))))
+    for a, b in zip(out_rows, out_rows[1:]):
+        for i in range(len(a) - 1):
             faces.append([a[i], a[i + 1], b[i + 1], b[i]])
 
-# Wales: two heavy rubbing strakes with a flat face.
-for depth, c in ((.07, oak_dk), (.3, oak_dk)):
-    seg = []
-    for z in ZS[2:-2]:
-        taper, sheer, keel, _ = station(z)
-        d = (depth / keel) ** (1 / 1.18) if depth < keel else 1
-        x, y = shell_point(z, d)
-        r = []
-        for dx, dy in ((0, .045), (.012, .035), (.012, -.035), (0, -.045)):
-            r.append((x + dx * taper, y + dy, z))
-        seg.append(r)
-    for side in (1, -1):
-        rr = [ring([(side * x, y, z) for x, y, z in r], c) for r in seg]
-        for a, b in zip(rr, rr[1:]):
+    # Bulwarks: inner face and cap rail along each side, beside the deck only (|z| <= .5 plus the ends).
+    for s in (-1, 1):
+        zs = [z for z in ZS]
+        outer, inner, cap_o, cap_i = [], [], [], []
+        for z in zs:
+            taper, sheer, _, over = station(z)
+            h = .3 + .55 * over * over
+            x = s * (.5 + .014) * taper
+            outer.append(ring([(x, sheer, z)], oak))
+            cap_o.append(ring([(x + s * .006 * taper, sheer + h, z)], oak_dk))
+            cap_i.append(ring([(x - s * .02 * taper, sheer + h, z)], oak_dk))
+            inner.append(ring([(x - s * .02 * taper, sheer - .02, z)], oak_lt))
+        strip = [o + co + ci + i for o, co, ci, i in zip(outer, cap_o, cap_i, inner)]
+        for a, b in zip(strip, strip[1:]):
             for i in range(3):
                 faces.append([a[i], a[i + 1], b[i + 1], b[i]])
-# Fore and after decks over the overhangs.
-for lo, hi in ((.5, .5 + BOW), (-.5 - STERN, -.5)):
-    rr = []
-    n = 10
-    for i in range(n + 1):
-        z = lo + (hi - lo) * i / n
-        taper, sheer, _, _ = station(z)
-        x = (.5 + .014) * taper
-        rr.append(ring([(-x, sheer - .03, z), (0, sheer - .03, z), (x, sheer - .03, z)], deckwood if i % 2 else 0xA66F4F))
-    for a, b in zip(rr, rr[1:]):
-        for i in range(2):
-            faces.append([a[i], a[i + 1], b[i + 1], b[i]])
-# Details are built in metres on a nominal 5.3 x 13 m ship and then normalised, so a ship of that size
-# shows them undistorted and the harbour's 5-6 m by 11-15 m hulls stay close.
-SX, SZ = 5.3, 13.
+
+    # Wales: two heavy rubbing strakes with a flat face.
+    for depth, c in ((.07, oak_dk), (.3, oak_dk)):
+        seg = []
+        for z in ZS[2:-2]:
+            taper, sheer, keel, _ = station(z)
+            d = (depth / keel) ** (1 / 1.18) if depth < keel else 1
+            x, y = shell_point(z, d)
+            r = []
+            for dx, dy in ((0, .045), (.012, .035), (.012, -.035), (0, -.045)):
+                r.append((x + dx * taper, y + dy, z))
+            seg.append(r)
+        for side in (1, -1):
+            rr = [ring([(side * x, y, z) for x, y, z in r], c) for r in seg]
+            for a, b in zip(rr, rr[1:]):
+                for i in range(3):
+                    faces.append([a[i], a[i + 1], b[i + 1], b[i]])
+    # Fore and after decks over the overhangs.
+    for lo, hi in ((.5, .5 + BOW), (-.5 - STERN, -.5)):
+        rr = []
+        n = 10
+        for i in range(n + 1):
+            z = lo + (hi - lo) * i / n
+            taper, sheer, _, _ = station(z)
+            x = (.5 + .014) * taper
+            rr.append(ring([(-x, sheer - .03, z), (0, sheer - .03, z), (x, sheer - .03, z)], deckwood if i % 2 else 0xA66F4F))
+        for a, b in zip(rr, rr[1:]):
+            for i in range(2):
+                faces.append([a[i], a[i + 1], b[i + 1], b[i]])
+    # Details are built in metres on a nominal 5.3 x 13 m ship and then normalised, so a ship of that size
+    # shows them undistorted and the harbour's 5-6 m by 11-15 m hulls stay close.
+    SX, SZ = 5.3, 13.
 
 
-def metric(start):
-    for n in range(start, len(verts)):
-        x, y, z = verts[n]
-        verts[n] = (x / SX, y / SZ, z)
+    def metric(start):
+        for n in range(start, len(verts)):
+            x, y, z = verts[n]
+            verts[n] = (x / SX, y / SZ, z)
 
 
-def at(z):                                       # normalised z -> metres
-    return z * SZ
+    def at(z):                                       # normalised z -> metres
+        return z * SZ
 
 
-s0 = len(verts)
-# Stem: a curved post continuing the bow up into a scroll.
-stem = [(0, -DEPTH * .4 * (1 - t) + 1.25 * t, at(.5 + BOW * (.985 + .17 * t * t))) for t in [i / 10 for i in range(11)]]
-sweep(oak_dk, stem, [.07, .085, .09, .09, .088, .085, .08, .075, .07, .065, .06], 8, .7)
-sweep(oak_dk, [stem[-1][:2] + (stem[-1][2],), (0, 1.42, stem[-1][2] - .12), (0, 1.36, stem[-1][2] - .26), (0, 1.25, stem[-1][2] - .2)],
-      [.06, .05, .04, .03], 8, .7)
-oval(gold, 0, 1.2, stem[-1][2] - .02, .075, .06, .06, 8)
-# Sternpost and a broad rudder with its tiller.
-zs = at(-.5 - STERN)
-post = [(0, -DEPTH * .45 * (1 - t) + .95 * t, zs - .25 * t) for t in [i / 6 for i in range(7)]]
-sweep(oak_dk, post, .07, 8, .7)
-cut(oak, [(y, .05, .26 - .12 * (y + 1.4) / 2.0, 0, zs - .32) for y in (-1.4, -.9, -.2, .4)], 10, .6)
-sweep(tar, [(0, .5, zs - .3), (0, .6, zs + .9)], .03, 6)
-# Bowsprit
-sweep(oak_lt, [(0, .45, at(.5 + BOW * .7)), (0, 1.35, at(.5 + BOW) + 2.0)], [.09, .06], 8)
-# Oar ports along the band.
-for i in range(14):
-    z = -.45 + .9 * (i + .5) / 14
-    taper, sheer, keel, _ = station(z)
-    x, y = shell_point(z, (.2 / keel) ** (1 / 1.18))
-    for side in (-1, 1):
-        oval(tar, side * (x * SX + .02), y, at(z), .012, .075, .09, 8)
-# Aft cabin on the stern overhang with a lit window and a lantern bracket.
-zc = at(-.5 - STERN * .5)
-panel(oak, 0, .58, zc, 2.6, .95, 1.2, .04)
-for k in range(5):
-    panel(oak_lt if k % 2 else oak, -1.3 - .006, .2 + k * .18, zc, .02, .16, 1.15, .006)
-    panel(oak_lt if k % 2 else oak, 1.3 + .006, .2 + k * .18, zc, .02, .16, 1.15, .006)
-panel(oak_dk, 0, 1.1, zc, 2.85, .1, 1.45, .03)
-panel(0xFFD27A, 0, .62, zc + .61, .5, .36, .02, .01)
-for x in (-.25, 0, .25):
-    panel(oak_dk, x, .62, zc + .625, .04, .4, .02, .006)
-panel(oak_dk, 0, .62, zc + .625, .54, .04, .02, .006)
-sweep(tar, [(0, 1.15, zc - .3), (0, 1.75, zc - .3), (0, 1.8, zc - .05)], .03, 6)
-metric(s0)
-finish('Hull', .03)
+    s0 = len(verts)
+    # Stem: a curved post continuing the bow up into a scroll.
+    stem = [(0, -DEPTH * .4 * (1 - t) + 1.25 * t, at(.5 + BOW * (.985 + .17 * t * t))) for t in [i / 10 for i in range(11)]]
+    sweep(oak_dk, stem, [.07, .085, .09, .09, .088, .085, .08, .075, .07, .065, .06], 8, .7)
+    sweep(oak_dk, [stem[-1][:2] + (stem[-1][2],), (0, 1.42, stem[-1][2] - .12), (0, 1.36, stem[-1][2] - .26), (0, 1.25, stem[-1][2] - .2)],
+          [.06, .05, .04, .03], 8, .7)
+    oval(gold, 0, 1.2, stem[-1][2] - .02, .075, .06, .06, 8)
+    # Sternpost and a broad rudder with its tiller.
+    zs = at(-.5 - STERN)
+    post = [(0, -DEPTH * .45 * (1 - t) + .95 * t, zs - .25 * t) for t in [i / 6 for i in range(7)]]
+    sweep(oak_dk, post, .07, 8, .7)
+    cut(oak, [(y, .05, .26 - .12 * (y + 1.4) / 2.0, 0, zs - .32) for y in (-1.4, -.9, -.2, .4)], 10, .6)
+    sweep(tar, [(0, .5, zs - .3), (0, .6, zs + .9)], .03, 6)
+    # Bowsprit
+    if dressed:
+        sweep(oak_lt, [(0, .45, at(.5 + BOW * .7)), (0, 1.35, at(.5 + BOW) + 2.0)], [.09, .06], 8)
+    # Oar ports along the band.
+    for i in range(14):
+        z = -.45 + .9 * (i + .5) / 14
+        taper, sheer, keel, _ = station(z)
+        x, y = shell_point(z, (.2 / keel) ** (1 / 1.18))
+        for side in (-1, 1):
+            oval(tar, side * (x * SX + .02), y, at(z), .012, .075, .09, 8)
+    # Aft cabin on the stern overhang with a lit window and a lantern bracket.
+    if dressed:
+        zc = at(-.5 - STERN * .5)
+        panel(oak, 0, .58, zc, 2.6, .95, 1.2, .04)
+        for k in range(5):
+            panel(oak_lt if k % 2 else oak, -1.3 - .006, .2 + k * .18, zc, .02, .16, 1.15, .006)
+            panel(oak_lt if k % 2 else oak, 1.3 + .006, .2 + k * .18, zc, .02, .16, 1.15, .006)
+        panel(oak_dk, 0, 1.1, zc, 2.85, .1, 1.45, .03)
+        panel(0xFFD27A, 0, .62, zc + .61, .5, .36, .02, .01)
+        for x in (-.25, 0, .25):
+            panel(oak_dk, x, .62, zc + .625, .04, .4, .02, .006)
+        panel(oak_dk, 0, .62, zc + .625, .54, .04, .02, .006)
+        sweep(tar, [(0, 1.15, zc - .3), (0, 1.75, zc - .3), (0, 1.8, zc - .05)], .03, 6)
+    metric(s0)
+    finish('Hull' + suffix, .03)
 
-# The colour strake on its own, tinted per ship (offset outward so it sits on the shell).
-band_rows = []
-for z in ZS:
-    taper, sheer, keel, _ = station(z)
-    r = []
-    for t in (2 / STRAKES, 2.5 / STRAKES, 2.94 / STRAKES):
-        x, y = shell_point(z, t, .0045)
-        r.append((x, y, z))
-    band_rows.append(r)
-for side in (1, -1):
-    rr = [ring([(side * x, y, z) for x, y, z in r], 0xFFFFFF) for r in band_rows]
-    for a, b in zip(rr, rr[1:]):
-        for i in range(2):
-            faces.append([a[i], a[i + 1], b[i + 1], b[i]])
-# painted roundels on the band
-s0 = len(verts)
-for i in range(9):
-    z = -.44 + .88 * i / 8
-    taper, sheer, keel, _ = station(z)
-    x, y = shell_point(z, 2.45 / STRAKES, .006)
-    for side in (-1, 1):
-        oval(0xFFF0C8, side * (x * SX + .012), y, at(z), .012, .1, .1, 10)
-metric(s0)
-finish('HullBand', .02)
+    # The colour strake on its own, tinted per ship (offset outward so it sits on the shell).
+    band_rows = []
+    for z in ZS:
+        taper, sheer, keel, _ = station(z)
+        r = []
+        for t in (2 / STRAKES, 2.5 / STRAKES, 2.94 / STRAKES):
+            x, y = shell_point(z, t, .0045)
+            r.append((x, y, z))
+        band_rows.append(r)
+    for side in (1, -1):
+        rr = [ring([(side * x, y, z) for x, y, z in r], 0xFFFFFF) for r in band_rows]
+        for a, b in zip(rr, rr[1:]):
+            for i in range(2):
+                faces.append([a[i], a[i + 1], b[i + 1], b[i]])
+    # painted roundels on the band
+    s0 = len(verts)
+    for i in range(9):
+        z = -.44 + .88 * i / 8
+        taper, sheer, keel, _ = station(z)
+        x, y = shell_point(z, 2.45 / STRAKES, .006)
+        for side in (-1, 1):
+            oval(0xFFF0C8, side * (x * SX + .012), y, at(z), .012, .1, .1, 10)
+    metric(s0)
+    finish('HullBand' + suffix, .02)
+
+
+build_hull('', .2, .13, True, 1.)
+build_hull('Deck', .05, .05, False, .6)
 
 # ------------------------------------------------------------------ sail
 LOW, TOP, BELLY = 2.55, 8.35, .82
@@ -317,6 +330,29 @@ for x in (-.2, .2):
 for x in (-.42, .42):
     pot(iron, x * 1.05, 0, [(.2, .02), (.26, .02)], 8)
 finish('BookChest', .05)
+
+# The planked shell is modelled densely; collapse it by half in place (the plank laps keep their lines),
+# then make the distant copies from that.
+for name in ('Hull', 'HullBand', 'HullDeck', 'HullBandDeck'):
+    ob = bpy.data.objects[name]
+    dec = ob.modifiers.new('half', 'DECIMATE')
+    dec.ratio = .5
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier='half')
+
+# Distant copies of the harbour's deck hull and of the sail (the strake and the single ending ship
+# are light enough to keep), plus HullFar / MastFar silhouettes for the background fleets.
+for name, ratio, tag in (('HullDeck', .4, 'Low'), ('Sail', .3, 'Low'), ('HullDeck', .1, 'Far'), ('Mast', .3, 'Far'), ('Sail', .12, 'Far')):
+    src = bpy.data.objects[name]
+    low = src.copy()
+    low.data = src.data.copy()
+    low.name = low.data.name = (name if tag == 'Low' else name.replace('Deck', '')) + tag
+    bpy.context.collection.objects.link(low)
+    dec = low.modifiers.new('lod', 'DECIMATE')
+    dec.ratio = ratio
+    bpy.context.view_layer.objects.active = low
+    bpy.ops.object.modifier_apply(modifier='lod')
+    print(low.name, len(low.data.polygons), 'faces')
 
 out = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else None
 path = Path(out) if out else Path(__file__).resolve().parents[2] / 'public/lampkeeper/props.glb'

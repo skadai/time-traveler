@@ -24,8 +24,15 @@ From the repository root with Blender 5.2, using the application's Blender binar
 blender -b --factory-startup --python-exit-code 1 -P scripts/lampkeeper/cast.py
 blender -b --factory-startup --python-exit-code 1 -P scripts/lampkeeper/walls.py -- /tmp/lamp-walls.glb src/lampkeeper/layout.json
 gzip -n -9 -c /tmp/lamp-walls.glb > public/lampkeeper/walls.glb.gz
+blender -b --factory-startup --python-exit-code 1 -P scripts/lampkeeper/body.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/lampkeeper/props.py
+python3 scripts/slim-glb.py public/lampkeeper/walls.glb.gz public/lampkeeper/walls.glb.gz
+for f in costume props; do python3 scripts/slim-glb.py public/lampkeeper/$f.glb.gz public/lampkeeper/$f.glb.gz --quantize; done
+python3 scripts/slim-glb.py public/lampkeeper/cast.glb.gz public/lampkeeper/cast.glb.gz --quantize --keep Portrait0,Portrait1,Portrait2,Portrait3,Portrait4,Portrait5,Cage,Wick
 node scripts/check-lampkeeper.mjs
 ```
+
+`body.py` tailors the skinned costume below the head and `props.py` the harbour ships and the book chest. `slim-glb.py` (needs numpy) drops normals, which the loaders rebuild, stores colours and skin weights in 8 bits and, for the cast and props, positions in 16 bits, and keeps only the cast parts `cast.ts` still uses. It keeps the chapter's first download about the size it was before the costume and ships were added.
 
 The original prototype scripts for individual characters are archival. They are outside the build. No graphics generation services or credentials are required.
 

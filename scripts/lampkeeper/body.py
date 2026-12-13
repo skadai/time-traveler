@@ -275,6 +275,17 @@ bpy.ops.object.join()
 body = bpy.context.view_layer.objects.active
 body.name = body.data.name = 'Costume'
 
+# Crowd level of detail: the same tailoring collapsed to about a third of the faces. Weights and
+# painted colour survive the collapse; Irene keeps the full costume, everyone else wears this one.
+low = body.copy()
+low.data = body.data.copy()
+low.name = low.data.name = 'CostumeLow'
+bpy.context.collection.objects.link(low)
+dec = low.modifiers.new('lod', 'DECIMATE')
+dec.ratio = .34
+bpy.context.view_layer.objects.active = low
+bpy.ops.object.modifier_apply(modifier='lod')
+
 arm = bpy.data.armatures.new('CastRig')
 rig = bpy.data.objects.new('CastRig', arm)
 bpy.context.collection.objects.link(rig)
@@ -291,10 +302,11 @@ for name, b in eb.items():
         b.parent = eb['torso'] if name in ('hem',) or name[:-1] in ('arm', 'hip') else \
             eb[{'elbow': 'arm', 'knee': 'hip', 'ankle': 'knee'}[name[:-1]] + name[-1]]
 bpy.ops.object.mode_set(mode='OBJECT')
-body.parent = rig
-mod = body.modifiers.new('rig', 'ARMATURE')
-mod.object = rig
-print('Costume', len(body.data.vertices), 'vertices', len(body.data.polygons), 'faces')
+for ob in (body, low):
+    ob.parent = rig
+    mod = ob.modifiers.new('rig', 'ARMATURE')
+    mod.object = rig
+    print(ob.name, len(ob.data.vertices), 'vertices', len(ob.data.polygons), 'faces')
 
 out = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else None
 path = Path(out) if out else Path(__file__).resolve().parents[2] / 'public/lampkeeper/costume.glb'

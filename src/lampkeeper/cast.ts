@@ -1,21 +1,25 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { loadPaintedMeshes } from '../core/painted-meshes'
+import { loadPaintedMeshes, restoreSlim } from '../core/painted-meshes'
 import { modelBytes } from '../core/model'
 import { asset } from './media'
 
 type Sculpt = Awaited<ReturnType<typeof loadPaintedMeshes>>
 // The costume below the head is one skinned mesh tailored in Blender (scripts/lampkeeper/body.py).
 // Its weights name the joints below, so the procedural pose drives one deforming body.
-type Costume = {geometry:T.BufferGeometry,dye:string,bones:string[]}[]
+// Irene wears the full tailoring; the crowd wears CostumeLow, the same garments at a third of the faces.
+type Costume = {geometry:T.BufferGeometry,dye:string,bones:string[],low:boolean}[]
 async function loadCostume(file:string):Promise<Costume>{
  const {scene}=await new GLTFLoader().parseAsync(await modelBytes(file),'')
+ restoreSlim(scene)
  const parts:Costume=[]
  scene.traverse(o=>{
   const m=o as T.SkinnedMesh
   if(!m.isSkinnedMesh)return
   if(!m.geometry.getAttribute('color'))throw Error('Missing vertex colour: costume')
-  parts.push({geometry:m.geometry,dye:(m.material as T.Material).name,bones:m.skeleton.bones.map(b=>b.name)})
+  let n:T.Object3D|null=m
+  while(n&&!n.name.startsWith('Costume'))n=n.parent
+  parts.push({geometry:m.geometry,dye:(m.material as T.Material).name,bones:m.skeleton.bones.map(b=>b.name),low:!!n?.name.startsWith('CostumeLow')})
  })
  return parts
 }
@@ -86,11 +90,13 @@ export class Actor extends T.Group {
     Object.assign(joints,{['arm'+t]:l.arm,['elbow'+t]:l.elbow,['hip'+t]:l.hip,['knee'+t]:l.knee,['ankle'+t]:l.ankle})
    }
    this.updateMatrixWorld(true)
-   for(const {geometry,dye,bones} of Actor.costume){
-    if(dye==='cape'&&!cape)continue
+   for(const {geometry,dye,bones,low} of Actor.costume){
+    if(dye==='cape'&&!cape||low!==(persona!==0))continue
     const tint=dye==='coat'?coat:dye==='shawl'?shawls[variant%8]:dye==='cape'&&persona===3?0xffcd9f:0xffffff
     const mesh=new T.SkinnedMesh(geometry,shade(tint))
-    mesh.frustumCulled=false
+    // Cull with the rest-pose bounds grown to cover a full stride and the cape in the wind.
+    if(!geometry.boundingSphere)geometry.computeBoundingSphere()
+    mesh.boundingSphere=geometry.boundingSphere!.clone();mesh.boundingSphere.radius+=.6
     this.torso.add(mesh);mesh.updateMatrixWorld(true)
     mesh.bind(new T.Skeleton(bones.map(n=>joints[n]) as T.Bone[]),mesh.matrixWorld)
    }
