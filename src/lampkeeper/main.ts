@@ -325,8 +325,8 @@ function cameraRig(dt:number){
   }
  }else if(mode==='outro'&&r.outcome!=='late'){
    const z=-r.d-city.sail
-   camera.position.set(r.x+.57+Math.sin(elapsed*.32)*.36,13.46+elapsed*.053,z-(wide?4.25:4.66)-Math.min(1,elapsed*.16))
-   camAim.set(0,wide?12.81:12.42,z+.5)
+   camera.position.set(.8-Math.sin(elapsed*.38)*1.37,13.78+elapsed*.084,z-(wide?4.73:Math.max(7.6,4.65/camera.aspect))-Math.min(1,elapsed*.16))
+   camAim.set(.39,wide?12.88:12.7,z+.5)
  }else{
    const d=r.d,y=12+r.h
    const towerDistance=Math.min(...[28,78,128].map(v=>Math.abs(d-v-1.85)))

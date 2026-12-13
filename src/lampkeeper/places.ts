@@ -720,22 +720,63 @@ export class City{
    this.sail=end||r.outcome==='late'&&n===4?Math.min(25,this.sail+dt*(2+this.sail*.24)):0
    this.endingBoat.position.z=-182-this.sail-(!r.beacon&&n===4&&!r.outcome?9:0)
    const travel=end?this.sail:0
+   // An uneven cluster at the stern. The child and the two joined hands
+   // have explicit anchors so they stay together while the boat pulls away.
+   const deckPoint=(x:number,y:number,d:number)=>new T.Vector3(x,12+y,-d-travel)
+   const [sailor,child,helper,elder,parent]=this.friends
+   const groupSize=Math.min(5,Math.ceil(r.rescued.length/2))
+   const breath=Math.sin(t*2.16)
    this.friends.forEach((node,i)=>{
-     node.visible=n===4&&r.decided&&(i!==1||r.family)&&i<Math.min(5,Math.ceil(r.rescued.length/2))
+     node.visible=n===4&&r.decided&&(i===1?r.family:i<groupSize)
      if(!node.visible)return
-     const d=end?173.42+travel+(i>=2?(i===4?.1:1.31):0):Math.min(r.d-2.37-Math.floor(i/2)*1.61,168)
-     node.position.set((i%2?1:-1)*(end?[1.04,.82,2.22,2.05,3.23][i]:1.85+i*.095),0,-d)
-     node.rotation.y=end?(i%2?.85:-.79):0
-     const moving=!end&&d<168&&Math.abs(r.vz)>.002
-     if(moving&&r.vz<0)node.rotation.y=pi
-     node.pose(t+i,dt,moving?Math.abs(r.vz):0,false,end?.41+.36*Math.sin(t*2.5+i):0,0,end?Math.sin(t+i)*.46:0)
+     if(end){
+       const [x,d,yaw]=[[3.12,173.35,2.85],[1.11,175.18,.48],[-1.06,174.26,1.97],[-2.14,174.93,-1.15],[1.99,174.67,1.05]][i]
+       node.position.set(x,0,-d-travel)
+       node.rotation.y=yaw
+       const look=[.52*Math.sin(t*1.28),-.12,.2,-.24,.16][i]
+       node.pose(t+i,dt,0,i===4&&r.family||i===3,.12+.1*breath,0,look)
+     }else{
+       const d=Math.min(r.d-2.37-Math.floor(i/2)*1.61,168)
+       node.position.set((i%2?1:-1)*(1.85+i*.095),0,-d)
+       const moving=d<168&&Math.abs(r.vz)>.002
+       node.rotation.y=moving&&r.vz<0?pi:0
+       node.pose(t+i,dt,moving?Math.abs(r.vz):0)
+     }
    })
-   this.cat.visible=n===1&&!r.family||!!r.outcome&&(r.family||r.kitten)&&r.outcome!=='late'
+   this.cat.visible=n===1&&!r.family||end&&(r.family||r.kitten)
    if(this.cat.visible){
-    if(r.outcome)this.cat.position.set(1.18,12.03,-174.61-travel)
-    else if(r.kitten)this.cat.position.set(r.x+.32,13+r.h,-r.d)
-    else {const [l,,x]=deck(3,r.clock);this.cat.position.set(x+1.55,12+wave(3,r.clock)*1.113,-l-4)}
-    this.cat.rotation.y=pi+Math.sin(t*1.9)*.37;this.kitty.update(dt)
+     const held=end&&r.family
+     this.cat.scale.setScalar(held?.84:1)
+     if(held){
+       this.cat.position.copy(deckPoint(.975,.605+breath*.019,175.43))
+       this.cat.rotation.y=-1.08
+     }else{
+       if(end)this.cat.position.copy(deckPoint(.81,.03,174.78))
+       else if(r.kitten)this.cat.position.set(r.x+.32,13+r.h,-r.d)
+       else {const [l,,x]=deck(3,r.clock);this.cat.position.set(x+1.55,12+wave(3,r.clock)*1.113,-l-4)}
+       this.cat.rotation.y=pi+Math.sin(t*1.9)*.37
+     }
+     this.kitty.update(dt)
+   }
+   if(end){
+     sailor.reachFor(1,deckPoint(3.82+Math.sin(t*4.87)*.223,1.779+.099*Math.cos(t*4.87),173.28))
+     if(child.visible){
+       child.head.rotateX(-.33+.08*breath)
+       child.reachFor(0,deckPoint(1.126,.676+breath*.019,175.54))
+       child.reachFor(1,deckPoint(.802,.668+breath*.019,175.46))
+       if(parent.visible){
+         parent.head.rotateX(-.29+.12*Math.sin(2.54*t))
+         parent.reachFor(0,deckPoint(1.31,.87+.02*breath,175.07))
+         parent.reachFor(1,deckPoint(1.46,.747+.063*breath,175.28))
+       }
+     }
+     if(elder.visible){
+       const grip=deckPoint(-1.53,.88+.038*breath,174.68)
+       elder.reachFor(0,grip)
+       helper.reachFor(0,grip)
+       helper.reachFor(1,deckPoint(-1.56,1.004+.035*breath,174.46))
+       elder.head.rotateX(-.186+.16*Math.sin(t*1.72))
+     }else if(helper.visible)helper.reachFor(1,deckPoint(-1.5,1.31+.18*breath,174.16))
    }
    this.chest.visible=(n===2&&!r.chosen)||r.chest&&!face
    if(r.chest){this.chest.position.set(r.x+Math.sin(r.yaw)*.255,12.8+r.h,-r.d+Math.cos(r.yaw)*.255-travel);this.chest.rotation.y=r.yaw;this.chest.scale.setScalar(.57)}
@@ -748,8 +789,9 @@ export class City{
    this.pointer.scale.setScalar(k)
    this.amberLight.position.set(p.x,14,-p.d);this.amberLight.intensity=r.outcome?0:9+Math.sin(t*4)*.72
    for(const l of w.lamps){l.lit=!!(r.mask&1<<l.id);l.flame.visible=l.light.on=l.lit;l.light.intensity=l.lit?2.3:0;(l.halo.material as T.MeshBasicMaterial).opacity=l.lit?.82:0}
-   w.irene.position.set(r.x,12+r.h,-r.d-travel);w.irene.rotation.y=r.yaw;w.irene.visible=!face
-   w.irene.pose(t,dt,r.speed,r.cloak||!!r.bruised,r.pose||r.activity?.87:0,r.air/.89,0,r.water||n===1&&r.kitten||r.brace)
+   w.irene.position.set(end?0:r.x,12+r.h,-r.d-travel)
+   w.irene.rotation.y=end?.64-.93*Math.min(1,travel*.092):r.yaw;w.irene.visible=!face
+   w.irene.pose(t,dt,r.speed,r.cloak||!!r.bruised,r.pose||r.activity?.87:0,r.air/.89,end?-.35+.28*Math.sin(t):0,r.water||n===1&&r.kitten||r.brace)
    this.bundle.visible=n===0&&r.repair<0&&(!r.brace||!face)
    this.bundle.position.set(1.7,12.94,-52);this.bundle.rotation.y=pi/2
    if(r.brace){w.irene.limbs[1].hand.getWorldPosition(this.bundle.position);this.bundle.rotation.y=r.yaw}
