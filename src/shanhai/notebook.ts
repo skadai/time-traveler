@@ -1,7 +1,7 @@
 import {storyButton} from './afterword'
 import {t,language} from '../core/language'
 import {Adventure,lyrics,pointables,spots} from './story'
-import {clamp,penalties,hhmm} from './ride'
+import {clamp,penalties,hhmm,energyStars} from './ride'
 import {lines} from './lines'
 export const btn=(id:string,text:string,cls='')=>'<button type="button" data-act="'+id+'" class="'+cls+'">'+text+'</button>'
 const choose=(key:string,name:string,cls='')=>btn('a:'+key,name,cls)
@@ -102,6 +102,7 @@ export function diary(r:Adventure,album:Map<string,string>){
  return '<div class="veil"><article class="page diary"><small>SHENZHEN · 2026　 /　'+r.clock+'</small><h2>'+t('Our ride','敦敦的骑行日记')+'</h2><p>'+t('Dundun gives Dad ','敦敦给爸爸打了 ')+score+t(' out of 100.',' 分。')+t('  Courtesy ','　文明 ')+r.civility+t('　Combo ','　连击 ')+r.best+'</p>'+
  '<svg viewBox="0 0 300 70"><path d="M12 10V63H288" stroke="#ab8759" fill="none"/><polyline fill="none" stroke="#ae4d2e" stroke-width="2" points="'+graph+'"/>'+marks+'</svg>'+
  '<small>'+t('Dundun’s joy · ','开心曲线 · ')+Math.round(r.happy)+'/100</small>'+
+ '<p>'+t('Energy stars collected ','收集能量星 ')+r.stars+' / '+energyStars.length+'</p>'+
  (r.park.ramps||r.park.pet?'<p>'+t('Bonus points ','趣味分 ')+r.park.points+t(' · Jumps ','　腾空 ')+r.park.ramps+t(' · Flips ','　空翻 ')+r.park.flips+(r.park.pet?t(' · Bird hits ','　豆豆命中 ')+r.park.hits:'')+'</p>':'')+
  '<h3>'+t('Stickers','今天的贴纸')+'</h3>'+list(r.stickers)+
  '<h3>'+t('Sightings','路上遇见')+'</h3>'+list(r.finds)+

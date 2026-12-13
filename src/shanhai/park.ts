@@ -27,7 +27,8 @@ export class Park {
    const g=lip-r.m
    if(!this.flying){
      if(!lip||g>runUp+2||Math.abs(r.x)>1.24)return {y:0,tilt:0,turn:0}
-     const f=g<2.05?lipHeight+(2.05-g)*2*lipHeight/runUp:rampY(g-2.05),b=rampY(g+1.82)
+     const front=g-.62*SCALE
+     const f=front<0?lipHeight-front*2*lipHeight/runUp:rampY(front),b=rampY(g+.55*SCALE)
      return {y:b+(f-b)*.47,tilt:Math.atan2(f-b,1.17),turn:0}
    }
    const side=clamp((u-this.spin)/(1-this.spin))

@@ -1,12 +1,23 @@
-// Route metres are compressed along the path, lateral coordinates stay in metres.
+// Each route metre now covers 20% more ground in the 3D scene. Faster wheels,
+// scenery and cadence, without cutting the response time between story beats.
 // The physics clock advances in real seconds, independent of render refresh rate.
-export const SCALE=3.3, LIMIT=540, START=17*60+20
+export const SCALE=2.75, LIMIT=540, START=17*60+20
 const leftEdge=-1.94,rightEdge=7.19,railGap=.30,clearance=1.24
 // The observation car runs in front of the A-frame. Keep its entire shell clear.
 export const GONDOLA_OFFSET=18
 export const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x))
 export const sections=[0,1500,2500,3500,4500,5500,6000]
 export const bumps=[180,520,1010,1490,2320,2700,3020,3440,3710,4140,4590,4970,5130,5610,5830]
+// All pickups sit inside the blue lane. Straight riders get regular refills,
+// with a few wider lines for players who want to collect every star.
+export const energyStars=[
+ {m:120,x:0},{m:406,x:1.08},{m:904,x:-.24},{m:1195,x:-1.08},
+ {m:1700,x:.18},{m:1900,x:-1.08},{m:2265,x:-.22},{m:2608,x:1.08},
+ {m:3187,x:.15},{m:3545,x:0},{m:4242,x:-1.08},{m:4490,x:.22},
+ {m:4815,x:-1.08},{m:5328,x:.44},{m:5680,x:.24}
+] as const
+export const starEnergy=12,starReach=.86
+const flatSpeed=21.6,acceleration=7.8
 export const hills=[850,3500]
 export const drops=[1280,4000,5530]
 export const glide=(m:number)=>drops.some(x=>m>=x&&m<x+185)
@@ -50,6 +61,23 @@ export class Ride {
  climbClean=false; perfectAscent=false
  visitors=traffic.map(a=>({...a,at:a.m,met:false,walked:0,impact:-10,deflect:0}))
  m=0; x=0; vx=0; speed=0; gear=5; stamina=100; happy=70; civility=80
+ stars=0; starTime=-10; starGain=0
+ private nextStar=0
+ get star(){return energyStars[this.nextStar]}
+ private collectStars(old:number){
+   // The route only moves forward. Consume each crossing once, including
+   // misses. A checkpoint start must not award earlier stars.
+   while(this.star&&this.m>=this.star.m){
+     const {m,x}=this.star
+     this.nextStar++
+     if(m<=old||Math.abs(this.x-x)>starReach)continue
+     const before=this.stamina
+     this.stamina=Math.min(100,before+starEnergy)
+     this.starGain=Math.ceil(this.stamina)-Math.ceil(before)
+     this.flags.delete('tired')
+     this.stars++;this.starTime=this.time;this.sound('star')
+   }
+ }
  private rail=0
  elapsed=0; time=0; hold=0; ending=0; automatic=true; auto=false; stopped=false
  cadence=0; steady=0; drive=0; pedalPhase=0; wheel=0
@@ -234,24 +262,23 @@ export class Ride {
    if(!cruising&&this.cruise){
      this.tip('巡航 · 速度 +15%','Cruise · +15%');this.say('X39');this.sound('bonus')
    }
-   const normal=17.65+(this.gear-preferred(this.m))*.52+(wind(this.m)?3:up?-1.6:0)
-   const target=this.zone==='red'?9:this.zone==='blue'?12:normal
+   const normal=flatSpeed+(this.gear-preferred(this.m))*.52+(wind(this.m)?3:up?-1.6:0)
+   const target=this.zone==='red'?11:this.zone==='blue'?14:normal
    let wanted=this.pedalling?target*(.24+.76*push)*(this.cruise?1.15:1)*(this.combo>=3?1.1:1):0
    if(this.auto)wanted=10.7
    if(descending&&this.speed>0)wanted=28+2*push
-   if(walking)wanted=this.auto?6:6*push
+   if(walking)wanted=flatSpeed/3*(this.auto?1:push)
    if(this.brake){
      this.pressed=this.brakeForce>.8?this.pressed+dt:0;wanted=0
      if(!this.hard&&this.pressed>.43&&this.speed>6){
        this.hard=true;this.tilt=this.time+.72;this.breakCombo();this.mood(descending?-8:-5);this.tip('急刹 · 敦敦往前一扑','Sharp braking');this.sound('brake')
      }
    }else {this.pressed=0;this.hard=false}
-   // Build to 17.65 km/h in 3.2 s on the flat. The second push out of
-   // a coast is felt even at speed, without changing the cruise speed cap.
-   const gain=clamp(wanted-this.speed,-dt*(this.brake?7+12*this.brakeForce:walking?16:3.6),dt*(descending?1.9:5.55))
+   // Reach 21.6 km/h in 2.8 s, then settle into cruise at 24.84 km/h.
+   const gain=clamp(wanted-this.speed,-dt*(this.brake?8+13*this.brakeForce:walking?16:3.6),dt*(descending?1.9:acceleration))
    this.speed+=gain
    this.effort+=((this.pedalling?push:0)-this.effort)*(1-Math.exp(-6*dt))
-   this.surge+=(clamp(gain/(dt*5.55))-this.surge)*(1-Math.exp(-4*dt))
+   this.surge+=(clamp(gain/(dt*acceleration))-this.surge)*(1-Math.exp(-4*dt))
    if(this.speed>25&&descending&&this.once('fast'+drops.filter(d=>d<=this.m).length)){this.say('X41');this.mood(-10)}
    const drift=this.wobbly>this.time?.88*Math.sin(this.time*1.8):this.oneHand>this.time?.3:0
    const steering=this.rail*this.side>0?0:this.side*(this.sleeping?1.75:2.85)+(this.rail?0:drift)
@@ -281,9 +308,10 @@ export class Ride {
        else if(!this.lane&&!this.flags.has('rear')){this.civil(-8);this.say('P07')}
      }
    }
-   const effort=this.zone==='red'?6:this.zone==='blue'?.92:up?.72:.5
-   const charge=walking?2.9:descending&&!this.pedalling?3.2:this.pedalling?-effort*push*(this.drafting?.5:1):1.6
+   const effort=this.zone==='red'?6:this.zone==='blue'?.65:up?.45:.285
+   const charge=walking?3.6:descending&&!this.pedalling?3.2:this.pedalling?-effort*push*(this.drafting?.5:1):1.6
    this.stamina=clamp(this.stamina+dt*charge,0,100)
+   this.collectStars(old)
    if(this.stamina<=0&&!walking)this.penalize('stamina')
    if(this.stamina>=24)this.flags.delete('tired')
    if(walking||this.hot||this.bitten>this.time){
@@ -303,7 +331,7 @@ export class Ride {
      const prev=a.at
      a.walked+=dt*v; a.at-=dt*v*SCALE
      const runner=a.type==='runner'
-     if(!a.met&&prev>=old-.45*SCALE&&a.at<=this.m+(runner?1.17:.58)*SCALE&&Math.abs(this.x-a.x)<(a.type==='puddle'?.72:.58)){
+     if(!a.met&&prev>=old-.45*SCALE&&a.at<=this.m+(runner?1.38:.58)*SCALE&&Math.abs(this.x-a.x)<(a.type==='puddle'?.72:.58)){
        if(runner){
          a.impact=this.time
          // In a head-on encounter use the side away from the right shoulder

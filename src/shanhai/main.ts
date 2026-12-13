@@ -4,7 +4,7 @@ import {Soundtrack,samples} from './music'
 import {titles} from './park'
 import {Adventure} from './story'
 import {bag,map,prompt,subtitles,diary} from './notebook'
-import {costs,penalties,Ride,clamp,glide,hills,uphill,wind,LIMIT} from './ride'
+import {costs,penalties,Ride,clamp,glide,hills,uphill,wind,LIMIT,starEnergy} from './ride'
 import {world} from './view'
 import {t,restoreLanguage,selectLanguage,language} from '../core/language'
 import './style.css'
@@ -53,13 +53,13 @@ function drawUI(){
  document.documentElement.lang=language==='zh'?'zh-CN':'en'
  ui.className=mode;overlay.innerHTML=''
  if(paused){
-   ui.innerHTML='<div class="veil"><section class="page"><small>SHENZHEN &nbsp; / &nbsp; 2026</small><h2>'+t('A quiet moment','歇一会儿')+'</h2><p>'+t('Push the stick up to ride, down to brake, left or right to steer. Use WASD or the arrow keys. J lifts, Space rings, F points, V changes view. Q / E shift manually. Tap the gear to switch back to auto. Press K to catch Bean, then K when a nuisance is marked. Approach a ramp at 11 km/h or more and press J before takeoff or just after it.','摇杆上推骑行，左右转向，下拉刹车。电脑用方向键或 WASD，J 提车，空格按铃，F 指给她看，V 切换视角。默认自动换挡，点 − / ＋ 或按 Q / E 手动换挡，点挡位切回自动。看到小鸟按 K 收服，出现目标再按 K 投便便。运动公园靠蓝道中间上跳台，时速至少 11 公里，起跳前或刚腾空时按 J 空翻。')+'</p>'+btn('pause',t('Continue','继续骑行'),'primary')+btn('restart',t('Restart','重新出发'))+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></section></div>';return
+   ui.innerHTML='<div class="veil"><section class="page"><small>SHENZHEN &nbsp; / &nbsp; 2026</small><h2>'+t('A quiet moment','歇一会儿')+'</h2><p>'+t('Push the stick up to ride, down to brake, left or right to steer. Use WASD or the arrow keys. J lifts, Space rings, F points, V changes view. Q / E shift manually. Tap the gear to switch back to auto. Press K to catch Bean, then K when a nuisance is marked. Approach a ramp at 11 km/h or more and press J before takeoff or just after it.','摇杆上推骑行，左右转向，下拉刹车。电脑用方向键或 WASD，J 提车，空格按铃，F 指给她看，V 切换视角。默认自动换挡，点 − / ＋ 或按 Q / E 手动换挡，点挡位切回自动。看到小鸟按 K 收服，出现目标再按 K 投便便。运动公园靠蓝道中间上跳台，时速至少 11 公里，起跳前或刚腾空时按 J 空翻。')+' '+starHelp()+'</p>'+btn('pause',t('Continue','继续骑行'),'primary')+btn('restart',t('Restart','重新出发'))+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></section></div>';return
  }
  if(mode==='check'){
    ui.innerHTML=top()+'<section class="intro gearCheck"><div class="eyebrow">'+t('01 · CHOOSE A HELMET','01　给敦敦挑顶头盔')+'</div>'+
     '<div class="question" id="question">'+subtitles(score.speaking||(r.checked?'B01':'X01'))+'</div><div class="swatches">'+[t('Pink','桃粉'),t('Blue','海蓝'),t('Gold','蛋黄'),t('Dino','恐龙')].map((item,i)=>btn('cap:'+i,item,i===r.helmet?'chosen':'')).join('')+'</div>'+
     '<div>'+btn('buckle',r.buckled?t('Buckled ✓','已扣紧 ✓'):t('Buckle helmet','扣紧头盔'))+btn('tyre',r.checked?t('Tyres checked ✓','胎压正常 ✓'):t('Hold 1 s · tyres','按住 1 秒捏车胎'))+'</div>'+
-    '<p>'+t('Push up to ride, steer left or right, pull down to brake. Use the stick, arrows or WASD.','摇杆上推前进，左右转向，下拉刹车。电脑用方向键或 WASD。')+'</p>'+
+    '<p>'+t('Push up to ride, steer left or right, pull down to brake. Use the stick, arrows or WASD.','摇杆上推前进，左右转向，下拉刹车。电脑用方向键或 WASD。')+'<br>'+starHelp()+'</p>'+
     btn('ride',r.checked&&r.buckled?t('Ride out →','出发 →'):t('Skip checks','跳过未完成检查'),'primary')+'</section>';return
  }
  if(mode==='intro'){
@@ -70,7 +70,7 @@ function drawUI(){
  if(mode==='diary'){ui.innerHTML=diary(r,album);return}
  ui.innerHTML=top()+
  '<section id="route"><b id="clock"></b>　<span id="place"></span><div class="track"><i id="trail"></i></div><small id="distance"></small><span id="cost" role="status"></span></section>'+
- '<section id="stats"><strong id="mood"></strong><div class="track"><i id="energy"></i></div><small id="fuel"></small></section>'+
+ '<section id="stats"><span id="stars"></span><strong id="mood"></strong><div class="track"><i id="energy"></i></div><small id="fuel"></small><small id="refill" role="status"></small></section>'+
  '<div id="notice"></div><div id="speech"></div><div id="story"></div>'+
  '<div id="meters"><div id="dial"><b id="speed"></b><small>km/h</small></div><span id="zone"></span><em id="streak"></em></div>'+
  '<div id="shifts">'+btn('lower','−')+btn('auto','5','gear')+btn('higher','＋')+'</div>'+
@@ -81,6 +81,7 @@ function drawUI(){
  '<div id="pack">'+btn('bag',t('Bag','背包'))+btn('view','◉')+'</div>'
 }
 function gearText(){return r.automatic?t('Auto shift','自动变速'):t('Manual','手动变速')}
+function starHelp(){return t('Ride through golden stars to regain up to '+starEnergy+' stamina each.','骑过能量星，每颗最多补充 '+starEnergy+' 点体力。')}
 function text(id:string,v:string){
  const el=$(id);if(el.textContent!==v)el.textContent=v
 }
@@ -121,6 +122,11 @@ function hud(){
  text('cost',r.time<r.costUntil?'−'+costs[r.cost]+t(' s',' 秒')+' · '+penalties[r.cost][zh?0:1].split(' · ')[0]:'')
  text('mood',(r.happy>80?'◕‿◕':r.happy>=60?'◠‿◠':r.happy>=40?'•_•':r.happy>0?'˘︵˘':'T﹏T')+'  '+Math.round(r.happy))
  $('energy').style.width=r.stamina+'%';text('fuel',t('Legs ','体力 ')+Math.ceil(r.stamina))
+ const refill=r.time-r.starTime<1.55
+ text('stars','★ '+r.stars)
+ text('refill',refill?(r.starGain?'+'+r.starGain:t('Full','已满')):'')
+ $('stats').classList.toggle('refuel',refill)
+ $('stats').classList.toggle('tired',r.stamina<24)
  const sh=$('shifts').querySelector('.gear')!
  const gear=(r.automatic?t('Auto ','自动 '):t('Gear ','手动 '))+r.gear
  if(sh.textContent!==gear)sh.textContent=gear
@@ -135,6 +141,7 @@ function hud(){
  else if(r.bump-r.m<34&&r.speed>3)prompt=t('Lift at the stripe · J','到黄线时提车 · J')
  else if(r.time<r.messageUntil&&!(r.time<r.costUntil&&r.message[0]===penalties[r.cost][0]))prompt=r.message[zh?0:1]
  else if(r.speed<3||r.m<65)prompt=t('Push up to ride · ↑ / W','上推摇杆前进 · ↑ / W')
+ else if(!r.stars&&r.star&&r.star.m-r.m<80)prompt=t('Ride through a star to recharge','骑过能量星，补充体力')
  else if(hills.some(x=>x-r.m>0&&x-r.m<44))prompt=r.automatic?t('Climb ahead · keep pushing','前方上坡 · 继续上推'):t('Climb · shift down now','坡前减挡 · 换到 1–3 挡')
  else if(glide(r.m))prompt=t('Downhill · pull back gently','下坡 · 轻拉摇杆减速')
  else if(wind(r.m))prompt=r.automatic?t('Tailwind','顺风加速'):t('Tailwind · 7–8','顺风 · 7–8 挡')

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {Scene,Vector3} from 'three'
 import {createServer} from 'vite'
-import {Ride,hhmm,START,GONDOLA_OFFSET,zone,hills,uphill,glide,bend,preferred,LIMIT,traffic} from '../src/shanhai/ride.ts'
+import {Ride,SCALE,energyStars,starReach,starEnergy,hhmm,START,GONDOLA_OFFSET,zone,hills,uphill,glide,bend,preferred,LIMIT,traffic} from '../src/shanhai/ride.ts'
 for(let minute=0;minute<=85;minute++){
  const time=START+minute
  assert.equal(hhmm(minute/85*LIMIT),Math.floor(time/60)+':'+String(time%60).padStart(2,'0'))
@@ -24,11 +24,11 @@ assert.equal(controls(0,0,'KeyW').drive,1)
 Object.assign(bike,controls(0,-20));bike.advance(2)
 assert(bike.speed>7&&bike.speed<14)
 const launch=new Ride()
-Object.assign(launch,controls(0,-90));launch.advance(1);assert(launch.speed>5&&launch.speed<6&&launch.surge>.96)
-launch.advance(2);assert(launch.speed>16&&launch.speed<17)
-launch.advance(.3);assert(Math.abs(launch.speed-17.65)<.01)
+Object.assign(launch,controls(0,-90));launch.advance(1);assert(launch.speed>7.7&&launch.speed<7.9&&launch.surge>.96)
+launch.advance(2);assert(launch.speed===21.6)
+launch.advance(.3);assert(Math.abs(launch.speed-21.6)<.01)
 launch.advance(1.2)
-assert(launch.speed>19&&launch.cruise&&launch.m>47&&launch.m<51)
+assert(Math.abs(launch.speed-24.84)<.01&&launch.cruise&&launch.m>52&&launch.m<54)
 const half=bike.speed
 Object.assign(bike,controls(0,-90));bike.advance(.6)
 assert(bike.speed>half+3&&bike.surge>.87)
@@ -62,7 +62,7 @@ for(const load of [true,false]){
  assert.equal(count,load?5:0)
 }
 const low=ride(3600);low.gear=6;low.stamina=1;low.speed=18;low.drive=1;low.advance(1.1)
-assert(low.walking);assert.equal(low.speed,6);const before=low.stamina;low.use('drink');assert.equal(low.stamina,before+50)
+assert(low.walking);assert.equal(low.speed,7.2);const before=low.stamina;low.use('drink');assert.equal(low.stamina,before+50)
 const lift=ride(176);lift.speed=19;lift.hop();lift.advance(.4)
 assert.equal(lift.combo,1);assert.equal(lift.happy,73)
 const miss=ride(176);miss.speed=19;miss.advance(.4);assert.equal(miss.happy,66)
@@ -70,8 +70,49 @@ const down=ride(1281);down.speed=24;down.drive=1;down.advance(.7)
 assert.equal(down.happy,60);down.brake=true;down.advance(.17);assert.equal(down.happy,60)
 down.advance(.32);assert.equal(down.happy,52)
 const draft=ride(2040);draft.gear=8;draft.npc=2046;draft.x=.66;draft.flags.add('rider');draft.speed=13
-draft.drive=1;draft.advance(.3);assert(draft.drafting);assert(Math.abs(draft.stamina-99.925)<.001)
+draft.drive=1;draft.advance(.3);assert(draft.drafting);assert(Math.abs(draft.stamina-(100-.3*.285/2))<.001)
 draft.ring();draft.x=-.55;draft.advance(2);assert(draft.civility>80)
+// Loss and pickup use simulation time, not screen frames. Starting at a
+// checkpoint, riding past a star or stopping on it must never double-pay.
+assert.equal(starEnergy,12)
+assert.equal(energyStars.length,15)
+for(const [i,{m,x}] of energyStars.entries()){
+ assert(Math.abs(x)+starReach<2)
+ if(i)assert(m-energyStars[i-1].m>155)
+ const r=Object.assign(new Ride(),{m:m-1,x,stamina:30,speed:24,drive:1})
+ r.advance(.1)
+ assert.equal(r.stars,1)
+ assert.equal(r.starGain,12)
+ assert(Math.abs(r.stamina-42)<.05)
+ r.speed=r.drive=0;r.advance(1);assert.equal(r.stars,1)
+}
+const capped=Object.assign(new Ride(),{m:119,speed:17,drive:1,stamina:99})
+capped.advance(.1)
+assert.equal(capped.stars,1);assert.equal(capped.starGain,1);assert(capped.stamina<=100)
+const tired=Object.assign(new Ride(),{m:118,drive:1})
+tired.penalize('stamina');tired.advance(1)
+assert.equal(tired.stars,1);assert(tired.stamina<24&&!tired.walking&&tired.pedalling)
+const atZero=Object.assign(new Ride(),{m:119.9,speed:24,stamina:.001,drive:1})
+atZero.advance(.05);assert(!atZero.walking&&!atZero.penalties.includes('stamina'))
+const partial=Object.assign(new Ride(),{m:115,speed:25,drive:1,x:starReach+.01})
+partial.advance(.4);assert.equal(partial.stars,0)
+partial.x=0;partial.advance(.2);assert.equal(partial.stars,0)
+for(const hz of [10,60,120])for(const route of ['all','straight','miss']){
+ const r=Object.assign(new Ride(),{drive:1})
+ let chimes=0
+ r.sound=id=>{if(id==='star')chimes++}
+ while(!r.ending){
+   const x=r.star?.x??0
+   const aim=route==='all'?x:route==='straight'?0:x>0?-1.32:1.32
+   r.side=Math.max(-1,Math.min(1,(aim-r.x)*2))
+   r.advance(1/hz)
+   assert(!r.walking&&r.stamina<=100)
+ }
+ assert.equal(r.stars,route==='all'?15:route==='straight'?9:0)
+ assert.equal(chimes,r.stars);assert.equal(r.bag.drink,1);assert.equal(r.m,6000)
+ if(route==='all')assert(!r.penalties.includes('crash'))
+ if(hz===60)console.log('Energy',route,r.stars,'stars, finish',r.stamina.toFixed(1),'stamina',r.time.toFixed(1),'seconds')
+}
 const lane=ride();lane.speed=18;lane.x=1.99;lane.side=1;lane.advance(.18)
 lane.x=1.88;lane.advance(.13);assert.equal(lane.lane,1)
 assert.deepEqual(lane.penalties,[]);assert.equal(lane.civility,80)
@@ -142,7 +183,7 @@ for(const speed of [7,18,30])for(const offset of [-.48,0,.48]){
  let beside=0
  for(let frame=0;frame<215;frame++){
    r.advance(1/60)
-   if(Math.abs(runner.at-r.m)/3.3<.86){
+   if(Math.abs(runner.at-r.m)/SCALE<.86){
      beside++
      assert(Math.abs(r.visitorX(runner)-r.x)>.61,'runner clips frame at '+speed)
    }
@@ -292,7 +333,7 @@ for(const [i,marker] of [180,520,1010].entries()){
 }
 rideUntil(1026)
 assert.equal(streak.combo,3)
-assert(Math.abs(streak.speed-(17.65-1.6)*1.15*1.1)<.01)
+assert(Math.abs(streak.speed-(21.6-1.6)*1.15*1.1)<.01)
 rideUntil(1032)
 assert.equal(streak.combo,4)
 assert.equal(streak.best,4)
@@ -313,7 +354,7 @@ for(const [id,cost] of Object.entries({crash:8,runner:8,flat:40,redlight:15,chai
  fine.penalize(id)
  assert.equal(fine.cost,id);assert.equal(fine.speed,16);assert.equal(fine.elapsed,90+cost)
  assert.equal(fine.clock,hhmm(90+cost));assert(!fine.hold&&!fine.stopped)
- fine.advance(.5);assert(fine.m>7&&fine.speed>16&&!fine.stopped)
+ fine.advance(.5);assert(fine.m/SCALE>2.4&&fine.speed>16&&!fine.stopped)
  const late=Object.assign(new Adventure(),{m:5987,speed:17,elapsed:LIMIT-cost+.1})
  late.penalize(id);late.advance(1);assert.equal(late.ending,3);assert.equal(late.clock,'18:45')
  assert(!late.photos.includes('wheel'));assert(late.history.length>=2)
