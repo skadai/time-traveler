@@ -72,7 +72,7 @@ export function prompt(r:Adventure){
    const opts=id==='repair'?[t('Lift','托起'),t('Hook','挂上'),t('Turn','转动')]:[t('Hug','抱抱'),t('Joke','讲笑话'),t('Silly face','做鬼脸')]
    html='<h2>'+t('Follow the golden pulse','跟着金色节拍点按')+'</h2>'+opts.map((x,i)=>choose(String(i),x,i===a.step%3?'lit':'')).join('')
  }else if(id==='signal'){
-   html=t('Brake before the line · S','红灯 · 线前刹停 S')+choose('stop',t('Stop & sing','停车接唱'),'primary')
+   html=t('Pull down to stop · ↓ / S','红灯 · 下拉刹停 ↓ / S')+choose('stop',t('Stop & sing','停车接唱'),'primary')
  }else if(id==='pee'){
    html=!a.choice?choose('back',t('Turn back · 30s','掉头找 ① · 30秒'))+choose('ahead',t('Ahead · refill','前往 ② · 补水'),'primary'):
     r.m<r.rest?t('Restroom in ','距洗手间 ')+Math.ceil(r.rest-r.m)+' m':choose('stop',t('Stop here','停车上洗手间'),'primary')

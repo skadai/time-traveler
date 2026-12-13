@@ -1,40 +1,65 @@
-// Pure fixed-step checks. The test driver uses the same pedals, steering and gears as the UI.
+// Pure fixed-step checks. The test driver uses the same stick, steering and gears as the UI.
 import assert from 'node:assert/strict'
 import {Ride,hhmm,START,GONDOLA_OFFSET,zone,hills,uphill,glide,bend,preferred,LIMIT,traffic} from '../src/shanhai/ride.ts'
 for(let minute=0;minute<=85;minute++){
  const time=START+minute
  assert.equal(hhmm(minute/85*LIMIT),Math.floor(time/60)+':'+String(time%60).padStart(2,'0'))
 }
-const ride=(m=0)=>Object.assign(new Ride(),{m})
+const ride=(m=0)=>Object.assign(new Ride(),{m,automatic:false})
 for(const g of [4,5,6])assert.equal(zone(400,g),'green')
 for(const g of [1,2,3])assert.equal(zone(3505,g),'green')
-const hill=ride(3500);hill.gear=6;hill.pedal(1);hill.advance(1);assert(Math.abs(hill.stamina-94)<.01)
-const feet=ride()
-for(let i=0;i<12;i++){feet.pedal(1);feet.advance(.45)}
-assert(!feet.cruise)
-for(let i=0;i<8;i++){feet.pedal(i%2?1:-1);feet.advance(.45)}
-assert(feet.cruise)
+import {stickAxes,rideInput} from '../src/shanhai/controls.ts'
+const controls=(dx,dy,...keys)=>rideInput(new Set(keys),stickAxes(dx,dy,40))
+const bike=new Ride()
+assert.equal(bike.automatic,true)
+assert.equal(controls(3,2).drive,0)
+assert.equal(controls(0,0,'ArrowLeft').side,-1)
+assert.equal(controls(0,0,'KeyD').side,1)
+assert(controls(0,0,'KeyW','KeyS').brake)
+assert.equal(controls(0,0,'ArrowUp','ArrowDown').drive,0)
+assert.equal(controls(0,0,'ArrowUp').drive,1)
+assert.equal(controls(0,0,'KeyW').drive,1)
+Object.assign(bike,controls(0,-20));bike.advance(2)
+assert(bike.speed>7&&bike.speed<14)
+Object.assign(bike,controls(0,-90));bike.advance(4.5)
+assert(bike.speed>19&&bike.cruise&&bike.m>75)
+Object.assign(bike,controls(30,-40));bike.advance(.55)
+assert(bike.x>.3&&bike.drive>0&&bike.pedalling)
+Object.assign(bike,controls(-30,-40));bike.advance(1)
+assert(bike.x<0&&bike.speed>10)
+Object.assign(bike,controls(0,0));const coasting=bike.speed;bike.advance(.5)
+assert(!bike.pedalling&&bike.speed>0&&bike.speed<coasting)
+Object.assign(bike,controls(0,24));bike.advance(2)
+assert(!bike.hard&&bike.speed===0)
+Object.assign(bike,controls(0,0));const parked=bike.m;bike.advance(1)
+assert.equal(bike.m,parked)
+for(const m of [200,895,1700,3510]){
+ const test=Object.assign(new Ride(),{m,drive:1})
+ test.advance(1)
+ assert.equal(test.gear,preferred(m));assert.equal(test.zone,'green')
+}
+const hill=ride(3500);hill.gear=6;hill.drive=1;hill.advance(1);assert(Math.abs(hill.stamina-94)<.01)
 const shift=ride(826);shift.speed=19;shift.shift(-1);shift.shift(-1);assert.equal(shift.combo,1)
 for(const load of [true,false]){
  let count=0
  for(let i=0;i<20;i++){
    const r=ride(3510);r.random=()=>(i+.5)/20
-   r.pedal(-1);if(!load)r.advance(.4)
+   r.drive=1;r.advance(.1);if(!load)r.drive=0
    r.shift(-1)
    if(r.penalties.includes('chain'))count++
  }
  assert.equal(count,load?5:0)
 }
-const low=ride(3600);low.gear=6;low.stamina=1;low.speed=18;low.pedal(1);low.advance(1.1)
+const low=ride(3600);low.gear=6;low.stamina=1;low.speed=18;low.drive=1;low.advance(1.1)
 assert(low.walking);assert.equal(low.speed,6);const before=low.stamina;low.use('drink');assert.equal(low.stamina,before+50)
 const lift=ride(176);lift.speed=19;lift.hop();lift.advance(.4)
 assert.equal(lift.combo,1);assert.equal(lift.happy,73)
 const miss=ride(176);miss.speed=19;miss.advance(.4);assert.equal(miss.happy,66)
-const down=ride(1281);down.speed=24;down.pedal(1);down.advance(.7)
+const down=ride(1281);down.speed=24;down.drive=1;down.advance(.7)
 assert.equal(down.happy,60);down.brake=true;down.advance(.17);assert.equal(down.happy,60)
 down.advance(.32);assert.equal(down.happy,52)
 const draft=ride(2040);draft.gear=8;draft.npc=2046;draft.x=.66;draft.flags.add('rider');draft.speed=13
-draft.pedal(1);draft.advance(.3);assert(draft.drafting);assert(Math.abs(draft.stamina-99.925)<.001)
+draft.drive=1;draft.advance(.3);assert(draft.drafting);assert(Math.abs(draft.stamina-99.925)<.001)
 draft.ring();draft.x=-.55;draft.advance(2);assert(draft.civility>80)
 const lane=ride();lane.speed=18;lane.x=1.99;lane.side=1;lane.advance(.18)
 lane.x=1.88;lane.advance(.13);assert(lane.penalties.includes('whistle'))
@@ -45,7 +70,6 @@ for(let i=0;i<50;i++){
 }
 for(const auto of [false,true]){const idle=ride();idle.auto=auto;idle.advance(LIMIT+.1);assert.equal(idle.ending,3);assert(idle.m<6000)}
 export function run(r,expert,events=()=>{}){
- let next=0
  r.random=()=>.72
  while(!r.ending && r.time<550){
    const turn=r.m>2710&&r.m<3010
@@ -54,12 +78,10 @@ export function run(r,expert,events=()=>{}){
    r.side=Math.max(-1,Math.min(1,(x-r.x)*2))
    r.brake=glide(r.m)&&r.speed>23
    const g=preferred(uphill(r.m)?r.m:r.m+16)
-   if(g!==r.gear)r.shift(Math.sign(g-r.gear))
+   if(!r.automatic&&g!==r.gear)r.shift(Math.sign(g-r.gear))
    if(r.bump-r.m<8&&expert)r.hop()
    if(r.distanceToRider>0&&r.distanceToRider<5&&r.time-r.bell>5)r.ring()
-   if(r.time>=next&&(!glide(r.m)||r.speed<1)){
-      r.pedal(r.foot===1?-1:1);next=r.time+(expert?.46:.91)
-   }
+   r.drive=glide(r.m)&&r.speed>=1?0:expert?1:.86
    if(r.stamina<20&&r.bag.drink)r.use('drink')
    events(r)
    r.advance(.05)
@@ -68,7 +90,7 @@ export function run(r,expert,events=()=>{}){
  return r
 }
 const ascent=ride(850);ascent.gear=2;ascent.speed=18
-for(let i=0;i<30&&uphill(ascent.m);i++){ascent.pedal(i%2?1:-1);ascent.advance(.5)}
+for(let i=0;i<30&&uphill(ascent.m);i++){ascent.drive=1;ascent.advance(.5)}
 assert(ascent.perfectAscent&&ascent.combo>0)
 const coast=ride(1280);coast.speed=18;coast.advance(5);assert(coast.speed>25&&coast.happy===60)
 for(const a of traffic.filter(x=>['bike','person','dog'].includes(x.type))){
@@ -76,7 +98,7 @@ for(const a of traffic.filter(x=>['bike','person','dog'].includes(x.type))){
  assert(visitor.visitors.find(v=>v.m===a.m).at<a.m)
  visitor.advance(15);assert(visitor.penalties.includes('crash'))
 }
-const fast=run(ride(),true),normal=run(ride(),false)
+const fast=run(ride(),true),normal=run(new Ride(),false)
 assert(fast.m===6000&&normal.m===6000&&fast.time<normal.time&&fast.best>=3)
 assert(Math.abs(normal.time-360)<42&&Math.abs(fast.time-300)<32)
 console.log('Ride: 8 gears, load/release, 50 contacts, controls, lane discipline, 2 full routes, idle and unattended deadline OK')
@@ -159,6 +181,10 @@ function play(r){
  else if(id==='catch'){if(r.cue>.74)r.resolve('catch')}
  else r.resolve('skip')
 }
+const stopLight=Object.assign(new Adventure(),{m:3809,speed:18,drive:1})
+stopLight.advance(.12);assert.equal(stopLight.task,'signal')
+Object.assign(stopLight,controls(0,28));stopLight.advance(2)
+assert.equal(stopLight.task,'sing');assert.equal(stopLight.speed,0);assert(!stopLight.penalties.includes('redlight'))
 const caring=run(new Adventure(),true,play)
 console.log('Story:',[...chosen].join(' '),caring.stickers,caring.memory,caring.photos,caring.elapsed)
 assert.equal(caring.ending,1)

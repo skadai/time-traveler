@@ -43,8 +43,8 @@ export class Ride {
  climbClean=false; perfectAscent=false
  visitors=traffic.map(a=>({...a,at:a.m,met:false,walked:0}))
  m=0; x=0; vx=0; speed=0; gear=5; stamina=100; happy=70; civility=80
- elapsed=0; time=0; hold=0; ending=0; automatic=false; auto=false; stopped=false
- cadence=0; rhythm=0; foot=0; last=-5; pedalPhase=0; wheel=0
+ elapsed=0; time=0; hold=0; ending=0; automatic=true; auto=false; stopped=false
+ cadence=0; steady=0; drive=0; pedalPhase=0; wheel=0
  combo=0; best=0; drafting=false; overtake=0; bell=-20; npc=0
  pressed=0; hard=false; lift=-4; hit=-5; tilt=0; pedalling=false
  oneHand=0; sleeping=false; hot=false; oily=false; bitten=0; banned=0; wobbly=0
@@ -52,7 +52,7 @@ export class Ride {
  bag={water:3,biscuit:1,candy:1,drink:1}; request:Request|null=null
  penalties:string[]=[]; stickers:string[]=[]; photos:string[]=[]; finds:string[]=[]
  history=[[0,70]]; flags=new Set<string>(); sectionHits=0
- message=['','']; messageUntil=0; shining=0; side=0; brake=false
+ message=['','']; messageUntil=0; shining=0; side=0; brake=false; brakeForce=1
  sound=(s:string)=>{}; say=(s:string)=>{}
  random=()=>Math.random()
  get km(){return this.m/1000}
@@ -60,7 +60,7 @@ export class Ride {
  get clock(){return hhmm(this.elapsed)}
  get zone(){return zone(this.m,this.gear)}
  get section(){return sections.slice(1,-1).filter(x=>this.m>=x).length}
- get cruise(){return this.rhythm>=8&&this.time-this.last<1.35}
+ get cruise(){return this.steady>=3.6}
  get moving(){return this.hold<=0&&!this.ending&&!this.stopped}
  get walking(){return this.pushing>0||this.stamina<=0||this.flags.has('tired')}
  get lane(){return this.x<2?0:this.x<4.5?1:2}
@@ -74,27 +74,17 @@ export class Ride {
  civil(n:number){this.civility=clamp(this.civility+n,0,100)}
  addTime(t:number){this.elapsed+=t;if(this.elapsed>=LIMIT&&!this.ending)this.finish(3)}
  finish(id=0){this.ending=id||(this.elapsed>=LIMIT?3:this.happy>=60?1:2);this.speed=0;this.request=null}
- wait(t:number){this.hold=Math.max(this.hold,t);this.speed=0;this.rhythm=0}
- breakCombo(){this.combo=this.rhythm=0}
+ wait(t:number){this.hold=Math.max(this.hold,t);this.speed=0;this.steady=0}
+ breakCombo(){this.combo=this.steady=0}
  trick(zh:string,en:string){
    if(!this.automatic){this.combo++;this.best=Math.max(this.best,this.combo)}
    this.shining=this.time+.75;this.tip(zh,en,1.85);this.sound('bonus')
- }
- pedal(side:number){
-   if(!this.moving||this.walking||side===this.foot)return
-   const gap=this.time-this.last
-   if(gap<.16)return
-   this.foot=side;this.last=this.time
-   this.cadence=Math.round(30/clamp(gap,.19,1))
-   this.rhythm=this.zone==='green'?(gap>=.24&&gap<=.82?this.rhythm+1:1):0
-   if(this.rhythm===8){this.tip('巡航 · 速度 +15%','Cruise · +15%');this.say('X39');this.sound('bonus')}
-   this.sound('pedal')
  }
  shift(change:number){
    if(!this.moving||this.walking||this.automatic)return
    const next=clamp(this.gear+change,1,8)
    if(next===this.gear)return
-   const loaded=uphill(this.m)&&this.time-this.last<.26
+   const loaded=uphill(this.m)&&this.drive>.3&&!this.brake
    this.gear=next;this.sound('shift')
    if(loaded&&this.random()<.25){this.penalize('chain');return}
    for(const hill of hills){
@@ -169,6 +159,7 @@ export class Ride {
    if(this.ending)return
    const old=this.m, section=this.section
    if(this.hold>0||this.stopped){
+     this.pedalling=false;this.steady=this.cadence=0
      this.hold=Math.max(0,this.hold-dt);this.stamina=Math.min(100,this.stamina+dt*1.8)
      this.events(dt,old);return
    }
@@ -177,22 +168,27 @@ export class Ride {
    if(up&&this.once('climbing'+hills.find(h=>old>=h&&old<h+178)))this.climbClean=true
    if(this.automatic)this.gear=preferred(this.m)
    if(up&&(this.zone!=='green'||walking||this.hard))this.climbClean=false
-   const age=this.time-this.last
-   this.pedalling=age<1.08&&!this.brake&&!walking
-   if(age>1.35){this.rhythm=0;this.cadence=0}
-   const normal=17.65+(this.gear-preferred(this.m))*.52+(wind(this.m)?3:0)
+   // The stick requests a speed, independent of pointer event frequency.
+   const push=this.brake?0:clamp(this.drive)
+   this.pedalling=push>0&&!walking
+   const cruising=this.cruise
+   this.steady=this.pedalling&&this.zone==='green'&&push>=.75?this.steady+dt:0
+   if(!cruising&&this.cruise){
+     this.tip('巡航 · 速度 +15%','Cruise · +15%');this.say('X39');this.sound('bonus')
+   }
+   const normal=17.65+(this.gear-preferred(this.m))*.52+(wind(this.m)?3:up?-1.6:0)
    const target=this.zone==='red'?9:this.zone==='blue'?12:normal
-   let wanted=this.pedalling?target*(this.cruise?1.15:1)*(this.combo>=3?1.1:1):0
+   let wanted=this.pedalling?target*(.24+.76*push)*(this.cruise?1.15:1)*(this.combo>=3?1.1:1):0
    if(this.auto)wanted=10.7
-   if(descending&&this.speed>0)wanted=this.pedalling?30:28
-   if(walking)wanted=6
+   if(descending&&this.speed>0)wanted=28+2*push
+   if(walking)wanted=this.auto?6:6*push
    if(this.brake){
-     this.pressed+=dt;wanted=0
+     this.pressed=this.brakeForce>.8?this.pressed+dt:0;wanted=0
      if(!this.hard&&this.pressed>.43&&this.speed>6){
        this.hard=true;this.tilt=this.time+.72;this.breakCombo();this.mood(descending?-8:-5);this.tip('急刹 · 敦敦往前一扑','Sharp braking');this.sound('brake')
      }
    }else {this.pressed=0;this.hard=false}
-   this.speed+=clamp(wanted-this.speed,-dt*(this.brake?19:walking?16:3.6),dt*(descending?1.9:7.8))
+   this.speed+=clamp(wanted-this.speed,-dt*(this.brake?7+12*this.brakeForce:walking?16:3.6),dt*(descending?1.9:7.8))
    if(this.speed>25&&descending&&this.once('fast'+drops.filter(d=>d<=this.m).length)){this.say('X41');this.mood(-10)}
    const drift=this.wobbly>this.time?.88*Math.sin(this.time*1.8):this.oneHand>this.time?.3:0
    const steering=this.side*(this.sleeping?1.75:2.85)+drift
@@ -212,7 +208,12 @@ export class Ride {
    if(section!==this.section)this.sectionHits=0
    if(this.speed>25&&Math.abs(this.vx)>2.68&&descending&&this.once('turn'+section))this.contact('bike')
    this.wheel+=delta/SCALE/.343
-   if(this.pedalling)this.pedalPhase+=dt*(4.2+this.speed*.1)
+   this.cadence=this.pedalling?Math.round(30+this.speed*1.9):0
+   if(this.pedalling){
+     const prev=this.pedalPhase
+     this.pedalPhase+=dt*this.cadence*Math.PI/30
+     if(Math.floor(prev/Math.PI)!==Math.floor(this.pedalPhase/Math.PI))this.sound('pedal')
+   }
    if(this.pushing>0)this.pushing=Math.max(0,this.pushing-delta)
    if(this.m>=2020&&this.m<2550&&this.once('rider'))this.npc=this.m+33
    if(this.npc){
@@ -225,8 +226,8 @@ export class Ride {
        else if(!this.flags.has('rear')){this.civil(-8);this.say('P07')}
      }
    }
-   const effort=this.zone==='red'?6:this.zone==='blue'?.92:.5
-   const charge=walking?2.9:descending&&!this.pedalling?3.2:this.pedalling?-effort*(this.drafting?.5:1):1.6
+   const effort=this.zone==='red'?6:this.zone==='blue'?.92:up?.72:.5
+   const charge=walking?2.9:descending&&!this.pedalling?3.2:this.pedalling?-effort*push*(this.drafting?.5:1):1.6
    this.stamina=clamp(this.stamina+dt*charge,0,100)
    if(this.stamina<=0&&!walking)this.penalize('stamina')
    if(this.stamina>=24)this.flags.delete('tired')

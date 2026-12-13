@@ -1,3 +1,4 @@
+import {directionCodes,rideInput,stickAxes} from './controls'
 import {Soundtrack,samples} from './music'
 import {Adventure} from './story'
 import {bag,map,prompt,subtitles,diary} from './notebook'
@@ -51,13 +52,13 @@ function drawUI(){
  document.documentElement.lang=language==='zh'?'zh-CN':'en'
  ui.className=mode;overlay.innerHTML=''
  if(paused){
-   ui.innerHTML='<div class="veil"><section class="page"><small>SHENZHEN &nbsp; / &nbsp; 2026</small><h2>'+t('A quiet moment','歇一会儿')+'</h2><p>'+t('Alternate ← → to pedal. Steer A D, change gears Q E. Brake S, lift W, bell Space, point F. Switch view V. Tap the gear number to toggle auto shift.','左右方向键交替踩踏，A D 转向，Q E 变速。S 刹车，W 提车，空格按铃，F 指给她看，V 切换视角。按挡位数字可切换自动变速。')+'</p>'+btn('pause',t('Continue','继续骑行'),'primary')+btn('restart',t('Restart','重新出发'))+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></section></div>';return
+   ui.innerHTML='<div class="veil"><section class="page"><small>SHENZHEN &nbsp; / &nbsp; 2026</small><h2>'+t('A quiet moment','歇一会儿')+'</h2><p>'+t('Push the stick up to ride, down to brake, left or right to steer. Use WASD or the arrow keys. J lifts, Space rings, F points, V changes view. Q / E shift manually. Tap the gear to switch back to auto.','摇杆上推骑行，左右转向，下拉刹车。电脑用方向键或 WASD，J 提车，空格按铃，F 指给她看，V 切换视角。默认自动换挡，点 − / ＋ 或按 Q / E 手动换挡，点挡位切回自动。')+'</p>'+btn('pause',t('Continue','继续骑行'),'primary')+btn('restart',t('Restart','重新出发'))+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></section></div>';return
  }
  if(mode==='check'){
    ui.innerHTML=top()+'<section class="intro gearCheck"><div class="eyebrow">'+t('01 · CHOOSE A HELMET','01　给敦敦挑顶头盔')+'</div>'+
     '<div class="question">'+subtitles(r.checked?'B01':'X01')+'</div><div class="swatches">'+[t('Pink','桃粉'),t('Blue','海蓝'),t('Gold','蛋黄'),t('Dino','恐龙')].map((item,i)=>btn('cap:'+i,item,i===r.helmet?'chosen':'')).join('')+'</div>'+
     '<div>'+btn('buckle',r.buckled?t('Buckled ✓','已扣紧 ✓'):t('Buckle helmet','扣紧头盔'))+btn('tyre',r.checked?t('Tyres checked ✓','胎压正常 ✓'):t('Hold 1 s · tyres','按住 1 秒捏车胎'))+'</div>'+
-    '<p>'+t('Alternate the pedals. Brake before bumps, lift at the stripe.','交替点按左右踏板，进坡前先减挡，过黄线时提车。')+'</p>'+
+    '<p>'+t('Push up to ride, steer left or right, pull down to brake. Use the stick, arrows or WASD.','摇杆上推前进，左右转向，下拉刹车。电脑用方向键或 WASD。')+'</p>'+
     btn('ride',r.checked&&r.buckled?t('Ride out →','出发 →'):t('Skip checks','跳过未完成检查'),'primary')+'</section>';return
  }
  if(mode==='intro'){
@@ -72,9 +73,8 @@ function drawUI(){
  '<div id="notice"></div><div id="speech"></div><div id="story"></div>'+
  '<div id="meters"><div id="dial"><b id="speed"></b><small>km/h</small></div><span id="zone"></span><em id="streak"></em></div>'+
  '<div id="shifts">'+btn('lower','−')+btn('auto','5','gear')+btn('higher','＋')+'</div>'+
- '<div id="pad"><div id="stick"><i id="knob">↔</i></div>'+btn('brake',t('Brake','刹车'),'brake')+'</div>'+
- '<div id="feet">'+btn('left',t('L','左'),'pedal')+btn('right',t('R','右'),'pedal')+'</div>'+
- '<div id="actions">'+btn('bell',t('Bell','铃'))+btn('point',t('Point','指'))+btn('hop','↑ '+t('Lift','提车'))+'</div>'+
+ '<div id="pad"><div id="stick" role="group" aria-label="'+t('Push up to ride, pull down to brake, move sideways to steer','上推骑行，下拉刹车，左右转向')+'"><span></span><b></b><b></b><b></b><b></b><i id="knob"></i></div></div>'+
+ '<div id="actions">'+btn('bell',t('Bell','车铃'))+btn('point',t('Point','指给她'))+btn('hop',t('Lift','提车'))+'</div>'+
  '<button id="mini" data-act="map" aria-label="'+t('Map','地图')+'"></button>'+
  '<div id="pack">'+btn('bag',t('Bag','背包'))+btn('view','◉')+'</div>'
 }
@@ -90,28 +90,32 @@ function hud(){
  text('mood',(r.happy>80?'◕‿◕':r.happy>=60?'◠‿◠':r.happy>=40?'•_•':r.happy>0?'˘︵˘':'T﹏T')+'  '+Math.round(r.happy))
  $('energy').style.width=r.stamina+'%';text('fuel',t('Legs ','体力 ')+Math.ceil(r.stamina))
  const sh=$('shifts').querySelector('.gear')!
- const gear=(r.automatic?'A':'')+r.gear+(zh?' 挡':'')
+ const gear=(r.automatic?t('Auto ','自动 '):t('Gear ','手动 '))+r.gear
  if(sh.textContent!==gear)sh.textContent=gear
  text('speed',r.speed.toFixed(1));$('meters').className=r.zone
- text('zone',r.walking?t('Walking','推行'):r.drafting?t('Drafting','跟车'):glide(r.m)?t('Coast','滑行'):r.zone==='red'?t('Shift down','太重 · 减挡'):r.zone==='blue'?t('Shift up','太轻 · 加挡'):r.cruise?t('Cruise +15%','巡航 +15%'):r.cadence+' rpm')
+ text('zone',r.brake?t('Brake','刹车'):r.walking?t('Walking','推行'):r.drafting?t('Drafting','跟车'):glide(r.m)?t('Coast','滑行'):r.zone==='red'?t('Shift down','太重 · 减挡'):r.zone==='blue'?t('Shift up','太轻 · 加挡'):r.cruise?t('Cruise +15%','巡航 +15%'):r.automatic?t('Ride','骑行'):r.cadence+' rpm')
  text('streak',r.combo?'×'+r.combo+(r.combo>=3?' +10%':''):'')
  $('dial').style.setProperty('--needle',({red:61,blue:-63,green:0}[r.zone]+clamp((r.cadence-65)/2,-14,14))+'deg')
  let prompt=''
  if(r.sliding)prompt=r.task==='catch'?'':t('Got you! · +15','接住啦！开心 +15')
  else if(r.hold>0)prompt=r.message[zh?0:1]+' · '+Math.ceil(r.hold)+'s'
  else if(r.oneHand>r.time&&r.bump-r.m<40)prompt=t('One hand · slow for the bump','前方有坎 · 单手请减速')
+ else if(r.bump-r.m<34&&r.speed>3)prompt=t('Lift at the stripe · J','到黄线时提车 · J')
  else if(r.time<r.messageUntil)prompt=r.message[zh?0:1]
- else if(r.bump-r.m<34)prompt=t('Lift before the stripe · W','接近黄线时提车 · W')
- else if(hills.some(x=>x-r.m>0&&x-r.m<44))prompt=t('Climb · shift down now','坡前减挡 · 换到 1–3 挡')
- else if(glide(r.m))prompt=t('Coast · tap brake','下坡停踩 · 点刹')
- else if(wind(r.m))prompt=t('Tailwind · 7–8','顺风 · 7–8 挡')
- else if(uphill(r.m))prompt=t('Ease off to shift','上坡 · 松脚再换挡')
- else if(r.speed<3&&!debug||r.m<65)prompt=t('Alternate left & right to pedal','左右交替踩踏 · 键盘 ← →')
- else if(r.m<130)prompt=t('Stay in blue · A / D','蓝道骑行 · A / D 转向')
+ else if(r.speed<3||r.m<65)prompt=t('Push up to ride · ↑ / W','上推摇杆前进 · ↑ / W')
+ else if(hills.some(x=>x-r.m>0&&x-r.m<44))prompt=r.automatic?t('Climb ahead · keep pushing','前方上坡 · 继续上推'):t('Climb · shift down now','坡前减挡 · 换到 1–3 挡')
+ else if(glide(r.m))prompt=t('Downhill · pull back gently','下坡 · 轻拉摇杆减速')
+ else if(wind(r.m))prompt=r.automatic?t('Tailwind','顺风加速'):t('Tailwind · 7–8','顺风 · 7–8 挡')
+ else if(uphill(r.m)&&!r.automatic)prompt=t('Ease off to shift','上坡 · 松开再换挡')
+ else if(r.m<130)prompt=t('Steer left or right · ← / →','左右拨动转向 · ← / →')
  text('notice',prompt)
  ui.classList.toggle('gold',r.shining>r.time||r.combo>=3)
- if(!heldStick)$('knob').style.transform='translateX('+27*r.side+'px)'
- for(const [i,b] of Array.from($('feet').children).entries())b.classList.toggle('next',r.foot===(i?-1:1))
+ const y=r.brake?r.brakeForce:-r.drive
+ const travel=80/Math.max(1,Math.hypot(r.side,y))
+ $('knob').style.transform='translate('+r.side*travel+'%,'+y*travel+'%)'
+ $('stick').classList.toggle('held',heldStick!==null||!!y||!!r.side)
+ $('stick').classList.toggle('braking',r.brake)
+ ui.classList.toggle('liftNow',r.moving&&!r.walking&&r.speed>3&&r.bump-r.m<r.speed*.78&&r.time-r.lift>.92)
 }
 function act(id:string){
  unlock()
@@ -144,37 +148,68 @@ function act(id:string){
  if(id==='buckle'){r.buckled=true;painted='';sound('shift');return}
  if(id==='tyre'){squeeze=performance.now();return}
  if(id==='ride'){mode='ride';angle=0;r.say('X02');sound('bell');resetKeys();return}
- if(id==='auto'){r.automatic=!r.automatic;painted='';r.tip(gearText(),gearText());return}
+ if(id==='auto'){
+   r.automatic=!r.automatic
+   if(mode==='intro')painted=''
+   else r.tip(gearText(),gearText())
+   return
+ }
  if(id==='view'){angle=(angle+1)%3;return}
  if(mode!=='ride'||paused)return
  switch(id){
- case 'left':r.pedal(-1);break
- case 'right':r.pedal(1);break
- case 'lower':r.shift(-1);break
- case 'higher':r.shift(1);break
+ case 'lower':case 'higher':
+   if(r.moving&&!r.walking){
+     r.automatic=false
+     r.shift(id==='lower'?-1:1)
+   }
+   break
  case 'hop':r.hop();break
  case 'bell':r.ring();break
- case 'brake':r.brake=true;break
  case 'point':r.resolve('point');break
-
  }
 }
-let squeeze=0,heldStick=0,braking=0
-const keys=new Set<string>(),bindings:Record<string,string>={ArrowLeft:'left',ArrowRight:'right',KeyW:'hop',KeyQ:'lower',KeyE:'higher',KeyF:'point',KeyS:'brake',Space:'bell',KeyV:'view',Escape:'pause',KeyB:'bag',KeyM:'map'}
-function resetKeys(){heldStick=braking=r.side=0;r.brake=false;keys.clear()}
-function steer(){r.side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))}
+let squeeze=0,heldStick:number|null=null
+let stick={x:0,y:0}
+const swipes=new Map<number,number>()
+const keys=new Set<string>()
+const bindings:Record<string,string>={KeyJ:'hop',KeyQ:'lower',KeyE:'higher',KeyF:'point',Space:'bell',KeyV:'view',Escape:'pause',KeyB:'bag',KeyM:'map'}
+function syncInput(){Object.assign(r,rideInput(keys,stick))}
+function releaseStick(){
+ const id=heldStick
+ heldStick=null
+ if(id!==null&&ui.hasPointerCapture(id))ui.releasePointerCapture(id)
+ stick={x:0,y:0}
+}
+function resetKeys(){
+ releaseStick();keys.clear();swipes.clear();squeeze=0
+ syncInput()
+}
 addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return
+ const move=directionCodes.includes(e.code)
+ if(!move&&!(e.code in bindings))return
+ if(e.code!=='Escape'&&(mode!=='ride'||paused||panel))return
+ e.preventDefault()
  if(e.repeat)return
- if(e.code in bindings||['KeyA','KeyD'].includes(e.code)){e.preventDefault();keys.add(e.code);steer();act(bindings[e.code])}
+ if(move){unlock();keys.add(e.code);syncInput()}
+ else act(bindings[e.code])
 })
-addEventListener('keyup',e=>{keys.delete(e.code);steer();if(e.code==='KeyS')r.brake=false})
+addEventListener('keyup',e=>{if(keys.delete(e.code))syncInput()})
 addEventListener('blur',resetKeys)
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='ride'&&!debug){paused=true;resetKeys()}damp()})
+addEventListener('resize',resetKeys)
+function suspendRide(){
+ resetKeys()
+ if(mode==='ride'&&!debug)paused=true
+ damp()
+}
+addEventListener('pagehide',suspendRide)
+document.addEventListener('freeze',suspendRide)
+document.addEventListener('visibilitychange',()=>document.hidden?suspendRide():damp())
 function drag(e:PointerEvent){
  if(heldStick!==e.pointerId||!$('stick'))return
  const b=$('stick').getBoundingClientRect()
- const x=clamp((e.clientX-b.left-b.width/2)/(b.width*.35),-1,1)
- r.side=Math.abs(x)<.13?0:x;$('knob').style.transform='translateX('+x*b.width*.26+'px)'
+ stick=stickAxes(e.clientX-b.left-b.width/2,e.clientY-b.top-b.height/2,b.width*.32)
+ syncInput()
 }
 function enlarge(el:Element|null){
  const f=el?.closest('figure')
@@ -182,25 +217,40 @@ function enlarge(el:Element|null){
 }
 document.addEventListener('click',e=>enlarge(e.target as Element))
 document.addEventListener('keydown',e=>{if(e.key==='Enter')enlarge(document.activeElement)})
-const swipes=new Map<number,number>()
 document.addEventListener('pointerdown',e=>{
- const el=e.target as Element
+ // A cancelled drag can leave the container as the next target after app switching.
+ const el=e.target===ui?document.elementFromPoint(e.clientX,e.clientY):e.target as Element
+ if(!el)return
  const a=el.closest<HTMLElement>('[data-act]')?.dataset.act
- if(el.closest('#stick')){heldStick=e.pointerId;drag(e)}
- if(a==='brake')braking=e.pointerId
+ if(el.closest('#stick')){
+   e.preventDefault()
+   if(heldStick!==null||paused||panel||mode!=='ride')return
+   unlock()
+   heldStick=e.pointerId
+   // The stable container keeps tracking even when the HUD is redrawn.
+   if(e.isTrusted)ui.setPointerCapture(e.pointerId)
+   drag(e)
+   return
+ }
  if(a)act(a)
  else if(!mute&&!paused)unlock()
- if(mode==='ride')swipes.set(e.pointerId,e.clientY)
+ if(el===canvas&&mode==='ride'&&!paused&&!panel)swipes.set(e.pointerId,e.clientY)
 })
+ui.addEventListener('contextmenu',e=>e.preventDefault())
 addEventListener('pointermove',drag)
 function release(e:PointerEvent){
+ if(e.pointerId===heldStick){
+   if(e.type==='pointerup')unlock()
+   releaseStick();syncInput()
+   return
+ }
+ if(e.type==='lostpointercapture')return
  squeeze=0
- if(e.pointerId===braking){braking=0;r.brake=false}
- if(e.pointerId===heldStick){heldStick=0;r.side=0}
- if(e.type==='pointerup'&&(swipes.get(e.pointerId)??0)-e.clientY>48&&mode==='ride'&&!paused)r.hop()
+ if(e.type==='pointerup'&&(swipes.get(e.pointerId)??0)-e.clientY>48&&mode==='ride'&&!paused&&!panel)r.hop()
  swipes.delete(e.pointerId)
 }
 addEventListener('pointerup',release);addEventListener('pointercancel',release)
+ui.addEventListener('lostpointercapture',release)
 const album=new Map<string,string>()
 let drum=0,panel='',storyKey='',finalTime=0,reply=false
 function panelView(name:string){
