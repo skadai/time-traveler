@@ -17,7 +17,7 @@ let view:Awaited<ReturnType<typeof world>>
 let mode=debug?'ride':'intro',angle=Number(q.get('view'))||0
 let start=performance.now(),previous=start,painted='',paused=false,mute=false
 const score=new Soundtrack()
-const unlock=()=>score.unlock()
+const unlock=()=>score.unlock(mode!=='intro')
 const sound=(id:string)=>score.play(id)
 function connect(){
  r.sound=sound;r.onSpeak=id=>{void score.speak(id)}
@@ -151,11 +151,11 @@ function hud(){
  ui.classList.toggle('liftNow',r.moving&&!r.walking&&r.speed>3&&r.bump-r.m<r.speed*.78&&r.time-r.lift>.92)
 }
 function act(id:string){
- unlock()
+ score.unlock(id==='go'||mode!=='intro')
  if(id==='restart'){
    resetKeys();r=new Adventure();connect();void score.speak('')
    mode='intro';angle=drum=finalTime=0;paused=reply=false
-   start=previous=performance.now();album.clear();panelView('');painted=lastLine='';return
+   start=previous=performance.now();album.clear();panelView('');score.rewind();painted=lastLine='';return
  }
  if(id?.startsWith('take:')){
    const take=id.slice(5)

@@ -1,3 +1,4 @@
+import guitar from './wind-and-bicycle.mp3'
 import {Soundscape} from './soundscape'
 import {mediaPlayback,recoverAudio,resumeAudio} from '../audio/playback'
 import type {Adventure} from './story'
@@ -6,20 +7,20 @@ import type {Adventure} from './story'
 const voices=import.meta.glob<string>('./mandarin/*.mp3',{eager:true,query:'?url',import:'default'})
 export const samples=['X01','B01','X02','X37','B13']
 const note=(key:number)=>440*2**((key-69)/12)
-const chords=[[38,45,50,54,57,62],[35,42,47,50,54,59],[31,38,43,47,50,55],[33,40,45,49,52,57]]
-const tune=[69,71,74,0,73,69,66,0,67,69,71,74,69,0,64,0,66,69,74,76,78,76,74,71,67,71,69,0,64,66,62,0]
 const span=(m:number)=>m<1500||m>=2500&&m<5480
 export class Soundtrack {
  private ctx?:AudioContext
  private bus!:GainNode
  private echo!:GainNode
  private noise!:AudioBuffer
- private step=0
- private next=0
+ // Stream the long stereo recording, without keeping four minutes of PCM in memory.
+ private music?:HTMLAudioElement
+ private musicGain?:GainNode
+ private level=0
+ private musicActive=false
  private field?:Soundscape
  private pause=false
  private quiet=false
- private cabin=false
  private bridge=false
  private voice?:AudioBufferSourceNode
  private serial=0
@@ -27,8 +28,34 @@ export class Soundtrack {
  speaking=''
  private decoded=new Map<string,AudioBuffer>()
  readonly events:Record<string,number>={}
- get status(){return {recordings:this.field?.loaded??0,state:this.ctx?.state||'locked',muted:this.quiet,paused:this.pause,echo:this.bridge,instrument:this.cabin?'piano':'guitar',beats:this.step,takes:Object.keys(voices).length}}
- unlock(){
+ get status(){
+   return {recordings:this.field?.loaded??0,state:this.ctx?.state||'locked',muted:this.quiet,paused:this.pause,
+     echo:this.bridge,instrument:'guitar',takes:Object.keys(voices).length,
+     musicTime:this.music?.currentTime??0,musicPlaying:!!this.music&&!this.music.paused,
+     musicLevel:this.musicGain?.gain.value??this.music?.volume??0}
+ }
+ private playMusic(){
+   if(!this.musicActive||this.pause||this.quiet||!this.ctx)return
+   if(!this.music){
+     const track=this.music=new Audio(guitar)
+     track.loop=true
+     try{
+       const gain=this.ctx.createGain()
+       gain.gain.value=0
+       this.ctx.createMediaElementSource(track).connect(gain).connect(this.bus)
+       this.musicGain=gain
+     }catch{
+       // Embedded browsers without media routing still have a volume control.
+       track.volume=.2
+     }
+   }
+   if(this.music.paused)void this.music.play().catch(()=>{ /* Retry on the next gesture. */ })
+ }
+ rewind(){
+   this.musicActive=false
+   if(this.music){this.music.pause();this.music.currentTime=0}
+ }
+ unlock(withMusic=true){
    if(this.quiet||typeof AudioContext==='undefined')return
    if(!this.ctx){
      mediaPlayback()
@@ -47,10 +74,12 @@ export class Soundtrack {
      recoverAudio(ctx,()=>this.quiet||this.pause)
    }
    resumeAudio(this.ctx)
+   if(withMusic){this.musicActive=true;this.playMusic()}
  }
  damp(quiet:boolean,paused:boolean){
    this.quiet=quiet;this.pause=paused
-   if(quiet||paused)this.stopSpeech()
+   if(quiet||paused){this.stopSpeech();this.music?.pause()}
+   else if(this.music)this.playMusic()
    if(this.ctx)this.bus.gain.setTargetAtTime(quiet||paused?0:.72,this.ctx.currentTime,.012)
  }
  private env(a:AudioScheduledSourceNode,at:number,level:number,duration:number,attack=.003,filter?:BiquadFilterNode){
@@ -128,33 +157,18 @@ export class Soundtrack {
    if(!ctx||this.quiet||this.pause||ctx.state!=='running')return
    const now=ctx.currentTime
    const end=r.ending>0&&r.ending<3
-   if(this.cabin!==end){this.next=now;this.step=0;this.cabin=end}
    if(this.bridge!==(!end&&span(r.m))){
      this.bridge=!this.bridge;this.echo.gain.setTargetAtTime(this.bridge?.24:0,now,.15)
    }
    this.field?.tick(r,!!this.voice)
-   if(now+.09<this.next)return
-   const at=Math.max(this.next,now+.006),i=this.step++,bar=(i>>3)%4
-   const duration=end?.478:.337
-   this.next=at+duration
-   const chord=chords[bar],s=chord[[0,2,3,4,1,3,5,4][i%8]]
-   const hz=note(s+(end?12:0))
-   const vol=(end?1:.69)*(r.sleeping||r.ending===3?.48:1)*(this.voice?.42:1)
-   // Pluck and decaying upper partials. In the cabin let paired strings ring.
-   if(!end||i%2===0){
-     this.tone(hz,at,.071*vol,end?3.5:1.38,hz,'sine',.008)
-     this.tone(hz*2.006,at,.025*vol,end?1.9:.58)
-     this.tone(hz*3.018,at,.013*vol,end?.89:.27)
-     if(end)this.tone(hz*.998,at,.029*vol,3.51)
-     else this.air(2100,at,.018*vol,.081)
-   }
-   if(!end&&i%2===0&&i%128>=32&&i%128<96&&!r.sleeping){
-     const lead=tune[Math.floor((i%128-32)/2)]
-     if(lead)for(const d of [1,1.005])this.tone(note(lead)*d,at,.023*vol,.774,note(lead)*d*1.003,'triangle',.118)
-   }
-   if(!end&&r.m>5420&&i%2===0){
-     this.tone(note([74,71,69,67,69,71,74,78][i/2%8]),at,.023,.43)
-     this.tone(112,at,.057,.24,49)
+   // Lower the guitar alone. Keep bells, hazards, ambience and voices on
+   // their existing paths. Let the guitar breathe again between lines.
+   const level=this.speaking ? .095 : r.sleeping||r.ending ? .21 : r.mini ? .24 : .34
+   if(this.music&&this.level!==level){
+     const fade=level<this.level ? .035 : .32
+     this.level=level
+     if(this.musicGain)this.musicGain.gain.setTargetAtTime(level,now,fade)
+     else this.music.volume=level*.72
    }
  }
  stopSpeech(){

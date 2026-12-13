@@ -107,5 +107,5 @@ export function diary(r:Adventure,album:Map<string,string>){
  '<h3>'+t('Sightings','路上遇见')+'</h3>'+list(r.finds)+
  '<h3>'+t('Our album','纪念相册')+'</h3>'+Array.from(new Set(r.photos)).map(tag=>album.has(tag)?'<figure tabindex="0" role="button"><img src="'+album.get(tag)+'" alt="'+name(tag)+'"><figcaption>'+name(tag)+'</figcaption></figure>':name(tag)).join('')+
  '<h3>'+t('Our mistakes','今天犯过的错')+'</h3>'+(Array.from(new Set(r.penalties)).map(id=>pick(penalties[id])).join(' · ')||t('All clear','一路顺利'))+
- '<p>'+subtitles(r.memory[0]||(r.ending===1?'X38':r.ending===2?'X33':'B14'))+'</p><strong>'+[t('Same time tomorrow.','明天，还和你一起。'),t('Next time we set off earlier.','下次早点出发。'),t('We saw the lights together.','没关系，我们看到了呀。')][r.ending-1]+'</strong><br>'+btn('restart',t('Again','再骑一次'),'primary')+storyButton()+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></article></div>'
+ '<p>'+subtitles(r.memory[0]||(r.ending===1?'X38':r.ending===2?'X33':'B14'))+'</p><strong>'+[t('Same time tomorrow.','明天，还和你一起。'),t('Next time we set off earlier.','下次早点出发。'),t('We saw the lights together.','没关系，我们看到了呀。')][r.ending-1]+'</strong><small>'+t('Guitar','吉他配乐')+' · 伍伍慧《風と自転車》</small><br>'+btn('restart',t('Again','再骑一次'),'primary')+storyButton()+'<a href="/#shanhai">'+t('Chapters','返回选章')+'</a></article></div>'
 }
