@@ -233,9 +233,12 @@ export async function world(canvas:HTMLCanvasElement){
    hero.adult.head.visible=!onboard
    if(onboard){
      // Sight along the right grip. Keep the horizon stable while the frame leans.
-     const head=hero.root.localToWorld(V(.29,1.735,-.095))
+     const head=hero.root.localToWorld(V(.29,1.735,portrait?-.155:-.095))
      eye.copy(head)
-     aim.set(x+.24+.37*r.vx,h-1.10+(height(m+12)-h),-m/SCALE-4.65)
+     // Leave the bottom third free for the portrait stick and shift buttons.
+     const ahead=height(m+12)-h
+     if(portrait)aim.set(x-.37+.065*r.vx,h-2.32+ahead,-m/SCALE-4.65)
+     else aim.set(x+.24+.37*r.vx,h-1.10+ahead,-m/SCALE-4.65)
    }else if(riding&&!view){
      eye.z+=.27*motion+.13*surge
      eye.y-=.19*motion
@@ -244,7 +247,7 @@ export async function world(canvas:HTMLCanvasElement){
      aim.x-=(portrait?1.65:.65)*watch
      aim.y+=.72*watch
    }
-   const fov=(onboard?(portrait?85:78):baseFov)+7*motion+1.7*surge
+   const fov=(onboard?(portrait?96:78):baseFov)+7*motion+1.7*surge
    if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix()}
    camera.position.copy(eye);camera.lookAt(aim)
    if(riding)camera.rotateZ((onboard?r.lean*.37:0)+.037*r.shake)
