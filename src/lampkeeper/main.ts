@@ -30,6 +30,7 @@ resize();window.addEventListener('resize',resize)
 const world=new World(),sound=new Sound()
 await world.load()
 const city=new City(world)
+await city.adopt()
 let r=new Run()
 let mode:'cover'|'intro'|'run'|'outro'='cover'
 let modal='',page=0,first=false,tick=0,elapsed=0,seg=0,last=performance.now(),msgTime=0,voiceTime=0
@@ -37,6 +38,7 @@ let queued:Cue|null=null
 let cue:Cue|null=null,activity='',letter=''
 let heading=0,pitch=.12,until=0,shake=0
 let checkpoint=''
+document.body.classList.toggle('touch',touch)
 const savedKey='lampkeeper.chapter.v2'
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const keys=new Set<string>(),stick={x:0,z:0,id:-1}
@@ -125,7 +127,7 @@ function popup(id:string,n=0){
  if(id==='map'){
   const p=r.point
   title=pair(titles[r.stage]);cap=roman[r.stage]+'　/　'+Math.round(r.d)+' m'
-  body='<canvas id="atlas" width="640" height="210"></canvas><p>'+t('White · you　 Gold · goal　 Teal · oil','白 · 你　金 · 目标　青 · 灯油')+'<br>'+pair([p.name,p.en])+'　'+Math.round(p.d)+' m</p>'+items(r).map(([,label],j)=>button('item'+j,label)).join('')
+  body='<canvas id="atlas" width="640" height="210"></canvas><p>'+t('White · you　 Red · goal　 Teal · oil','白 · 你　红 · 目标　青 · 灯油')+'<br>'+pair([p.name,p.en])+'　'+Math.round(p.d)+' m</p>'+items(r).map(([,label],j)=>button('item'+j,label)).join('')
   actions=action('back',t('Return','返回现场'))
  }
  if(id==='satchel'){title=t('Lamp keeper’s satchel','守灯人的行囊');body=bag(r,n);actions=button('map',t('Full map','展开地图'))+action('back',t('Return','返回现场'))}
@@ -219,7 +221,7 @@ $('play').addEventListener('pointerdown',e=>{if(e.target===$('play')&&!r.activit
 $('play').addEventListener('pointermove',e=>{
  if(!drag||drag.pointerId!==e.pointerId)return
  heading=clamp(heading-(e.clientX-drag.clientX)*.005,-1.24,1.24)
- pitch=clamp(pitch+(e.clientY-drag.clientY)*.002,-.22,.84);drag=e;until=2.8
+ pitch=clamp(pitch+(e.clientY-drag.clientY)*.003,-1.13,.84);drag=e;until=2.8
 })
 $('play').addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.pointerId)drag=null})
 function hud(dt:number){
@@ -238,12 +240,14 @@ function hud(dt:number){
  const goal=a||p,arrow=Math.abs(goal.d-r.d)<2?(goal.x-r.x>0?'→':'←'):goal.d>r.d?'↑':'↓'
  let mission=(a?(touch?t('Act · ','互动 · '):t('E · ','E · ')):(reverse?({'↑':'↓','↓':'↑','→':'←','←':'→'}[arrow]):arrow)+' ')+pair([goal.name,goal.en])+(a?'':'　'+Math.round(r.distance(p.x,p.d))+' m')
  if(r.stage===0)mission+='  '+r.lit+'/6'
+ if(r.stage===0&&r.d>96&&r.lit<4&&!a)mission=t('↓ Light at least four lamps','↓ 返回点灯，至少四盏')+'  '+r.lit+'/6'
  if(r.stage===2&&r.rings&&!r.chosen)mission+='  '+r.pagesHeld+'/3'
  if(r.stage===1&&r.kitten&&!r.family&&!a&&r.d>14)mission=reverse?t('↑ Return the kitten at 12 m','↑ 回到 12 米处，把猫还给孩子'):t('Turn back for Maria  /  ↑ Letter','掉头还猫　/　↑ 送信')
  if(r.stage===1&&!reverse&&r.d>45&&r.d<59&&!r.kitten&&!r.family&&!a)mission=t('Kitten on starboard at 54 m','54 米 · 右舷有猫叫声')
  if(r.stage===3)mission+=r.water?'  '+Math.round(r.load*100)+'%':'  '+r.cups+'/3'
  if(r.stage===3&&r.water&&r.route)mission+=t(' · Walk',' · 慢走')
- if(r.closeToGate)mission=t('Through ','过门 ')+r.arrivals+'/3　'+(a?t('E · Latch','互动 · 落闩'):t('← Wait by the gate','← 去门旁等候'))
+ if(r.stage===3&&r.water&&r.speed>3)mission=t('Ease the stick · spilling ','松一点摇杆 · 水在洒 ')+Math.round(r.load*100)+'%'
+ if(r.closeToGate)mission=t('Through ','过门 ')+r.arrivals+'/3　'+(a?t('Act · Latch','互动 · 落闩'):t('← Wait by the gate','← 去门旁等候'))
  if(r.stage===4&&!r.decided&&r.d<52)mission=t('Hold Cover and skirt the moving pools','按住遮灯，绕开地上的光斑')+(touch?'':' · C')
  if(edge)mission=touch?t('Jump aboard','跳上船'):t('Jump aboard · Space','跳上船 · 空格')
  if(dock&&!r.air){
@@ -308,26 +312,47 @@ function cameraRig(dt:number){
   camera.position.set(wide?.79:.34,wide?13.33:13.51,-r.d+(wide?1.78:2.16)+a*.32)
   camAim.set(wide?-3.48:-.44,wide?13.03:11.55,-r.d-2.4)
  }else if(mode==='intro'){
-  const t=elapsed/18.9
-  camera.position.set(5.3+Math.sin(t*5)*2.5,22+Math.sin(t*pi)*8-t*6,-3-t*48)
-  camAim.set(-60*Math.sin(t*pi),19-t*7,-78)
+  const q=elapsed%6.3/6.3
+  if(seg===0){
+   camera.position.set(10+q*4,27-q*4,-6-13*q)
+   camAim.set(38,15,-84)
+  }else if(seg===1){
+   camera.position.set(.77-.34*q,13.29,-1.23+.3*q)
+   camAim.set(-.16,13.19,-3.05)
+  }else{
+   camera.position.set(-1.3-1.7*q,23.6-2.9*q,-41-q*10)
+   camAim.set(-28,6.92,-68-5*q)
+  }
  }else if(mode==='outro'&&r.outcome!=='late'){
    const z=-r.d-city.sail
    camera.position.set(r.x+.57+Math.sin(elapsed*.32)*.36,13.46+elapsed*.053,z-(wide?3.41:3.64)-Math.min(1,elapsed*.16))
    camAim.set(0,wide?12.94:12.48,z+.5)
  }else{
-   const d=r.d,y=12+r.h,nearTower=r.wall&&[28,78,128].some(v=>d>v-6&&d<v+10)
+   const d=r.d,y=12+r.h
+   const towerDistance=Math.min(...[28,78,128].map(v=>Math.abs(d-v-1.85)))
+   const transit=r.wall?1-MathUtils.smoothstep(towerDistance,7.8,10.5):0
    until-=dt
    if(until<0&&!drag&&r.speed>.25){heading*=Math.exp(-3*dt);pitch=MathUtils.lerp(pitch,.1,1-Math.exp(-2*dt))}
-   const f=first&&mode==='run',rot=heading+(reverse?pi:0),back=f?0:nearTower?3.58:r.activity==='chant'?5.1:4.48
-   const xBound=r.wall?nearTower?1.48:1.91:r.stage===4?3.3:r.stage===1?5.5:5.86
+   const f=first&&mode==='run',rot=heading+(reverse?pi:0),back=f?0:r.activity==='chant'?5.1:4.65-1.04*transit
+   const xBound=r.wall?1.85-.35*transit:r.stage===4?3.3:r.stage===1?5.5:5.86
    const px=clamp(r.x+Math.sin(rot)*back,-xBound,xBound)
-   const high=f?1.51:nearTower?2.51:r.stage===1?3.58:2.67+pitch*2+(r.wall?Math.abs(Math.sin(rot))*3.96:0)
-   camPos.set(px,Math.min(y+high,nearTower?15.29:33),-d+Math.cos(rot)*back)
+   const overhead=r.wall?Math.abs(Math.sin(rot))*(1-transit):0
+   const high=f?1.51:r.stage===1?3.58:MathUtils.lerp(2.74+Math.max(-.37,pitch)*2+overhead*5.38,2.56,transit)
+   camPos.set(px,Math.min(y+high,transit>.96?15.58:33),-d+Math.cos(rot)*back)
    camera.position.copy(camPos)
-   const diff=nearTower?-.6:r.stage===1?-.96:r.wall?-.31-Math.abs(Math.sin(rot))*1.35:.16
+   const diff=f?0:r.stage===1?-.96:r.wall?-.33-.26*transit-overhead*.83:-.23
    camAim.set(r.x-Math.sin(rot)*6,y+(f?1.44:1.26)+diff-pitch*(f?6:2)+(r.activity==='chant'?3.5:0),-d-Math.cos(rot)*5.2)
+   if(!f&&r.wall){
+     const view=MathUtils.smoothstep(overhead,.4,.9)
+     camAim.lerp(new Vector3(r.x-Math.sin(rot)*19,8,-d-Math.cos(rot)*21),view)
+   }
    if(shake>0&&!reduced)camera.position.y+=Math.sin(tick*52)*shake*.16
+ }
+ if(mode==='run'&&r.stage===2&&r.d<14&&!first&&!drag&&until<=0){
+  // Walk in beneath the drum, then bring the aisle back into view.
+  const tilt=(1-MathUtils.smoothstep(r.d,3,13))*(1-MathUtils.smoothstep(r.temp,1.95,4.45))
+  camAim.y+=tilt*6.76
+  camera.position.y-=tilt*.62
  }
  camera.lookAt(camAim)
 }
@@ -341,7 +366,14 @@ function frame(now:number){
  }
  const speed=r.outcome?0:r.speed
  if(mode==='cover'){r.d=9.1;r.x=.13;r.yaw=camera.aspect>1?3.23:3.22}
- city.render(r,tick,dt,mode==='intro'||first&&mode==='run')
+ city.render(r,tick,dt,mode==='intro'&&seg!==1||first&&mode==='run')
+ if(mode==='intro'&&seg===1){
+   world.irene.rotation.y=3.41
+   world.irene.wick.getWorldPosition(world.ireneHalo.position)
+   world.ireneLight.pos.copy(world.ireneHalo.position)
+   world.ireneLight.pos.z+=.2;world.ireneLight.pos.y+=.28
+   world.ireneLight.intensity=.79
+ }
  cameraRig(dt)
  city.pointer.quaternion.copy(camera.quaternion)
  if(mode!=='run'||r.activity||r.choice)city.pointer.visible=false

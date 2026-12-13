@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { district } from './district'
+import { loadMinette } from '../cat/minette'
 import { Actor } from './cast'
 import { World, glow, toon, GLOW } from './world'
 import { boats, deck, wave, hazards, pages, screens, forks, refuge, sweepX, people, wells, stations, taps, oil, Run, clamp, tower } from './run'
@@ -136,12 +137,14 @@ function sea(root:T.Group){
  water.rotation.x=-pi/2;water.userData.noOutline=true
  return mat.uniforms
 }
+const newRoof=new T.CylinderGeometry(.3,1,1,4,1,false,pi/4)
 function roofs(b:Paint,x:number,d:number,w:number,h:number,z:number){
  const c=choose(stones)
  b.box(x,h*.5-1,d,w,h+2,z,c)
  b.box(x,h-.24,d,w+.22,.25,z+.22,ink)
+ b.shape(newRoof,x,h+w*.111,d,(w+.55)*.707,w*.24,(z+.59)*.707,choose([red,0x874335,0x955250]))
  for(const s of [-1,1]){
-   b.box(x+s*w*.25,h+w*.112,d,w*.6,.26,z+.61,choose([red,0x874335,0x955250]),0,-s*.48)
+
    for(let i=-z/2+1;i<z/2;i+=1.8)for(let y=1.7;y<h-.5;y+=2.65){
     b.box(x+s*(w*.5+.025),y,d+i,.08,1.18,.83,ink)
     if(rand()>.35)b.box(x+s*(w*.5+.074),y,d+i,.04,.9,.64,0xffbd69,0,0,true)
@@ -182,7 +185,18 @@ function lanternHall(g:T.Group){
    for(const h of [9.55,10,10.8])b.box(x,y+h,42,1.5,.14,101,brass)
   }
  }
- b.box(0,23.1,40,32,.65,112,0x936237)
+ // The nave opens onto a single high central drum. The secondary caps
+ // meet it on the long axis. Leave the centre unobstructed above the light ring.
+ b.box(0,29,40,34,.56,112,0x785345)
+ for(const s of [-1,1]){
+   b.box(s*14.6,23.84,40,2,10.32,112,0x99633e)
+   for(const d of [26,54]){
+     b.box(s*10.66,7.61,d,3.6,15.22,3.39,0x714241)
+     for(const h of [1,6,6.5,13.7,14.37,14.6])b.box(s*10.66,h,d,4.21,.26,3.97,brass)
+     b.shape(half,0,12.46,d,9.64,10.12,5.4,0x743844)
+     b.shape(half,0,12.46,d-.08,9.12,9.45,2.7,0xe5b466)
+   }
+ }
  for(const d of [-9,94]){
    b.box(0,11,d,32,27,.74,0x795246)
    for(let k=-6;k<=6;k++){
@@ -193,22 +207,48 @@ function lanternHall(g:T.Group){
    for(let i=0;i<5;i++)b.shape(half,0,8,d>0?93-i*.16:-8+i*.16,7+i*.6,8+i*.6,2,i%2?ink:brass)
    b.box(0,4,d>0?93:-8,6,8,.7,0x533040)
  }
- for(const d of [14,43,72]){
-  b.shape(cap,0,14,d,11,8,11,0xb6772c)
-  for(let j=0;j<4;j++)b.hoop(0,14+j*1.88,d,11*Math.sqrt(1-(j*1.88/8)**2),j%2?brass:ink)
-  for(let j=0;j<32;j++){
-    const a=j*tau/32,c=Math.cos(a),s=Math.sin(a)
-    b.rod(c*10.89,14,d+s*10.89,c*8.54,19,d+s*8.54,.09,cream)
-    b.rod(c*8.54,19,d+s*8.54,0,22,d,.06,brass)
-    b.box(c*10.5,13,d+s*10.5,.31,2.1,.86,0xffc85e,a,0,true)
+ for(const [d,r,base,height] of [[15,11.93,14,7],[65,11.93,14,7],[40,14,16.5,11.45]]){
+  const main=d===40
+  b.shape(cap,0,base,d,r,height,r,main?0xae722f:0x8b5a34)
+  const slices=main?40:24
+  for(let j=0;j<slices;j++){
+    const a=j*tau/slices,c=Math.cos(a),s=Math.sin(a)
+    const radial=(u:number)=>[c*(r-.16)*Math.cos(u),base+height*Math.sin(u),d+s*(r-.16)*Math.cos(u)]
+    for(let k=0;k<9;k++){
+      const [x,y,z]=radial(k*pi/20),[u,v,w]=radial((k+1)*pi/20)
+      b.rod(x,y,z,u,v,w,.084,k===0?brass:0xe9b95e)
+    }
+    b.box(c*r,base-1.44,d+s*r,.74,3,tau*r/slices*1.007,0x74413b,a)
+    b.box(c*(r-.44),base-1.36,d+s*(r-.44),.23,2.22,tau*r/slices*.53,0xffe2a6,a,0,true)
+    b.col(c*(r-.49),base-.29,d+s*(r-.49),.43,.22,brass)
+    if(j%2===0)star(g,c*(r-.75),base-1.33,d+s*(r-.75),main?4.35:2.9,0xffb75a,.54)
   }
+  for(const h of [base-3.07,base-2.83,base,base+.42]){
+    b.hoop(0,h,d,r-.43,h===base?0xeabb64:brass)
+  }
+  for(const q of [.86,1.12,1.32,1.46])b.hoop(0,base+height*Math.sin(q)-.15,d,r*Math.cos(q),brass)
+  b.col(0,base+height-.42,d,1.72,.25,0x284567)
+  b.box(0,base+height-.58,d,2.32,.15,.25,brass);b.box(0,base+height-.58,d,.25,.15,2.32,brass)
+ }
+ for(const [x,d] of screens){
+   b.box(x,.56,d,3.28,1.11,.78,wood[0])
+   b.box(x,1.13,d,3.39,.13,.92,brass)
+   for(let i=-3;i<=3;i++){
+     const u=x+i*.45
+     b.box(u,.638,d-.42,.38,.76,.04,i%2?0x285469:0x883541)
+     b.box(u,.66,d-.452,.2,.2,.034,brass,0,pi/4)
+     if(!(i%2)){
+       b.col(u,1.32,d,.047,.36,cream);b.ball(u,1.55,d,.038,.087,0xffef99,true)
+       star(g,u,1.57,d,.95,0xffb24a)
+     }
+   }
  }
  b.finish()
  const litRings:T.Group[]=[]
  for(const [x,d] of taps){
   const a=new Paint(g),group=place(g,new T.Group(),0,0,0),l=new Paint(group)
   for(let j=0;j<3;j++){
-   const radius=2.28-j*.62,height=4.15+j*.6
+   const radius=(d===41?4.6:2.74)-j*.72,height=(d===41?6.85:5.25)+j*.62
    a.hoop(0,height,d,radius,brass);a.hoop(0,height+.16,d,radius,0x8c542b)
    for(let n=0;n<18;n++){
     const ang=n*tau/18,u=radius*Math.cos(ang),v=radius*Math.sin(ang)+d
@@ -218,8 +258,8 @@ function lanternHall(g:T.Group){
     if(n%3===0)star(group,u,height+.4,v,1.25)
    }
   }
-  a.rod(0,12,d,0,21,d,.049,brass);a.col(x,.54,d,.15,1.1,ochre);a.col(x,1.12,d,.41,.16,brass)
-  a.hoop(x,.06,d,1.08,brass)
+  a.rod(0,12,d,0,d===41?27:21,d,.049,brass)
+  if(d===18){a.col(x,.54,d,.15,1.1,ochre);a.col(x,1.12,d,.41,.16,brass);a.hoop(x,.06,d,1.08,brass)}
   star(group,0,4.4,d,9,0xffb23f,.43);lampLight(group,0,3.6,d,44,14)
   a.finish();l.finish();litRings.push(group)
  }
@@ -227,12 +267,46 @@ function lanternHall(g:T.Group){
 }
 function town(g:T.Group){
  const b=new Paint(g),gate=place(g,new T.Group(),-2,0,61)
- b.box(0,-.49,75,8.6,.94,159,0x756161)
- for(let d=-5;d<=152;d+=.65)for(let i=-3;i<=3;i++)b.box(i*1.2,-.03,d,1.175,.066,.636,choose(stones))
+ b.box(0,-.49,72.9,8.6,.94,156,0x756161)
+ // The old market continues along both shoulders of the quay, behind the shops.
+ for(const side of [-1,1]){
+   b.box(side*45,-.79,66,83,1.35,171,0x695358)
+   for(let i=0;i<11;i++)for(let j=0;j<11;j++){
+     const x=side*(14+7.2*i),d=144-9*j+rand()*3
+     const h=6+rand()*9
+     b.box(x,h/2-.47,d,6.72,h+1,7.76,choose(stones))
+     b.shape(newRoof,x,h+.76,d,5.23,1.69,5.93,choose([red,0x763e3e,0xb8593c]))
+     for(let k=-1;k<=1;k++)if(j<2){
+       b.box(x+k*1.63,h-2,d+3.92,.93,1.78,.132,ink)
+       if(i%2||k===0)b.box(x+k*1.63,h-2,d+4.01,.72,1.43,.056,0xffc681,0,0,true)
+     }
+   }
+ }
+
+ for(let d=-5;d<=150.4;d+=.65)for(let i=-3;i<=3;i++)b.box(i*1.2,-.03,d,1.175,.066,.636,choose(stones))
  for(const s of [-1,1]){
   for(let k=-2;k<10;k++){
    const d=k*7
    b.box(s*5.4,4.2,d,3,11,7,choose(stones))
+   const u=s*3.838
+   for(const h of [.18,.39,3.85,4.04,7.86])b.box(u,h,d,.23,.14,7,0x87533c)
+   for(const f of [-1,1]){
+     const v=d+f*1.584
+     if(d!==63||s===1){
+       b.box(u,1.47,v,.19,2.83,2.25,0x614046)
+       b.box(u-s*.119,1.45,v,.08,2.65,2.13,0x392c37)
+       for(let i=0;i<6;i++)b.box(u-s*.17,1.3,v-.86+i*.344,.07,2.49,.328,choose(wood))
+       for(const h of [.48,1.93,2.45])b.box(u-s*.21,h,v,.078,.071,2.1,ink)
+       b.shape(half,u-s*.12,2.51,v,1.19,1.12,1.6,limestone,0,pi/2)
+       for(const q of [-1,1])b.box(u-s*.133,1.32,v+q*1.15,.21,2.56,.17,limestone)
+     }
+     for(let i=-1;i<=1;i++){
+       b.box(u,5.69,v+i*.66,.19,2.05,.58,ink)
+       if((i+k)%3)b.box(u-s*.124,5.69,v+i*.66,.061,1.78,.42,0xffb76d,0,0,true)
+     }
+     b.box(u,4.56,v,.35,.27,2.22,limestone)
+   }
+   b.box(u,2.45,d,.39,.14,.23,brass)
    for(let j=0;j<5;j++)b.box(s*5.4,1+j*1.88,d,3.04,.12,7,red)
    b.box(s*5.36,10.5,d,3,1.74,3.7,choose(stones))
    b.lamp(s*3.68,2.55,d);star(g,s*3.68,2.83,d,2.8)
@@ -267,23 +341,18 @@ function moonTexture(){
  ctx.beginPath();ctx.arc(118,121,182,0,tau);ctx.fillStyle='#000';ctx.fill()
  const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;return t
 }
-function tabby(){
- const g=new T.Group(),b=new Paint(g)
- b.shape(sphere,0,.26,0,.164,.178,.29,0xd68e49);b.ball(.02,.49,-.21,.188,.19,0xf0ad61)
- for(const s of [-1,1]){
- b.shape(new T.ConeGeometry(.074,.18,5),s*.112,.65,-.2,.91,1,1,0xc67335)
- b.ball(s*.075,.51,-.384,.025,.03,ink)
- for(const k of [-1,1])b.col(s*.098,.124,k*.14,.051,.21,cream)
- }
- b.ball(0,.425,-.37,.068,.046,cream)
- b.rod(0,.27,.18,.1,.44,.37,.04,0xb45c32);b.rod(.1,.44,.37,.03,.65,.46,.033,0xb45c32);b.finish();return g
-}
 const vec=new T.Vector3()
 export class City{
   port=new T.Group();hall=new T.Group();street=new T.Group();back=new T.Group()
   hulls:T.Group[]=[];rings:T.Group[]=[];door!:T.Group
   water:ReturnType<typeof sea>[]=[]
-  cat=tabby()
+  cat=new T.Group()
+  kitty!:T.AnimationMixer
+  async adopt(){
+   const {skin,animate}=(await loadMinette()).kitten()
+   this.cat.add(skin);this.kitty=animate
+   skin.scale.setScalar(1.12)
+  }
   chest=new T.Group()
   pointer=new T.Group()
   danger=new T.Group()
@@ -334,7 +403,7 @@ export class City{
    }
    for(let j=-1;j<=1;j+=2){
     for(let i=0;i<22;i++){
-     const x=(55+rand()*25)*j,d=9*i,h=7+rand()*11
+     const x=(55+rand()*7)*j,d=9*i,h=7+rand()*11
      roofs(distant,x,d,10,h,10)
      distant.box(x,-2,d,24,3.1,16,ink)
     }
@@ -410,11 +479,11 @@ export class City{
     stands.box(s*3.52,.82,d,.94,.19,3.12,wood[1])
     for(let j=0;j<7;j++)stands.ball(s*3.38,1.1,d-1.18+j*.39,.187,.24,j%2?ochre:red)
    }
-   for(const h of [3,5,8])for(const x of [-1,1])for(const side of [-1,1]){
+   for(const h of [2,4])for(const x of [-1,1])for(const side of [-1,1]){
     const u=x*7.44+side*1.47
     stands.box(u,h,66.63,1,1.32,.06,ink)
     stands.box(u,h,66.56,.82,1.12,.06,0xffb168,0,0,true)
-    stands.box(u,h,148.42,1,1.32,.06,ink);stands.box(u,h,148.48,.82,1.12,.06,0xffb168,0,0,true)
+    stands.box(u,h,150.35,1,1.32,.06,ink);stands.box(u,h,150.41,.82,1.12,.06,0xffb168,0,0,true)
    }
    stands.finish()
    for(let i=0;i<9;i++){
@@ -623,10 +692,10 @@ export class City{
    })
    this.cat.visible=n===1&&!r.family||!!r.outcome&&(r.family||r.kitten)&&r.outcome!=='late'
    if(this.cat.visible){
-    if(r.outcome)this.cat.position.set(.79,12.06,-174.16-travel)
+    if(r.outcome)this.cat.position.set(1.18,12.03,-174.61-travel)
     else if(r.kitten)this.cat.position.set(r.x+.32,13+r.h,-r.d)
     else {const [l,,x]=deck(3,r.clock);this.cat.position.set(x+1.55,12+wave(3,r.clock)*1.113,-l-4)}
-    this.cat.rotation.y=Math.sin(t*1.9)*.37
+    this.cat.rotation.y=pi+Math.sin(t*1.9)*.37;this.kitty.update(dt)
    }
    this.chest.visible=(n===2&&!r.chosen)||r.chest&&!face
    if(r.chest){this.chest.position.set(r.x+Math.sin(r.yaw)*.255,12.8+r.h,-r.d+Math.cos(r.yaw)*.255-travel);this.chest.rotation.y=r.yaw;this.chest.scale.setScalar(.57)}
@@ -650,7 +719,7 @@ export class City{
     if(!r.outcome){
       w.irene.limbs[1].hand.getWorldPosition(item.position)
       item.position.y-=r.water?.62:.12
-      item.rotation.y=r.yaw
+      item.rotation.y=r.yaw+pi*.5
       item.visible=!face
     }
    }

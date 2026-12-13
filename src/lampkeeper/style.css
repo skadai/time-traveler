@@ -166,3 +166,53 @@ body.ending #leaf{padding:18px 22px;background:#121a2bec}
  #challenge strong{font-size:14px}
 }
 @media(min-width:900px) and (hover:hover){#stick,#jump,#fold,#hand{opacity:.8}}
+
+/* Parchment, brass trim and sealing wax, shared with the chapter covers. */
+:root{--parchment:#fff2d2;--sepia:#472f2a;--wax:#933e2b;--gilt:#bb8853}
+#front{background:linear-gradient(90deg,#1b1626ed,#2117289e 33%,transparent 71%)}
+#front .gold,#leaf .gold{border:1px solid #e6ba78;color:#fff1d4;background:linear-gradient(#b35c3e,#80331f);box-shadow:inset 0 0 0 3px #893e2f,inset 0 0 0 4px #eec7848c,0 5px 23px #18132b59;border-radius:6px}
+#front .pill,#top button,#bag,#turn,.more button{border-radius:6px}
+#front .pill,#top button,#bag,#turn{background:#261e29bd}
+.meter,#watch,#mission,#message,#leaf,body.ending #leaf{
+ color:var(--sepia);border:1px solid #b68955;background:radial-gradient(ellipse at 49% 22%,#fff7e4,#f6e4bd 79%,#e3bf8b);
+ box-shadow:inset 0 0 0 3px #ffedd0,inset 0 0 0 4px #a4713f95,0 4px 16px #160c193e
+}
+.meter,#mission,#message{font:600 14px/1.36 system-ui,sans-serif;border-radius:5px}
+#mission{padding:8px 17px}
+.meter strong,#watch small,#leaf .caption,#leaf .route small,#leaf h2{color:var(--wax)}
+#bars i{background:#c6a48073}#bars b{background:linear-gradient(90deg,#a74c28,#d6903b)}#bars #sta{background:#357475}
+#watch.late,#danger{background:var(--wax);color:var(--parchment)}#watch.late small{color:inherit}
+#leaf,body.ending #leaf{border-radius:7px;box-shadow:0 15px 45px #08071696,inset 0 0 0 6px #f7e4ba,inset 0 0 0 7px #a57445,inset 0 0 0 10px #efd7a9,inset 0 0 0 11px #a77d4582}
+#leaf small{color:#805c45}
+#leaf button:not(.gold),#leaf a{color:#673c2e;border-radius:4px;background:#af733915;border-color:#9a663f64}
+#leaf button:hover{filter:brightness(1.1);outline:1px solid #bc8051}
+#leaf button.route{background:transparent}
+#leaf .pack{background:#d5b27b70;border-radius:3px;border-color:#9b693f}
+#leaf .pack button{border:1px solid #9a6338;background:#fff0c8;color:#823e22}
+#leaf .pack button.dim{color:#7c675b;background:#d6b88e40}
+#atlas{background:#e2bf86;border:1px solid #624430}
+#chart{background:#342635bb}
+#fold,#hand,#jump{background:#322434ca}
+#hand.hot,#fold.hot,#jump.hot{background:linear-gradient(#ffe1a4,#d99954);color:#351d18}
+#challenge{background:#321f26ee;border-radius:6px;border-color:#efd09b}
+#sub{pointer-events:none}
+@media(min-width:900px) and (min-height:531px){
+ body:not(.touch) #stick,body:not(.touch) #jump,body:not(.touch) #fold,body:not(.touch) #hand{display:none}
+ body:not(.touch) #chart{bottom:var(--b)}
+ #play:not([hidden])~#sub{bottom:calc(var(--b) + 25px);font-size:16px;padding:5px 4%}
+ #tips{font-size:12px}
+}
+@media(orientation:portrait){
+ #front{background:linear-gradient(transparent 31%,#1e152676 51%,#191321ee 77%)}
+ #mission{padding:7px 11px;font-size:13px;max-width:94vw}
+ .meter{font-size:12px;padding:8px}
+ #watch{width:59px}
+ .more button{padding-inline:7px}
+ #leaf p{font-size:14px}
+}
+@media(orientation:landscape) and (max-height:530px){
+ .meter,#mission,#message{font-size:12px}
+ #mission{padding:6px 14px}
+ #leaf,body.ending #leaf{padding:14px 24px}
+ #sub{font-size:12px}
+}

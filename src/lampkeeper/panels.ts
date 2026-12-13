@@ -32,7 +32,7 @@ export function choice(r:Run){
  const data={
   chest:[t('A chest of pages','一箱未抄完的书'),t('The scribe cannot carry it. Take it and you will move more slowly. Leave it and you will have both hands for the injured.','抄写员已经背不动了。带上箱子会走得慢些。留下它，赶路就能轻装上阵。'),t('Carry it','背起书箱'),t('Leave it','留下书箱')],
   help:[t('Two calls for help','两声呼救'),t('Carry Giustiniani down to the waiting crew (17 s), or light the route for the last family (6 s).','朱斯蒂尼亚尼负伤了。帮忙送他下城墙要 17 秒，留下为最后一户人家引路要 6 秒。'),t('Help carry him','帮忙抬人'),t('Stay and guide','留下引路')],
-  door:[t('A hand’s breadth','一掌宽的缝'),t(r.arrivals+' of 3 have crossed. Bolt the door to gain 12 s. Anyone outside will be left behind.', '已经过来了 '+r.arrivals+' 人，还有 '+(3-r.arrivals)+' 人在门外。现在落闩能争取 12 秒，门外的人却赶不上船了。'),t('Bolt it','现在落闩'),t('Wait','再等等')]
+  door:[t('A hand’s breadth','一掌宽的缝'),t(r.arrivals+' of 3 have crossed. Bolt the door to gain 12 s. Anyone outside will be left behind.', '已经过来了 '+r.arrivals+' 人，还有 '+(3-r.arrivals)+' 人在门外。现在落闩能争取 12 秒，门外的人却赶不上船了。'),t('Bolt it','现在落闩'),r.arrivals<3?t('Wait','再等等'):t('Leave open','留门离开')]
  }
  return data[r.choice!]
 }
@@ -59,17 +59,26 @@ export function album(i:number){
 export function drawMap(canvas:HTMLCanvasElement,r:Run,big:boolean){
  const g=canvas.getContext('2d')!,w=canvas.width,h=canvas.height,wide=lengths[r.stage],z=zh(),p=r.point
  g.clearRect(0,0,w,h);g.save()
+ if(big){
+   g.fillStyle='#edd5a5';g.fillRect(0,0,w,h)
+   for(let j=0;j<2;j++){g.strokeStyle='#8a5a32';g.lineWidth=j?1:2;g.strokeRect(3+j*5,3+j*5,w-6-j*10,h-6-j*10)}
+   g.strokeStyle='#a98c6447';g.lineWidth=1
+   for(let x=20;x<w-10;x+=28){g.beginPath();g.moveTo(x,10);g.lineTo(x,h-10);g.stroke()}
+ }
  const dot=(x:number,d:number,c:string,label='',n=6)=>{
    const px=big?30+d/wide*(w-60):w*.5+x*7
-   const py=big?h*.5+x*17:h*.55-(d-r.d)*2.9
-   g.fillStyle=c;g.beginPath();g.arc(px,py,n,0,Math.PI*2);g.fill()
-   if(big&&label){g.textAlign='center';g.font='18px Georgia';g.fillText(label,px,py+(x>0?28:-15))}
+   const py=big?h*.5+x*12:h*.55-(d-r.d)*2.9
+   g.fillStyle=big?(c==="#fff"?"#fffaf2":c==="#8adcd6"?"#157272":c==="#ffb33b"?"#b33c21":c):c;g.beginPath();g.arc(px,py,n,0,Math.PI*2);g.fill()
+   if(big){
+     g.lineWidth=1.7;g.strokeStyle='#633715';g.stroke()
+     if(label){g.fillStyle='#462a26';g.textAlign='center';g.font='bold 16px Georgia';g.fillText(label,px,py+(x>0?27:-15))}
+   }
  }
  g.strokeStyle='#98866b';g.lineWidth=big?34:61;g.globalAlpha=.54
  if(big){
   const path=(d:number)=>30+d/wide*(w-60)
   for(const [l,b,x] of r.stage===1?boats.map((_,i)=>deck(i,r.clock)):[[0,wide,0]]){
-   g.beginPath();g.moveTo(path(Math.max(0,l)),h*.5+x*17);g.lineTo(path(Math.min(wide,b)),h*.5+x*17);g.stroke()
+   g.beginPath();g.moveTo(path(Math.max(0,l)),h*.5+x*12);g.lineTo(path(Math.min(wide,b)),h*.5+x*12);g.stroke()
   }
  }else{g.beginPath();g.moveTo(w/2,0);g.lineTo(w/2,h);g.stroke()}
  g.globalAlpha=1
