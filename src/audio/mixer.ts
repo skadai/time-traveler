@@ -1,3 +1,5 @@
+import scoreUrl from './ch1-last-five-miles-B.mp3'
+import {ChapterScore} from './score'
 import {mediaPlayback,recoverAudio,resumeAudio} from './playback'
 import {recording} from '../audio/recording'
 // Recorded speech over a procedural soundscape: wind, ski hiss, breathing and impact thuds,
@@ -34,6 +36,7 @@ function noiseBuffer(ctx: AudioContext, seconds = 2) {
 const recordings = import.meta.glob<string>('./lines/en/*.mp3', { eager: true, query: '?url', import: 'default' })
 
 export class Mixer {
+  score?: ChapterScore
   private ambience!: GainNode
   private voice?: AudioBufferSourceNode
   private cueId = 0
@@ -73,6 +76,7 @@ export class Mixer {
   stopSpeech() {
     this.retryCurrent = undefined
     this.cueId++
+    this.score?.duck(false)
     clearTimeout(this.fallback)
     if (this.voice) {
       this.voice.onended = null
@@ -96,12 +100,14 @@ export class Mixer {
         if (id !== this.cueId) return
         const voice = this.voice = ctx.createBufferSource()
         voice.buffer = clip
+        this.score?.duck(true)
         voice.connect(this.master)
         this.ambience.gain.setTargetAtTime(.23, ctx.currentTime, .055)
         voice.onended = () => {
           if (id !== this.cueId) return
           voice.disconnect()
           this.voice = undefined
+          this.score?.duck(false)
           this.ambience.gain.setTargetAtTime(1, ctx.currentTime, .28)
           next()
         }
@@ -153,6 +159,8 @@ export class Mixer {
     window.addEventListener('online', this.reconnect)
     document.addEventListener('visibilitychange', this.reconnect)
     this.master = ctx.createGain()
+    this.score = new ChapterScore(ctx, this.master, scoreUrl, .29, 3.4)
+    this.score.block(this.paused || this.muted || !this.volume)
     this.master.gain.value = this.muted || this.paused ? 0 : this.volume
     this.muffleFilter = ctx.createBiquadFilter()
     this.muffleFilter.type = 'lowpass'
@@ -205,6 +213,7 @@ export class Mixer {
   }
 
   private applyGain() {
+    this.score?.block(this.paused || this.muted || !this.volume)
     if (this.ctx) this.master.gain.setTargetAtTime(
       this.muted || this.paused ? 0 : this.volume, this.ctx.currentTime, 0.05,
     )

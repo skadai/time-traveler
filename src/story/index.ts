@@ -53,6 +53,7 @@ export function createStory(parent: HTMLElement = document.body) {
 
   state.on('arrive', () => (arrived = true))
   state.on('end', () => {
+    audio.score?.stop()
     audio.settle(delivered)
     const s = state.snapshot
     ui.showPrompt(null)
@@ -73,6 +74,7 @@ export function createStory(parent: HTMLElement = document.body) {
     audio,
     start() {
       audio.start()
+      audio.score?.start()
       state.emit('start', {})
       audio.prepare('brief-2','photo-1','photo-2','watch','oates','tent')
     },

@@ -89,6 +89,7 @@ function resetInput(){
   thumbs.reset();keys.clear();fingers.clear();hop=false;reach=false;drift=0;gaze=-1;held=0
 }
 function home(){
+  audio.score?.stop()
   practice=false
   audio.stop()
   climax.stop();city.squareRig.resetClimaxVisual();lastBeatKey='';lastCinemaKey=''
@@ -97,6 +98,7 @@ function home(){
   renderUI()
 }
 function start(){
+  audio.score?.stop()
   practice=false
   audio.start()
   climax.stop();city.squareRig.resetClimaxVisual();lastBeatKey='';lastCinemaKey=''
@@ -116,11 +118,12 @@ function section(index:number){
     ice:index>0,boy:index===3,basket:index===2,coins:index===3?1:0,
     x:index===2?2.7:0,seal:['intact','intact','loose','lost'][index]})
   run.checkpoint={...s,used:[],cards:[]}
+  audio.score?.start()
   renderUI()
 }
 function advanceIntro(){
   introStep++
-  if(introStep>=3){audio.stop();menu='';sealCall=false}
+  if(introStep>=3){audio.stop();menu='';sealCall=false;audio.score?.start()}
   else {intro=introStep===1?'C01':'C02';audio.speak(intro);introAt=audio.ctx!.currentTime}
   renderUI()
 }
@@ -150,6 +153,7 @@ function captureHeroFrame(){
   }catch{return ''}
 }
 function enterClimax(branch?:ClimaxBranch){
+  audio.score?.stop()
   menu=''
   audio.start()
   audio.stop()
@@ -271,7 +275,7 @@ function act(id:string){
   if(id==='pause')togglePause()
   if(id==='home'){audio.start();home()}
   if(id==='view'){first=!first;renderUI()}
-  if(id==='retry'){run.retry();climax.stop();city.squareRig.resetClimaxVisual();actualArrival=null;actualGate=null;isPreviewBranch=false;audio.stop();sealCall=false;renderUI()}
+  if(id==='retry'){run.retry();audio.score?.start();climax.stop();city.squareRig.resetClimaxVisual();actualArrival=null;actualGate=null;isPreviewBranch=false;audio.stop();sealCall=false;renderUI()}
   if(id==='admit'){enterClimax('early')}
   if(id==='witness-late'){enterClimax()}
   if(id==='finish')completeClimax()
@@ -557,7 +561,7 @@ renderer.setAnimationLoop(now=>{
   const currentScreen=menu||(climax.active?'climax':s.mode==='result'?'epilogue':s.mode)
   if(lastScreen!==currentScreen){
     if(s.mode==='choice'&&events[s.next][1]==='woman')audio.speak('C06')
-    if(s.mode==='late')audio.stop()
+    if(s.mode==='late'){audio.stop();audio.score?.stop()}
     renderUI()
   }
   audio.update(dt,s,moving&&s.mode==='ride')

@@ -19,6 +19,10 @@ for(const page of ['index.html',...chapters.map(x=>x.id+'/index.html')]){
 const js=readdirSync('dist/assets').filter(x=>x.endsWith('.js')).map(x=>read('assets/'+x)).join('')
 const sounds=readdirSync('dist/assets').filter(file=>file.endsWith('.mp3')&&js.includes(file)).map(file=>readFileSync('dist/assets/'+file))
 assert(!js.includes('data:audio/mpeg;base64,'))
+for(const track of ['src/audio/ch1-last-five-miles-B.mp3','src/pardon/ch2-pardon-B.mp3']){
+ const score=readFileSync(track)
+ assert(sounds.some(bytes=>bytes.equals(score)), 'Missing score '+track)
+}
 const guitar=readFileSync('src/shanhai/wind-and-bicycle.mp3')
 assert(sounds.some(bytes=>bytes.equals(guitar)), 'Missing chapter V guitar recording')
 for(const dir of ['src/audio/lines/en','src/pardon/ru','src/shanhai/field','src/shanhai/mandarin']){

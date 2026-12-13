@@ -1,10 +1,13 @@
+import scoreUrl from './ch2-pardon-B.mp3'
+import {ChapterScore} from '../audio/score'
 import {mediaPlayback,recoverAudio,resumeAudio} from '../audio/playback'
 import {recording} from '../audio/recording'
 import type { Line } from './text'
-import { deadline,type Cue,type Run } from './ride'
+import { deadline, length,type Cue,type Run } from './ride'
 const clips=import.meta.glob('./ru/*.mp3',{eager:true,query:'?url',import:'default'}) as Record<string,string>
 export class Sound {
   readonly canReplay=Boolean(clips['./ru/N03.mp3'])
+  score?:ChapterScore
   ctx?:AudioContext
   bus?:GainNode
   noise?:AudioBuffer
@@ -19,6 +22,7 @@ export class Sound {
   paused=false
   pause(){
     this.paused=true
+    this.score?.block(true)
     void this.ctx?.suspend()
   }
   start(test=false){
@@ -30,6 +34,7 @@ export class Sound {
       this.bus=c.createGain()
       this.bus.gain.value=this.volume
       this.bus.connect(c.destination)
+      this.score=new ChapterScore(c,this.bus,scoreUrl,.26,1.55)
       this.noise=c.createBuffer(1,c.sampleRate*3,c.sampleRate)
       const data=this.noise.getChannelData(0)
       for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
@@ -40,14 +45,17 @@ export class Sound {
       wind.connect(f).connect(g).connect(this.bus);wind.start()
     }
     if (!test && this.windLevel) this.windLevel.gain.setTargetAtTime(.056,this.ctx.currentTime,.08)
+    this.score?.block(!this.volume)
     resumeAudio(this.ctx)
   }
   setVolume(v:number){
     this.volume=v
+    this.score?.block(this.paused||!v)
     if(this.bus)this.bus.gain.value=v
   }
   stop(){
     this.serial++;this.line=undefined;this.queue=[]
+    this.score?.duck(false)
     this.voice?.stop();this.voice=undefined
     this.ends=Infinity
   }
@@ -59,6 +67,7 @@ export class Sound {
     const id=this.line=this.queue.shift()
     const c=this.ctx,serial=++this.serial
     this.ends=Infinity
+    this.score?.duck(!!id)
     if(!id||!c)return
     const url=clips['./ru/'+id+'.mp3']
     if(url)try{
@@ -129,6 +138,9 @@ export class Sound {
   }
   update(dt:number,s:Run,active:boolean){
     if(this.ctx&&this.ctx.currentTime>=this.ends)void this.next()
+    // Keep the last eight seconds and the approach to the square for the live drum.
+    const room=Math.min((deadline-8-s.clock)/12,(length-44-s.d)/80)
+    this.score?.setIntensity(Math.max(0,Math.min(1,room)))
     if(!active)return
     this.hoof-=dt;this.drum-=dt
     if(s.v>1&&s.y===0&&this.hoof<=0){
