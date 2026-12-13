@@ -124,7 +124,7 @@ function act(id:string){
  unlock()
  if(id==='restart'){
    resetKeys();r=new Adventure();connect();void score.speak('')
-   mode='intro';angle=drum=squeeze=finalTime=0;paused=reply=false
+   mode='intro';angle=drum=finalTime=0;paused=reply=false
    start=previous=performance.now();album.clear();panelView('');painted=lastLine='';return
  }
  if(id?.startsWith('take:')){
@@ -149,7 +149,6 @@ function act(id:string){
  if(id==='go'){mode='check';r.buckled=false;angle=1;sound('bell');void score.speak('X01',true);return}
  if(id?.startsWith('cap:')){r.helmet=Number(id.slice(4));painted='';return}
  if(id==='buckle'){r.buckled=true;painted='';sound('shift');return}
- if(id==='tyre'){if(!r.checked)squeeze=performance.now();return}
  if(id==='ride'){mode='ride';angle=0;r.say('X02');sound('bell');resetKeys();return}
  if(id==='auto'){
    r.automatic=!r.automatic
@@ -175,7 +174,11 @@ function act(id:string){
  case 'point':r.resolve('point');break
  }
 }
-let squeeze=0,heldStick:number|null=null
+let squeeze:{pointer:number,start:number}|null=null,heldStick:number|null=null
+function checkTyre(at:number){
+ if(!squeeze||at-squeeze.start<965||mode!=='check'||paused||r.checked)return
+ squeeze=null;r.checked=true;painted='';sound('bonus');void score.speak('B01')
+}
 let stick={x:0,y:0}
 const swipes=new Map<number,number>()
 const keys=new Set<string>()
@@ -188,7 +191,7 @@ function releaseStick(){
  stick={x:0,y:0}
 }
 function resetKeys(){
- releaseStick();keys.clear();swipes.clear();squeeze=0
+ releaseStick();keys.clear();swipes.clear();squeeze=null
  syncInput()
 }
 addEventListener('keydown',e=>{
@@ -229,6 +232,11 @@ document.addEventListener('pointerdown',e=>{
  const el=e.target===ui?document.elementFromPoint(e.clientX,e.clientY):e.target as Element
  if(!el)return
  const a=el.closest<HTMLElement>('[data-act]')?.dataset.act
+ if(a==='tyre'){
+   unlock()
+   if(!squeeze&&!r.checked)squeeze={pointer:e.pointerId,start:e.timeStamp}
+   return
+ }
  if(el.closest('#stick')){
    e.preventDefault()
    if(heldStick!==null||paused||panel||mode!=='ride')return
@@ -252,7 +260,11 @@ function release(e:PointerEvent){
    return
  }
  if(e.type==='lostpointercapture')return
- squeeze=0
+ if(squeeze?.pointer===e.pointerId){
+   // A complete hold can fall between rendered frames on slower devices.
+   if(e.type==='pointerup')checkTyre(e.timeStamp)
+   squeeze=null
+ }
  if(e.type==='pointerup'&&(swipes.get(e.pointerId)??0)-e.clientY>48&&mode==='ride'&&!paused&&!panel)r.hop()
  swipes.delete(e.pointerId)
 }
@@ -312,7 +324,7 @@ function loop(now:number){
      samplesTaken=frameTime=0
    }
  }
- if(squeeze&&mode==='check'&&now-squeeze>965){r.checked=true;squeeze=0;painted='';sound('bonus');void score.speak('B01')}
+ if(squeeze)checkTyre(now)
  if(mode==='end'&&!paused&&!document.hidden){
    finalTime+=dt;finishView()
    if(finalTime>82)mode='diary'
