@@ -13,7 +13,7 @@ export function showAfterword(done:()=>void){
    alt:t('A small boat passing under the bridge across the bay','海面上的长桥和一艘小船'),
    caption:t('The bridge over the bay','海上的桥'),
    title:t('One bike, two views','一辆车，两双眼睛'),
-   text:t('By the Bay grew out of the author’s bike rides with his daughter in Shenzhen. Dad has to watch the road. His little passenger can look up. In the game, she asks, “Why is the bridge up in the sky?”','《山海连城》取材于作者在深圳带女儿骑车的经历。爸爸得看着前面的路，小乘客却有空抬头看。于是游戏里的敦敦问了一句：“为什么桥在天上？”')
+   text:t('By the Bay grew out of the author’s bike rides with their daughter in Shenzhen. Dad has to watch the road. His little passenger can look up. In the game, she asks, “Why is the bridge up in the sky?”','《山海连城》取材于作者在深圳带女儿骑车的经历。爸爸得看着前面的路，小乘客却有空抬头看。于是游戏里的敦敦问了一句：“为什么桥在天上？”')
   },{
    photo:windowView,
    alt:t('A giraffe in sunglasses waves from the cabin window, with sailboats beyond','轿厢窗上戴墨镜的长颈鹿，窗外是海和帆船'),
