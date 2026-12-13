@@ -167,7 +167,8 @@ export async function world(canvas:HTMLCanvasElement){
        else pedestrian!.walk((lapse-1.1)*6.18)
      }else if(a.type==='runner')pedestrian!.run(walked*3.49)
      else pedestrian?.walk(walked*5.24)
-     cyclist?.pose(r,walked*1.34,-walked/.343)
+     // Oncoming bikes already face the other way through their root's half-turn.
+     cyclist?.pose(r,walked*1.34,walked/.343)
      if(a.type==='ball')o.position.y=height(a.m)+.122+.21*Math.abs(Math.sin(t*6))
    }
    rider.root.visible=r.npc>0&&Math.abs(r.distanceToRider)<90

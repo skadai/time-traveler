@@ -29,7 +29,6 @@ export function joint(a:T.Vector3,b:T.Vector3,pole:T.Vector3,l:number,r:number){
  pole.addScaledVector(dir,-pole.dot(dir)).normalize()
  return a.clone().addScaledVector(dir,run).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-run*run)))
 }
-export const crank=(s:number,a:number)=>V(.143*s,.345-Math.sin(a)*.163*s,.065+.163*s*Math.cos(a))
 function paintMark(color:number){
    return new T.MeshLambertMaterial({emissive:color,emissiveIntensity:.85,color:0x300b0b})
 }
@@ -145,7 +144,8 @@ export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
  function pose(r:Ride,a:number,spin:number,walk=false){
    const turn=passenger&&!walk?r.steer+.095*r.shake:0
    steering.quaternion.setFromAxisAngle(axis,-turn)
-   front.rotation.x=rear.rotation.x=-spin;axle.rotation.x=a
+   // All bikes face local -Z. Positive travel rotates both wheels and crank about -X.
+   front.rotation.x=rear.rotation.x=-spin;axle.rotation.x=-a
    adult.root.position.x=walk?-.55:0
    const pelvis=V(0,1+.006*Math.sin(a*2),.284)
    frame.rotation.z=walk?.1:0
@@ -155,7 +155,8 @@ export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
    adult.torso.rotation.y=-turn*.65
    adult.posture(pelvis,brake?-.49:-.325-.135*push-.038*(passenger?r.surge:0),-turn*.72,-.025+.052*push)
    for(const [i,{s,pose}] of adult.legs.entries()){
-     const foot=crank(s,a);pedals[i].position.copy(foot)
+     // Follow the crank arm in the frame's coordinates while keeping the platform level.
+     const foot=pedals[i].position.set(.143*s,0,.163*s).applyQuaternion(axle.quaternion).add(axle.position)
      const up=passenger&&s<0&&r.oneHand>r.time
      const hand=up?V(-.565,1.697,-.37):grip(V(.331*s,1.078,-.55))
      pose(pelvis,foot,hand,false,false,passenger&&r.oily)

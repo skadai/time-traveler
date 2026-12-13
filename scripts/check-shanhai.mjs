@@ -1,5 +1,7 @@
 // Pure fixed-step checks. The test driver uses the same stick, steering and gears as the UI.
 import assert from 'node:assert/strict'
+import {Scene,Vector3} from 'three'
+import {createServer} from 'vite'
 import {Ride,hhmm,START,GONDOLA_OFFSET,zone,hills,uphill,glide,bend,preferred,LIMIT,traffic} from '../src/shanhai/ride.ts'
 for(let minute=0;minute<=85;minute++){
  const time=START+minute
@@ -327,3 +329,37 @@ const rear=GONDOLA_OFFSET+Math.min(...bounds('Gondola').map(a=>a.min[2]))
 assert(rear>front,'Observation car intersects the wheel support')
 console.log('Gondola clearance:',(rear-front).toFixed(2),'m')
 console.log('Stage:',parts.length,'painted parts including both rigs and the wheel')
+
+// Exercise the same meshes, local transforms and leg IK as the game.
+const server=await createServer({
+ server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',
+ optimizeDeps:{noDiscovery:true,include:[]},
+})
+try{
+ const {atelier,bicycle}=await server.ssrLoadModule('/src/shanhai/actors.ts')
+ const make=await atelier()
+ for(const passenger of [true,false]){
+   const rig=bicycle(new Scene(),make,passenger)
+   const axle=rig.frame.getObjectByName('Crank')
+   const pedals=rig.frame.children.filter(o=>o.name==='Pedal')
+   const r=Object.assign(new Ride(),{drive:1})
+   for(let i=0;i<120;i++){
+     r.advance(1/30)
+     rig.pose(r,r.pedalPhase,r.wheel)
+     assert(rig.front.rotation.x<0&&rig.rear.rotation.x<0&&axle.rotation.x<0,'Crank must turn forward with both wheels')
+     const [l,h]=pedals.map(o=>o.position)
+     assert(l.clone().lerp(h,.5).distanceTo(axle.position)<1e-6)
+     rig.adult.legs.forEach(({shoe,s},index)=>{
+       const foot=pedals[index].position
+       assert(shoe.position.distanceTo(foot)<1e-6,'Shoe lifted off pedal')
+       // Local forward is -Z. The rear pedal rises, crosses the top, then pushes down in front.
+       const end=new Vector3(.143*s,.163*s*Math.sin(r.pedalPhase),.163*s*Math.cos(r.pedalPhase))
+       assert(foot.distanceTo(end.add(axle.position))<1e-6,'Pedal turning backwards')
+     })
+   }
+   const feet=pedals.map(o=>o.position.clone()),roll=rig.rear.rotation.x
+   r.drive=0;r.advance(.5);rig.pose(r,r.pedalPhase,r.wheel)
+   assert(rig.rear.rotation.x<roll&&pedals.every((o,i)=>o.position.equals(feet[i])),'Coasting should only turn the wheels')
+ }
+ console.log('Pedalling: forward rotation, opposite pedals, shoe contact and coasting OK')
+}finally{await server.close()}
