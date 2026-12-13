@@ -6,8 +6,53 @@ await walkable()
 await feet()
 import {build} from 'esbuild'
 const js=(await build({entryPoints:['src/lampkeeper/run.ts'],write:false,bundle:true,format:'esm'})).outputFiles[0].text
-const {Run,deck,crossing,rest,hazards,patrols,sweepX,refuge,lanterns}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const {Run,DeckTurn,deck,crossing,rest,hazards,patrols,sweepX,refuge,lanterns}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const frame=(r,input={})=>{r.step(1/60,{...rest,...input});r.events.length=0}
+// The same ground and turning rules apply with different rendering cadences.
+for(const fps of [30,60,120]){
+ const run=new Run(),dt=1/fps
+ function hold(t,z=0,fast=false){
+  for(let i=0;i<Math.round(t*fps);i++)run.step(dt,{...rest,z,fast})
+ }
+ hold(.2,1);assert(run.vz>.9&&run.vz<1.4&&run.impulse>.5)
+ hold(.35,1);assert.equal(run.vz,2.42)
+ const start=run.d
+ hold(.1);assert(run.vz>1&&run.vz<1.45&&run.impulse<-.3)
+ hold(.25);assert.equal(run.speed,0)
+ assert(run.d-start>.2&&run.d-start<.27)
+ hold(.7,-1,true);assert.equal(run.vz,-4.6)
+ hold(.1,1);assert(run.vz<0&&Math.cos(run.yaw)<0)
+ hold(.7,1);assert(run.vz>2.4&&Math.cos(run.yaw)>.99)
+ const turn=new DeckTurn()
+ for(const goal of [Math.PI,0,Math.PI,0]){
+  assert(turn.begin(0,turn.angle))
+  let prev=turn.angle
+  for(let i=0;i<Math.ceil(.66*fps)-1;i++){
+   assert(!turn.begin(0,0))
+   turn.advance(dt)
+   assert(Math.abs(turn.angle-prev)<10.3*dt)
+   assert(Math.abs(goal-turn.angle)<=Math.abs(goal-prev))
+   prev=turn.angle
+  }
+  assert(!turn.busy&&Math.abs(turn.angle-goal)<1e-6)
+  turn.advance(.1)
+ }
+}
+for(const [x,d,cloak,safe] of [[-1,8,false,false],[0,8,true,false],[1,8,false,false],[-1,8,true,true],[0,28,false,true]]){
+ const r=new Run()
+ Object.assign(r,{x,d,waveTime:3.3})
+ for(let j=0;j<15;j++)frame(r,{cloak})
+ assert(r.impact&&r.cue==='danger')
+ for(let j=0;j<186;j++)frame(r,{cloak})
+ assert.equal(r.hits,safe?0:1)
+ assert.equal(r.cloak,cloak)
+ assert.equal(r.oil>80,safe)
+ assert.equal(r.bruised>0,!safe)
+}
+const runner=new Run()
+for(let i=0;i<664;i++)frame(runner,{z:1,fast:true})
+assert(runner.hits>0&&!runner.cloak,'Running past the old red circle still takes damage')
+console.log('Passed acceleration, braking, reversals, debounced 460 ms turns and manual cover.')
 const steer=(v,goal)=>Math.abs(v-goal)<.095?0:Math.sign(goal-v)
 function walk(full){
  const r=new Run(),sections=[]
@@ -28,7 +73,9 @@ function walk(full){
    if(d>29&&d<34&&r.oil<80)tx=.86
    if(d>93&&d<98&&r.oil<80)tx=.82
    if(d>135)tx=-.29
-   c.cloak=r.impact
+   if(r.impact&&!r.underRoof&&r.waveTime<2.4){
+    tx=-1.21;c.z=0;c.cloak=true
+   }
   }else if(r.stage===1){
     const back=full&&r.kitten&&!r.family
     c.z=back?-1:1
@@ -51,7 +98,7 @@ function walk(full){
     }
   }else if(r.stage===2){
    tx=d<19?-.84:d<29?-4.21:d<30?-4.14:d<40?-.05:d<47?4.01:d<51?4.41:d<60&&full?-4.04:d<61?5.41:1.26
-   if(d>30.88&&d<32&&x<-.1)c.z=0
+   if(d>30.88&&d<33&&x<-.18)c.z=0
    if(d>40&&d<41&&x<3.92)c.z=0
    if(d>51&&d<52&&full&&x> -3.8)c.z=0
    if(d>63&&x<1)c.z=0
@@ -63,7 +110,9 @@ function walk(full){
    }
    if(d>91&&d<97&&r.oil<55)tx=.74
    if(d>136)tx=-.23
-   c.cloak=r.impact
+   if(r.impact&&!r.underRoof&&r.waveTime<2.4){
+    tx=-1.21;c.z=0;c.cloak=true
+   }
   }else if(r.stage===4){
    c.cloak=d<52
    const k=patrols.findIndex(y=>y>d-2.65)
@@ -84,11 +133,12 @@ function walk(full){
    if(d>166.54&&r.beacon&&!r.air)c.jump=true
   }
   if(!r.activity){
-   c.x=steer(x,tx)
+   // Release the axis before the mark, allowing the braking step to land.
+   c.x=steer(x+r.vx*Math.abs(r.vx)/22.8,tx)
    const skip=near&&((near.type==='oil'&&r.oil>67)||(!full&&['wood','brace','cat'].includes(near.type))||
     (!full&&r.stage===0&&near.type==='lamp'&&r.lit>=4)||(!full&&near.type==='page'&&r.pagesHeld>=2)||
     (r.closeToGate&&full&&r.arrivals<3))
-   if(near&&!skip&&!r.pose&&!r.previous){c.act=true;c.z=c.x=0;steps++}
+   if(near&&!skip&&!r.pose&&!r.previous&&!(r.wall&&c.cloak)){c.act=true;c.z=c.x=0;steps++}
   }
   frame(r,c)
   if(i%300===0&&process.env.TRACE)console.log(Math.round(r.clock),r.stage,d.toFixed(2),x.toFixed(2),r.mask,r.brace,r.repair,r.pages,r.point.name,r.activity,r.oil.toFixed(1),r.falls,r.spotted,r.cups,r.route)

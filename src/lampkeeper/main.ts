@@ -3,14 +3,14 @@ import { PerspectiveCamera, WebGLRenderer, Vector3, Color, MathUtils } from 'thr
 import { OutlineCompositePass } from '../render/outline'
 import { World } from './world'
 import { City } from './places'
-import { Run, rest, titles, lanterns, opening, lengths, boats, crossing, deck, tower, clamp, type Stage, type Cue } from './run'
+import { Run, DeckTurn, rest, titles, lanterns, opening, lengths, boats, crossing, deck, tower, clamp, type Stage, type Cue } from './run'
 import lines from './voices.json'
 import { Sound } from './audio'
 import { restoreLanguage, selectLanguage, t } from '../core/language'
 import { $, zh, pair, button, stamp, drawMap, bag, items, choice, result, album, showActivity, drawActivity } from './panels'
 
 restoreLanguage()
-let reverse=false
+let turn=new DeckTurn()
 const quick=document.documentElement.hasAttribute('data-quick')
 const touch=navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches
 const scene=$('scene') as HTMLCanvasElement
@@ -70,12 +70,13 @@ function paintText(){
  data('resume').hidden=!saved()
  $('fold').textContent=t('Cover','遮灯');$('jump').textContent=t('Jump','跳跃');$('bag').textContent=t('Bag','行囊')
  $('oilLabel').textContent=t('Oil','灯油');$('stLabel').textContent=t('Stride','体力')
- $('tips').textContent=touch?t('Left thumb to move. Drag to look.','左拇指移动 · 拖动画面转头'):t('WASD  Move   ·   Shift  Run   ·   Space  Jump   ·   C  Cover   ·   E  Act   ·   M  Map   ·   V  View','WASD 移动　Shift 跑　空格 跳跃　C 遮灯　E 互动　M 地图　V 视角')
+ $('tips').textContent=touch?t('Left thumb to move. Drag to look.','左拇指移动 · 拖动画面转头'):t('WASD  Move   ·   Shift  Run   ·   Space  Jump   ·   C  Crouch / Cover   ·   E  Act   ·   M  Map   ·   V  View','WASD 移动　Shift 跑　空格 跳跃　C 蹲下或遮灯　E 互动　M 地图　V 视角')
  $('view').textContent=first?t('Third','第三人称'):t('First','第一人称')
 }
 function say(id:Cue){
- cue=id;const [,a,b,c]=lines[id];$('sub').hidden=false
- $('sub').children[0].textContent=a;$('sub').children[1].textContent=zh()?b:c
+ cue=id;const [lang,a,b,c]=lines[id];
+ const language=lang==='el'?t('Greek','希腊语'):lang==='it'?t('Italian','意大利语'):t('Turkish','土耳其语');$('sub').hidden=false
+ $('sub').children[0].textContent=language+' · '+a;$('sub').children[1].textContent=zh()?b:c
  voiceTime=clamp(a.length*.072+1.25,3.45,6.2)
  void sound.say(id).then(duration=>{if(cue===id&&duration)voiceTime=Math.max(voiceTime,duration+.3)})
 }
@@ -92,7 +93,7 @@ function change(next:typeof mode){
  $('skip').hidden=next!=='intro'&&next!=='outro'
  document.body.classList.remove('ending','busy')
  clearVoice();paintText()
- heading=0;pitch=.12;until=0;reverse=false;drag=null
+ heading=0;pitch=.12;until=0;turn=new DeckTurn();drag=null
 }
 function begin(stage:Stage,resume=false,practice=false,restart=false){
  sound.start();r=restart&&checkpoint?Object.assign(new Run(),JSON.parse(checkpoint)):resume?saved()||new Run():new Run(stage)
@@ -120,7 +121,7 @@ function popup(id:string,n=0){
  const back=button('back',t('Back','返回'))
  if(id==='pause'){
   title=pair(titles[r.stage]);cap=status()+'　'+roman[r.stage]
-  body='<p>'+t('Push the stick to the edge to run. Move around the red circles. Aim for the moving decks. Walk with water. Cover and skirt the light. The ship leaves when time expires.','摇杆推到边缘可跑。绕开红圈，甲板边缘起跳。送水时轻推摇杆慢走，过小门按住遮灯绕开光斑。倒计时归零，船就会离开。')+'</p>'+
+  body='<p>'+t('Push the stick to the edge to run. Hold C or Crouch behind the left parapet when stones fall. Aim for the moving decks. Walk with water. Cover and skirt the light. The ship leaves when time expires.','摇杆推到边缘可跑。落石时靠左墙按住 C 或「蹲下」，塔内可避险。甲板边缘起跳。送水时轻推摇杆慢走，过小门按住遮灯绕开光斑。倒计时归零，船就会离开。')+'</p>'+
   button('lang',zh()?'English':'中文')+button('mute',sound.muted?t('Sound on','开启声音'):t('Mute','静音'))+button('map',t('Map','地图'))+button('satchel',t('Satchel','行囊'))
   actions=action('back',t('Continue','继续'))+button('retry',t('Restart leg','重试本段'))+button('home',t('Title','回到标题'))
  }
@@ -159,8 +160,8 @@ function command(id:string){
  if(id==='select'||id==='album'||id==='pause'||id==='map'||id==='satchel')popup(id)
  if(id==='mute'){sound.toggle();popup('pause')}
  if(id==='audio'){sound.start();if(sound.muted)sound.toggle();sound.chime();say('name')}
- if(id==='turn'&&r.stage===1&&!r.activity&&!r.air){
-  reverse=!reverse;heading=0;drag=null;r.yaw=reverse?Math.PI:0;resetInput()
+ if(id==='turn'&&mode==='run'&&!modal&&r.stage===1&&!r.activity&&!r.air&&!r.near&&!r.pose&&turn.begin(heading,r.yaw)){
+  heading=0;drag=null;pressed.clear()
  }
  if(id==='view'){first=!first;paintText();heading=0}
  if(id==='skip')skip()
@@ -217,7 +218,7 @@ for(const k of ['hand','fold','jump','challenge']){
  el.onlostpointercapture=()=>{held.delete(key);el.classList.remove('pressed')}
 }
 let drag:PointerEvent|null=null
-$('play').addEventListener('pointerdown',e=>{if(e.target===$('play')&&!r.activity){drag=e;$('play').setPointerCapture(e.pointerId)}})
+$('play').addEventListener('pointerdown',e=>{if(e.target===$('play')&&!r.activity&&!turn.busy){drag=e;$('play').setPointerCapture(e.pointerId)}})
 $('play').addEventListener('pointermove',e=>{
  if(!drag||drag.pointerId!==e.pointerId)return
  heading=clamp(heading-(e.clientX-drag.clientX)*.005,-1.24,1.24)
@@ -232,10 +233,12 @@ function hud(dt:number){
  const time=stamp(Math.ceil(r.left))
  if(letter!==time||!$('watch').innerHTML){$('watch').innerHTML='<small>'+t('Dawn','离天亮')+'</small>'+time;letter=time}
  $('watch').classList.toggle('late',r.left<60)
+ const reverse=turn.reversed
  const onBoat=crossing(r.d,r.clock)
  const dock=r.stage===1&&onBoat>=0&&(reverse?onBoat>0&&onBoat<7:onBoat<6)&&Math.abs(deck(onBoat,r.clock)[reverse?0:1]-r.d)<3.24
  $('turn').hidden=r.stage!==1
- $('turn').textContent=(reverse?t('Face port','转向港口'):t('Turn back','掉头'))+(touch?'':' · X')
+ $('turn').classList.toggle('turning',turn.busy)
+ $('turn').textContent=turn.busy?t('Turning…','转身中…'):(reverse?t('Face port','转向港口'):t('Turn back','掉头'))+(touch?'':' · X')
  const edge=r.stage===4&&r.d>165&&r.beacon
  const goal=a||p,arrow=Math.abs(goal.d-r.d)<2?(goal.x-r.x>0?'→':'←'):goal.d>r.d?'↑':'↓'
  let mission=(a?(touch?t('Act · ','互动 · '):t('E · ','E · ')):(reverse?({'↑':'↓','↓':'↑','→':'←','←':'→'}[arrow]):arrow)+' ')+pair([goal.name,goal.en])+(a?'':'　'+Math.round(r.distance(p.x,p.d))+' m')
@@ -259,10 +262,17 @@ function hud(dt:number){
  $('mission').textContent=mission
  $('hand').textContent=r.activity?t('Sing','接唱'):a?.type==='lamp'?t('Light','点灯'):a?.type==='oil'?t('Fill','补油'):a?.type==='page'?t('Pick','收好'):t('Act','互动')
  $('hand').classList.toggle('hot',!!a||!!r.activity)
+ $('fold').textContent=r.wall?t('Crouch','蹲下'):t('Cover','遮灯')
  $('fold').classList.toggle('hot',r.impact||r.cloak||r.wind)
  $('jump').classList.toggle('hot',dock||edge)
  $('danger').hidden=!r.impact
- if(r.impact)$('danger').textContent=(r.safe?t('Clear','已避开'):t('Move or cover','避开红圈或遮灯'))+'  '+r.waveTime.toFixed(1)
+ if(r.impact){
+  const key=touch?t('Crouch','蹲下'):'C'
+  const hint=r.underRoof?t('Safe in tower','塔内安全'):r.safe?t('Stay down','保持蹲下'):
+   (r.atParapet?'':t('← Left wall · ','← 靠左墙 · '))+t('Hold ','按住 ')+key
+  $('danger').classList.toggle('covered',r.safe)
+  $('danger').textContent=hint+'  '+r.waveTime.toFixed(1)+' s'
+ }
  if(msgTime>0)msgTime-=dt
  $('message').hidden=msgTime<=0||!!r.activity
  if(activity!==(r.activity||'')){
@@ -284,11 +294,14 @@ function advance(dt:number){
  const input={...rest,x:stick.x+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),z:stick.z+down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),
  fast:Math.hypot(stick.x,stick.z)>.87||keys.has('ShiftLeft')||keys.has('ShiftRight'),act:pressed.has('hand')||held.has('hand')||keys.has('KeyE'),
  jump:pressed.has('jump')||held.has('jump')||keys.has('Space'),cloak:held.has('fold')||keys.has('KeyC')}
- if(reverse){input.x*=-1;input.z*=-1}
+ const turning=turn.busy,angle=turn.advance(dt)
+ if(turning)Object.assign(input,rest)
+ else if(turn.reversed){input.x*=-1;input.z*=-1}
  pressed.clear()
  let left=dt
  while(left>0){const h=Math.min(.016,left);r.step(h,input);left-=h;if(r.passed||r.outcome)break}
- if(r.passed){r.passed=false;reverse=false;stash();resetInput();heading=0;pitch=.12;r.note(pair(titles[r.stage]),pair(titles[r.stage]))}
+ if(turning)r.yaw=angle
+ if(r.passed){r.passed=false;turn=new DeckTurn();stash();resetInput();heading=0;pitch=.12;r.note(pair(titles[r.stage]),pair(titles[r.stage]))}
  if(r.outcome){change('outro');if(!r.trial&&r.outcome!=='late'){try{localStorage.removeItem(savedKey)}catch{}}}
  if(r.cue){
   if(cue&&voiceTime>.15&&!r.choice&&!r.outcome&&r.cue!=='danger'&&r.cue!=='oil'&&r.cue!=='echo'&&r.cue!=='signal')queued=r.cue
@@ -336,15 +349,17 @@ function cameraRig(dt:number){
    const transit=r.wall?1-MathUtils.smoothstep(towerDistance,7.8,10.5):0
    until-=dt
    if(until<0&&!drag&&r.speed>.25){heading*=Math.exp(-3*dt);pitch=MathUtils.lerp(pitch,.1,1-Math.exp(-2*dt))}
-   const f=first&&mode==='run',rot=heading+(reverse?pi:0),back=f?0:r.activity==='chant'?5.1:nave?6.14:4.65-1.04*transit
+   const f=first&&mode==='run',rot=heading+turn.angle,back=f?0:r.activity==='chant'?5.1:nave?6.14:4.65-1.04*transit
+   // Clear the rail lamps when the camera swings across the deck.
+   const arc=r.stage===1&&!f?Math.sin(turn.angle)**2:0
    const xBound=nave?8.56:r.wall?1.85-.35*transit:r.stage===4?3.3:r.stage===1?5.5:5.86
-   const px=clamp(r.x+Math.sin(rot)*back,-xBound,xBound)
+   const px=clamp(r.x+Math.sin(rot)*(back-1.62*arc),-xBound,xBound)
    const overhead=r.wall?Math.abs(Math.sin(rot))*(1-transit):0
    const lookout=MathUtils.smoothstep(overhead,.51,.93)*Math.max(0,Math.sin(rot))
-   const high=f?1.51:nave?2.72+pitch*.75:r.stage===1?3.58:MathUtils.lerp(2.74+Math.max(-.37,pitch)*2+overhead*5.38+lookout*8.65,2.56,transit)
+   const high=f?1.51:nave?2.72+pitch*.75:r.stage===1?3.58+.39*arc:MathUtils.lerp(2.74+Math.max(-.37,pitch)*2+overhead*5.38+lookout*8.65,2.56,transit)
    camPos.set(px,Math.min(y+high,transit>.96?15.58:33),-d+Math.cos(rot)*back)
    camera.position.copy(camPos)
-   const diff=f?0:nave?2.04:r.stage===1?-.96:r.wall?-.33-.26*transit-overhead*.83:-.23
+   const diff=f?0:nave?2.04:r.stage===1?-.96-1.55*arc:r.wall?-.33-.26*transit-overhead*.83:-.23
    camAim.set(r.x-Math.sin(rot)*6,y+(f?1.44:1.26)+diff-pitch*(f?6:2)+(r.activity==='chant'?3.5:0),-d-Math.cos(rot)*5.2)
    if(!f&&r.wall){
      const view=MathUtils.smoothstep(overhead,.4,.9)

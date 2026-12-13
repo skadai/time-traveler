@@ -662,7 +662,7 @@ export class City{
    this.door=town(this.street)
    const zone=place(w.wall,this.danger,0,12.042,0)
    for(const radius of [1,.89]){
-     const rim=place(zone,new T.Mesh(new T.RingGeometry(radius-.055,radius,56),new T.MeshBasicMaterial({color:0xff6837,side:T.DoubleSide})),0,0,0)
+     const rim=place(zone,new T.Mesh(new T.RingGeometry(radius-.055,radius,56),new T.MeshBasicMaterial({color:0x77ffcb,side:T.DoubleSide})),0,0,0)
      rim.rotation.x=-pi/2;rim.userData.noOutline=true
    }
    const bundle=new Paint(this.bundle)
@@ -911,15 +911,15 @@ export class City{
    this.moon.position.set(n===1?-108:235,172+dawn*50, -r.d-604);this.horizon.position.copy(this.moon.position)
    this.moon.material.opacity=1-dawn;this.horizon.material.opacity=.34+dawn*.18
    w.fog.color.setHex(n===2?0x9c5935:n===3?0x783838:0x585878).lerp(warmHaze,dawn)
-   w.fog.density=(n===2?.011:n===4?.012:.0076)+(r.oil<1?.052:r.cloak?.023:0)
+   w.fog.density=(n===2?.011:n===4?.012:.0076)+(r.oil<1?.052:r.cloak&&!r.wall?.023:0)
    for(const u of this.water){u.time.value=t;u.dawn.value=dawn}
    this.hulls.forEach((o,i)=>{
     const [l,h,x]=deck(i,r.clock)
     o.position.set(x,wave(i,r.clock),-(l+h)/2);o.rotation.z=wave(i,r.clock)*.073
    })
-   this.danger.visible=r.wall&&r.impact
-   this.danger.position.set(r.hazardX,12.055,-r.hazardD)
-   this.danger.scale.set(1.13,1,4.6)
+   this.danger.visible=r.impact&&!r.underRoof
+   this.danger.position.set(r.hazardX,12.055,-r.d)
+   this.danger.scale.set(.67,1,2.55)
    this.folios.forEach((a,i)=>a.visible=!!r.rings&&!(r.pages&1<<i)&&!r.chosen)
    this.stragglers.forEach((node,i)=>{
     const progress=clamp(r.wait/2.35-i,0,1)
@@ -1038,7 +1038,7 @@ export class City{
    for(const l of w.lamps){l.lit=!!(r.mask&1<<l.id);l.flame.visible=l.light.on=l.lit;l.light.intensity=l.lit?2.3:0;(l.halo.material as T.MeshBasicMaterial).opacity=l.lit?.82:0}
    w.irene.position.set(end?0:r.x,12+r.h,-r.d-travel)
    w.irene.rotation.y=end?.64-.93*Math.min(1,travel*.092):r.yaw;w.irene.visible=!face
-   w.irene.pose(t,dt,r.speed,r.cloak||!!r.bruised,r.pose||r.activity?.87:0,r.air/.89,end?-.35+.28*Math.sin(t):0,r.water||n===1&&r.kitten||r.brace)
+   w.irene.pose(t,dt,r.speed,r.cloak,r.pose||r.activity?.87:0,r.air/.89,end?-.35+.28*Math.sin(t):0,r.water||n===1&&r.kitten||r.brace,r.impulse,Math.sin(pi*Math.min(1,r.bruised/.74)))
    this.bundle.visible=n===0&&r.repair<0&&(!r.brace||!face)
    this.bundle.position.set(1.7,12.94,-52);this.bundle.rotation.y=pi/2
    if(r.brace){w.irene.limbs[1].hand.getWorldPosition(this.bundle.position);this.bundle.rotation.y=r.yaw}
@@ -1059,7 +1059,7 @@ export class City{
    w.ireneHalo.position.copy(vec);w.ireneHalo.position.z+=.145;w.ireneHalo.visible=!face&&!r.cloak&&r.oil>0
    w.irene.wick.visible=w.ireneHalo.visible
    lamp.pos.copy(vec);lamp.pos.y+=.145
-   if(r.impact){(w.flash.material as T.MeshBasicMaterial).opacity=.87*Math.abs(Math.sin(t*7))}
+   if(r.impact){(w.flash.material as T.MeshBasicMaterial).opacity=.45*(1-r.waveTime/3.2)}
    else (w.flash.material as T.MeshBasicMaterial).opacity=0
   }
 }

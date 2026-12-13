@@ -41,7 +41,33 @@ export const budgets=[0,108,194,274,385]
 export const opening:Cue[]=['task','port','choir','drums','gate']
 export type Marker={x:number;d:number;name:string;en:string;type:string}
 export const defaultTime=540
+// A single turn owns both the rig and the actor. Repeated taps never queue.
+export class DeckTurn {
+ reversed=false
+ angle=0
+ private start=0
+ private actor=0
+ private time=1
+ get busy(){return this.time<.46}
+ begin(heading:number,yaw:number){
+  if(this.time<.68)return false
+  this.start=this.angle+heading
+  this.angle=this.start
+  this.reversed=!this.reversed
+  this.actor=yaw
+  this.time=0
+  return true
+ }
+ advance(dt:number){
+  this.time+=dt
+  const u=Math.min(1,this.time/.46),k=u*u*(3-2*u)
+  const goal=this.reversed?Math.PI:0,d=goal-this.actor
+  this.angle=this.start+(goal-this.start)*k
+  return this.actor+Math.atan2(Math.sin(d),Math.cos(d))*k
+ }
+}
 export class Run{
+ impulse=0
  stage:Stage=0; d=3; x=.1; h=0; vx=0; vz=0; vy=0; yaw=0; air=0; jumpD=0; jumpX=0; fromD=0; fromX=0
  clock=0; left=defaultTime; oil=82; energy=100; tired=false; cloak=false
  lit=0; mask=0; repair=-1; letter=false; glass=false; family=false; kitten=false; chest=false; chosen=false
@@ -59,7 +85,9 @@ export class Run{
  get number(){return this.stage+1}
  get speed(){return Math.hypot(this.vx,this.vz)}
  get impact(){return this.wall&&this.waveTime<3.2}
- get safe(){return tower(this.d)||this.cloak||((this.x-this.hazardX)/1.13)**2+((this.d-this.hazardD)/4.6)**2>1}
+ get underRoof(){return this.wall&&tower(this.d)}
+ get atParapet(){return this.x<=-.62}
+ get safe(){return this.underRoof||this.atParapet&&this.cloak}
  get pagesHeld(){return pages.filter((_,i)=>this.pages&1<<i).length}
  get scan(){return patrols.findIndex(d=>Math.abs(this.d-d)<1.88)}
  get seen(){return this.scan>=0&&Math.abs(sweepX(this.scan,this.clock)-this.x)<1.22}
@@ -233,7 +261,7 @@ export class Run{
  next(){
   this.stage=(this.stage+1) as Stage;this.x=0;this.d=3
   this.lastSafe=[0,4];this.h=this.air=this.vy=this.near=this.vx=this.vz=this.yaw=this.temp=this.hitCooldown=this.bruised=this.pose=0
-  this.waveTime=11;this.cloak=false;this.energy=100;this.tired=false;this.passed=true
+  this.waveTime=11;this.impulse=0;this.cloak=false;this.energy=100;this.tired=false;this.passed=true
   this.signal(opening[this.stage]);this.events.push('chime')
  }
  end(late:boolean){
@@ -276,37 +304,49 @@ export class Run{
   this.previous=i.act;this.lastJump=i.jump
   if(this.activity){this.playBeat(press,dt);return}
   this.pose=Math.max(0,this.pose-dt);this.bruised=Math.max(0,this.bruised-dt);this.hitCooldown=Math.max(0,this.hitCooldown-dt)
-  this.cloak=i.cloak&&this.air===0&&this.pose===0
+  this.cloak=i.cloak&&this.air===0&&(this.wall||this.pose===0)
   this.oil=Math.max(0,this.oil-dt*(this.cloak?.016:.092))
   if(this.oil<13&&!this.faint){this.faint=true;this.signal('oil')}
   if(this.oil>20)this.faint=false
   if(this.wall){
    const prev=this.waveTime;this.waveTime-=dt
    if(prev>=3.2&&this.waveTime<3.2){
-     this.hazardX=this.x;this.hazardD=this.d+clamp(this.vz*2.32,-6,6)
+     this.hazardX=-1.32;this.hazardD=this.d
      this.signal('danger');this.events.push('warning')
    }
    if(this.waveTime<=0){
-    this.strikeD=this.hazardD;this.strikeX=this.hazardX;this.events.push('dust')
-    if(!this.safe)this.hurt(9,'碎石打翻了油壶','Spilled lamp oil')
-    else this.note('躲过了落石','Clear of the rubble')
+    this.strikeD=this.d;this.strikeX=this.x
+    if(!this.underRoof)this.events.push('dust')
+    if(!this.safe){
+     this.hitCooldown=0
+     this.hurt(9,'落石击中 · 灯油 −9','Hit by rubble · oil −9')
+    }
+    else if(this.underRoof)this.note('塔内有顶，安全','Sheltered by the tower')
+    else this.note('蹲在垛口后，躲过落石','Crouched safely behind the wall')
     this.waveTime=this.stage===0?11:7+this.lit*.41+Math.max(0,this.repair)*.5
    }
   }
   if(this.stage===1&&this.glass&&this.side<3&&this.d>=117){this.side=3;this.signal('glass')}
   if(this.stage===1&&this.d>6&&this.temp>3.6&&this.side===0){this.side++;this.signal('child')}
   if(this.stage===1&&this.d>13&&this.temp>7.1&&this.side===1){this.side++;if(this.d<92)this.signal('jump')}
-  if(press&&!this.pose&&this.nearby){this.use(this.nearby);return}
+  if(press&&!this.pose&&this.nearby&&!(this.wall&&this.cloak)){this.use(this.nearby);return}
   const mag=Math.hypot(i.x,i.z),m=Math.max(1,mag)
   const fast=i.fast&&!this.tired&&!this.cloak&&mag>.1&&this.energy>0
   this.energy=clamp(this.energy+dt*(fast?(this.chest?-10:-7):mag>.1?4.5:10),0,100)
   if(!this.energy)this.tired=true
   if(this.energy>=24)this.tired=false
   const v=(this.pose||this.bruised?0:this.cloak?2.14:fast?4.6:2.42)*(this.chest?.82:1)*(this.water?.84:1)
-  const a=1-Math.exp(-dt*16)
-  this.vx+=(v*i.x/m-this.vx)*a;this.vz+=(v*i.z/m-this.vz)*a
+  // Brake to rest before a reversal. A walking stop travels about 25 cm.
+  const speed=this.speed,opposed=this.vx*i.x+this.vz*i.z<-.15
+  const targetX=opposed?0:v*i.x/m,targetZ=opposed?0:v*i.z/m
+  const dx=targetX-this.vx,dz=targetZ-this.vz
+  const brake=Math.hypot(targetX,targetZ)<speed
+  const rate=brake?(speed>2.42?17:11.4):fast?7.4:5.55
+  const gain=Math.min(1,dt*rate/(Math.hypot(dx,dz)||1))
+  this.vx+=dx*gain;this.vz+=dz*gain
+  this.impulse+=(clamp((this.speed-speed)/dt/6,-1,1)-this.impulse)*(1-Math.exp(-14*dt))
   if(this.speed>.3){const dy=Math.atan2(-this.vx,this.vz)-this.yaw;this.yaw+=Math.atan2(Math.sin(dy),Math.cos(dy))*(1-Math.exp(-dt*13))}
-  if(jump&&!this.air&&!this.bruised&&!this.pose)this.startJump((i.z<-.1||Math.abs(i.z)<=.1&&Math.cos(this.yaw)<0)?-1:1)
+  if(jump&&!this.air&&!this.bruised&&!this.pose&&!(this.wall&&this.cloak))this.startJump((i.z<-.1||Math.abs(i.z)<=.1&&Math.cos(this.yaw)<0)?-1:1)
   if(this.air>0){
    this.air=Math.max(0,this.air-dt)
    const t=1-this.air/.89

@@ -216,3 +216,6 @@ body.ending #leaf{padding:18px 22px;background:#121a2bec}
  #leaf,body.ending #leaf{padding:14px 24px}
  #sub{font-size:12px}
 }
+
+#danger.covered{background:#164f46f5;color:#f2fff1;border-color:#86dcb2}
+#turn.turning{background:#633d21;color:#ffe3a5;border-color:#f9c16a}
