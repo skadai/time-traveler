@@ -96,6 +96,15 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
    head.position.copy(V(0,kid?.708:.655,0).multiplyScalar(k).applyQuaternion(torso.quaternion)).add(hip)
    head.rotation.set(nod,turn,0,'YXZ')
  }
+ function run(a:number){
+   const hip=V(0,.885+.068*Math.abs(Math.sin(a)),0)
+   posture(hip,-.205,0,.085)
+   for(const {s,pose} of legs){
+     const reach=s*Math.sin(a),backswing=Math.max(0,s*Math.cos(a))
+     pose(hip,V(.097*s,.035+.36*backswing+.12*reach*reach,.395*reach+.16*backswing),
+       V(s*.205,1.16-.13*reach,-.24-.24*reach),true,false,false)
+   }
+ }
  function walk(a:number){
    const hip=V(0,k*.91+.018*Math.abs(Math.cos(a)),0)
    posture(hip,-.08,.1*Math.sin(a),0)
@@ -105,27 +114,38 @@ export function person(parent:T.Object3D,make:Studio,kid=false){
        V(s*.24,.746,-q*.225).multiplyScalar(k),true,false,false)
    }
  }
- return {root,head,cap,torso,legs,posture,walk,marks,eyes}
+ return {root,head,cap,torso,legs,posture,walk,run,marks,eyes}
 }
 export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
  const root=group(parent),frame=group(root)
- const rear=make(frame,'Wheel'),front=make(frame,'Wheel')
- rear.position.set(0,.343,.55);front.position.set(0,.343,-.62)
+ // Fork steering and wheel roll have different origins. The inclined
+ // headset axis intersects the hub, so turning does not lift the tyre.
+ const steering=group(frame),pivot=steering.position.set(0,.84,-.48)
+ const axis=V(0,.497,.14).normalize()
+ make(steering,'Steering').position.copy(pivot).negate()
+ const rear=make(frame,'Wheel'),front=make(steering,'Wheel')
+ rear.position.set(0,.343,.55);front.position.set(0,.343,-.62).sub(pivot)
+ const grip=(point:T.Vector3)=>point.sub(pivot).applyQuaternion(steering.quaternion).add(pivot)
  make(frame,'Frame')
  const axle=make(frame,'Crank');axle.position.set(0,.345,.065)
  const adult=person(root,make),child=passenger?person(root,make,true):null
  const pedals=[make(frame,'Pedal'),make(frame,'Pedal')]
  function pose(r:Ride,a:number,spin:number,walk=false){
+   const turn=passenger&&!walk?r.steer+.095*r.shake:0
+   steering.quaternion.setFromAxisAngle(axis,-turn)
    front.rotation.x=rear.rotation.x=-spin;axle.rotation.x=a
    adult.root.position.x=walk?-.55:0
    const pelvis=V(0,1+.006*Math.sin(a*2),.284)
    frame.rotation.z=walk?.1:0
    const brake=passenger&&r.tilt>r.time
-   adult.posture(pelvis,brake?-.395:-.314,0,-.025)
+   const push=passenger&&!walk?r.effort:0
+   adult.torso.rotation.order='YXZ'
+   adult.torso.rotation.y=-turn*.65
+   adult.posture(pelvis,brake?-.49:-.325-.135*push-.038*(passenger?r.surge:0),-turn*.72,-.025+.052*push)
    for(const [i,{s,pose}] of adult.legs.entries()){
      const foot=crank(s,a);pedals[i].position.copy(foot)
      const up=passenger&&s<0&&r.oneHand>r.time
-     const hand=up?V(-.565,1.697,-.37):V(.331*s,1.078,-.55)
+     const hand=up?V(-.565,1.697,-.37):grip(V(.331*s,1.078,-.55))
      pose(pelvis,foot,hand,false,false,passenger&&r.oily)
    }
    if(walk){
@@ -134,7 +154,6 @@ export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
      adult.legs[1].pose(pelvis,adult.legs[1].shoe.position.clone(),V(.22,1.078,-.55),true,false,r.oily)
    }
    if(!child)return
-   child.root.position.x=walk&&r.pushing>0?-.94:0
    child.marks(r)
    const seat=V(0,.994,-.21)
    const asleep=r.sleeping, pointing=['bird','plane'].includes(r.request?.id||'')
@@ -142,10 +161,9 @@ export function bicycle(parent:T.Object3D,make:Studio,passenger:boolean){
    child.posture(seat,asleep?-.34:brake?-.4:-.095,asleep?.49:pointing?-.9:.34*Math.sin(r.time*.85),asleep?-.55:pointing?.55:.05*Math.sin(1.5*r.time))
    child.head.rotation.z=asleep?.48:.04*Math.sin(r.time)+(!r.buckled?.16:0)
    for(const {s,pose} of child.legs){
-     const hand=pointing&&s===1?V(.224,1.437,-.47):r.request?.id==='bell'&&s>0?V(.224,1.14,-.54):V(.112*s,1.1,-.39)
+     const hand=pointing&&s===1?V(.224,1.437,-.47):r.request?.id==='bell'&&s>0?grip(V(.224,1.14,-.54)):V(.112*s,1.1,-.39)
      pose(seat,V(.12*s,.766,-.383),hand,false,r.barefoot&&s===1,false)
    }
-   if(walk&&r.pushing>0)child.walk(spin*1.7)
  }
- return {root,frame,pose,adult,child}
+ return {root,frame,steering,front,rear,pose,adult,child}
 }

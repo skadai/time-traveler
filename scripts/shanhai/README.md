@@ -10,7 +10,7 @@ studio.py 沿用南极营地的切面、扫掠和环境遮蔽烘焙方法。scul
     npm run dev
     npm run test:shanhai
 
-进入 /shanhai/?play 进行试骑。额外参数 km=0.8、view=1（前视）或 view=2（侧视）。普通入口不暴露调试数据。
+进入 /shanhai/?play 进行试骑。额外参数 km=0.8、view=1（前视）或 view=2（侧视）、view=3（第一人称）。普通入口不暴露调试数据。
 
 bay.py 制作攀岩墙、轿厢、摩天轮、动植物与运动设施。输入只用仓库里的建模脚本，实际照片、视频用来核对场景，不参与打包。
 shore.ts 在运行时画出 360° 前海天际线，太阳、倒影、夜色和云层用球面方向采样。paint.ts 画桥墩壁画和接触阴影。coast.ts 根据里程放置地标、28 个轿厢及路人。
@@ -21,8 +21,26 @@ shore.ts 在运行时画出 360° 前海天际线，太阳、倒影、夜色和�
 - 上推左下圆形摇杆前进，推得越远骑得越快。斜推可转向，松手滑行，下拉刹车。默认自动换挡，按加减挡切为手动，点挡位切回自动。电脑方向键和 WASD 等效，J 提车，空格按铃，F 指给她看，Q / E 减挡和加挡。
 - `?play&km=0.15` 起步后接近黄线，点提车越过第一道坎。`?play&km=3.79` 推到红灯处再下拉，停稳进入接唱。松手、取消触摸、暂停、切后台、打开地图和背包后，前进输入都应归零。
 
-- 正常路由为 /shanhai/。调试用 /shanhai/?play&km=4.82&clock=18:28 ，其它参数见 docs/final-chapter/acceptance.md。只有调试时能从 window.__shanhai 查看 state、view.renderer.info 和 score.status。背景标签页暂停，回到前台点继续。默认视角跟车，V 切前视及侧视。
+- 正常路由为 /shanhai/。调试用 /shanhai/?play&km=4.82&clock=18:28 ，其它参数见 docs/final-chapter/acceptance.md。只有调试时能从 window.__shanhai 查看 state、view.renderer.info 和 score.status。背景标签页暂停，回到前台点继续。默认跟车，V 或背包旁的视角键依次切至第一人称、前视、侧视，再回到跟车。
 - 桌面尺寸 1280×720，移动端模拟竖屏 390×844 和横屏 844×390。六段采样点为 0.205、1.65、2.856、3.814、4.82、5.69 公里。每处预热 5 帧、采 24 帧。取 renderer.info.render.triangles 和 calls，帧率只代表运行浏览器的设备。连续 90 帧平均低于约 29 FPS 时会调低像素密度，停用高开销的后处理。
 - 第一张选章封面在 /shanhai/?play&km=4.84&view=1&clock=18:13 。顺序预览地点为 0.101、1.59、2.845、3.854、4.82、5.67 公里和第三个结局。在 1440×900 取游戏画面并隐藏 UI，cwebp -q 85 -resize 1120 0 输出 stills，非封面用 -q 76 -resize 420 0 输出 frames。
 - 音乐和声效由 Web Audio 在第一次操作时解锁。桥下启用短延迟，连击叠加鼓点，轿厢换钢琴。暂停和静音不改变游戏设置。
 - 普通话录音为可选本地资源。取得试音授权后再将 X01、X08、X17、X37、X38 的 MP3 文件按编号放入 src/shanhai/mandarin/，使用 /shanhai/?audition 逐条播放。确认声音后再决定后续录制。未放录音时只显示两行字幕，不调用付费服务。
+
+## 前轮和声音
+
+`Frame` 保留车架与儿童座椅。`Steering` 绕倾斜的转向轴偏转，前轮在其下独立滚动。手掌和车铃的位置使用同一变换。低速与高速的最大偏角分别为 25° 和 8°。起步到平路基础速度用时约 3.2 秒。路边的反光道钉、视角和骑手姿态提供速度参照。
+
+`src/shanhai/field/` 保存从 Freesound 公开的高质量预听文件剪出的单声道 MP3。下表每段原录音均标注 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。截取后做高低通、响度调整和循环交叉淡化，飞机为一次性播放。采样率 24 kHz，码率 64 kbps。游戏运行时不访问素材站。原作者及链接保留如下。
+
+| 文件 | 场景与原始取段（秒） | 原始录音 |
+| --- | --- | --- |
+| surf.mp3 | 海边，36–55.3 | [amholma · Gentle Waves – Quiet Beach](https://freesound.org/people/amholma/sounds/376795/) |
+| plane.mp3 | 桥下飞机，0–15 | [h.prestwood · Plane flying overhead](https://freesound.org/people/h.prestwood/sounds/865941/) |
+| river.mp3 | 西乡河，5–22 | [fran_marenco · River water swirls 1](https://freesound.org/people/fran_marenco/sounds/796431/) |
+| kids.mp3 | 攀岩墙和滑梯，44–60.05 | [mihnelis · Children playing in the park](https://freesound.org/people/mihnelis/sounds/868247/) |
+| wind.mp3 | 行车风声、前海迎风段，6–24.5 | [Simon Spiers · Stormy winds through the trees](https://freesound.org/people/Simon%20Spiers/sounds/502523/) |
+| crowd.mp3 | 摩天轮广场，19–37 | [Lenguaverde · Chinese speaking crowd](https://freesound.org/people/Lenguaverde/sounds/401906/) |
+| chain.mp3 | 自行车链条，3.5–7.77 | [Rudmer_Rotteveel · Bicycle Pedalling Rolling Braking_01](https://freesound.org/people/Rudmer_Rotteveel/sounds/719482/) |
+
+在 `?play` 下操作一次，`window.__shanhai.score.status.recordings` 应变为 7。飞机和声像共享飞行时间，指认飞机不会重播。西乡河保持顺风加挡，4.47–4.94 km 的海风增强。路边录音随距离淡入淡出，风声和链条声跟随速度与踏频。

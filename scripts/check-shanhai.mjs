@@ -21,7 +21,16 @@ assert.equal(controls(0,0,'ArrowUp').drive,1)
 assert.equal(controls(0,0,'KeyW').drive,1)
 Object.assign(bike,controls(0,-20));bike.advance(2)
 assert(bike.speed>7&&bike.speed<14)
-Object.assign(bike,controls(0,-90));bike.advance(4.5)
+const launch=new Ride()
+Object.assign(launch,controls(0,-90));launch.advance(1);assert(launch.speed>5&&launch.speed<6&&launch.surge>.96)
+launch.advance(2);assert(launch.speed>16&&launch.speed<17)
+launch.advance(.3);assert(Math.abs(launch.speed-17.65)<.01)
+launch.advance(1.2)
+assert(launch.speed>19&&launch.cruise&&launch.m>47&&launch.m<51)
+const half=bike.speed
+Object.assign(bike,controls(0,-90));bike.advance(.6)
+assert(bike.speed>half+3&&bike.surge>.87)
+bike.advance(3.9)
 assert(bike.speed>19&&bike.cruise&&bike.m>75)
 Object.assign(bike,controls(30,-40));bike.advance(.55)
 assert(bike.x>.3&&bike.drive>0&&bike.pedalling)
@@ -62,7 +71,25 @@ const draft=ride(2040);draft.gear=8;draft.npc=2046;draft.x=.66;draft.flags.add('
 draft.drive=1;draft.advance(.3);assert(draft.drafting);assert(Math.abs(draft.stamina-99.925)<.001)
 draft.ring();draft.x=-.55;draft.advance(2);assert(draft.civility>80)
 const lane=ride();lane.speed=18;lane.x=1.99;lane.side=1;lane.advance(.18)
-lane.x=1.88;lane.advance(.13);assert(lane.penalties.includes('whistle'))
+lane.x=1.88;lane.advance(.13);assert.equal(lane.lane,1)
+assert.deepEqual(lane.penalties,[]);assert.equal(lane.civility,80)
+for(const dir of [-1,1]){
+ const slow=Object.assign(new Ride(),{side:dir})
+ slow.advance(.5);assert(Math.abs(slow.steer*180/Math.PI-25*dir)<.1)
+ Object.assign(slow,{speed:20,steady:4,drive:1});slow.advance(.45)
+ assert(Math.abs(slow.steer*180/Math.PI-8*dir)<.1);assert(dir*slow.lean<-.18)
+ slow.side=0;slow.advance(.65)
+ assert(Math.abs(slow.steer)<.001&&Math.abs(slow.lean)<.001)
+}
+const safe=Object.assign(new Ride(),{x:4.41,drive:1})
+while(safe.m<1501&&!safe.ending){if(safe.bump-safe.m<7)safe.hop();safe.advance(.05);assert.equal(safe.lane,1)}
+assert(safe.m>=1500);assert.deepEqual(safe.penalties,[]);assert.equal(safe.civility,80)
+for(const a of traffic.filter(v=>v.type==='runner')){
+ const contact=Object.assign(new Ride(),{m:a.m-28,x:a.x,speed:18,drive:1})
+ contact.advance(2)
+ assert.deepEqual(contact.penalties,['runner']);assert.equal(contact.civility,68)
+ assert(contact.m>a.m&&contact.speed>12&&Math.abs(contact.elapsed-10)<.001)
+}
 for(let i=0;i<50;i++){
  const r=ride();r.combo=4;const living=i%5<3
  r.contact(['person','bike','dog','pier','rail'][i%5])
@@ -127,12 +154,12 @@ for(const buckled of [false,true]){
 }
 const pact=new Adventure();pact.ask('play');pact.resolve('later');assert.equal(pact.delta,25)
 pact.advance(25.1);assert.equal(pact.happy,50);assert(pact.banned>pact.time+59)
-const tears=new Adventure();tears.happy=0;tears.advance(.1);assert.equal(tears.task,'comfort')
+const tears=Object.assign(new Adventure(),{happy:0,speed:16,drive:1});tears.advance(.1);assert.equal(tears.task,'comfort')
 for(const n of ['0','1','2'])tears.resolve(n)
-assert.equal(tears.happy,30);assert(Math.abs(tears.elapsed-15)<.05)
+assert.equal(tears.happy,30);assert(tears.speed>15&&!tears.stopped&&tears.elapsed<.2)
 const fuel=new Adventure();fuel.penalize('chain');assert(!fuel.give('biscuit'));assert(fuel.oily)
-const wet=new Adventure();wet.ask('pee');wet.advance(40.05);assert(wet.penalties.includes('wet'));assert(wet.hold>19)
-const cheap=new Adventure();cheap.random=()=>.12;cheap.ask('fork');cheap.resolve('short');assert(cheap.pushing>0)
+const wet=new Adventure();wet.ask('pee');wet.advance(40.05);assert(wet.penalties.includes('wet'));assert(!wet.hold&&Math.abs(wet.elapsed-60.05)<.001)
+const cheap=new Adventure();cheap.random=()=>.12;cheap.ask('fork');cheap.resolve('short');assert(cheap.elapsed===40&&!cheap.walking)
 for(const checked of [true,false]){
  const r=new Adventure();r.random=()=>.32;r.checked=checked;r.ask('fork');r.resolve('short')
  assert.equal(r.penalties.includes('flat'),!checked)
@@ -170,7 +197,7 @@ function play(r){
  if(pointables.includes(id)){r.resolve('point');return}
  if(['why','fish','helmetWhy'].includes(id))r.resolve(String(r.answer))
  else if(id==='dog')r.resolve(ask.step?'pet':'ask')
- else if(id==='climb'||id==='repair'||id==='comfort')r.resolve(String(ask.step%3===ask.step||id==='climb'?ask.step:ask.step%3))
+ else if(id==='climb'||id==='comfort')r.resolve(String(ask.step%3===ask.step||id==='climb'?ask.step:ask.step%3))
  else if(id==='sing'){if(r.cue>.5&&r.cue<.62)r.resolve('sing')}
  else if(id==='steer'||id==='bell'||id==='help')r.resolve('yes')
  else if(id==='thirst')r.give('water')
@@ -215,6 +242,24 @@ for(const automatic of [false,true]){
  assert.equal(r.combo,1)
  r.seam();assert.equal(r.combo,0);assert.equal(r.best,1)
 }
+for(const [id,cost] of Object.entries({crash:8,runner:8,flat:40,redlight:15,chain:8,wet:20,helmet:5,queue:18})){
+ const fine=Object.assign(new Adventure(),{speed:16,drive:1,elapsed:90,happy:4})
+ fine.penalize(id)
+ assert.equal(fine.cost,id);assert.equal(fine.speed,16);assert.equal(fine.elapsed,90+cost)
+ assert.equal(fine.clock,hhmm(90+cost));assert(!fine.hold&&!fine.stopped)
+ fine.advance(.5);assert(fine.m>7&&fine.speed>16&&!fine.stopped)
+ const late=Object.assign(new Adventure(),{m:5987,speed:17,elapsed:LIMIT-cost+.1})
+ late.penalize(id);late.advance(1);assert.equal(late.ending,3);assert.equal(late.clock,'18:45')
+ assert(!late.photos.includes('wheel'));assert(late.history.length>=2)
+}
+const passing=Object.assign(new Adventure(),{m:632})
+passing.advance(4);assert.equal(passing.task,'plane')
+passing.resolve('point');passing.resolve('point')
+passing.advance(14);assert(passing.flight>15&&!passing.request)
+const crossing=Object.assign(new Adventure(),{m:3809,speed:18,drive:1})
+crossing.advance(8)
+assert.deepEqual(crossing.penalties,['redlight']);assert(crossing.m>3925&&crossing.speed>16)
+assert(Math.abs(crossing.elapsed-23)<.001)
 const stopLight=Object.assign(new Adventure(),{m:3809,speed:18,drive:1})
 stopLight.advance(.12);assert.equal(stopLight.task,'signal')
 Object.assign(stopLight,controls(0,28));stopLight.advance(2)
@@ -231,7 +276,10 @@ const asleep=run(new Adventure(),true,r=>{
  else if(r.task!=='sing')r.refuse()
 })
 assert.equal(asleep.ending,2)
-const late=run(new Adventure(),false,r=>{
+// Continuous riding saves a restart after the queue. Leave five seconds
+// later to exercise the late ending on the leisurely, two-climb route.
+const delayed=new Adventure();delayed.advance(5)
+const late=run(delayed,false,r=>{
  if(r.task==='again')r.resolve('stop')
  else play(r)
 })
@@ -246,7 +294,7 @@ const raw=gunzipSync(readFileSync('src/shanhai/ride.glb.gz'))
 assert.equal(raw.toString('ascii',0,4),'glTF')
 const glb=JSON.parse(raw.toString('utf8',20,20+raw.readUInt32LE(12)))
 const names=new Set(glb.nodes.map(x=>x.name))
-const parts='Frame Wheel Crank Pedal Arm ArmKid Skin Shorts Shin Hand Oil Bite Shoe Sock Dino Paw Ball Corgi Span Rail Bump Hedge Banyan Palm Post Climb Slide Ping Hoop Lounge Sails Cone Barrier Signal Lens Plane Boat Egret Feather Marina Pier Truss Lights Cabin Gondola Dress Veil Fringe Bouquet Bench PalmFar BanyanFar HedgeFar Sleeping'.split(' ')
+const parts='Frame Steering Wheel Crank Pedal Arm ArmKid Skin Shorts Shin Hand Oil Bite Shoe Sock Dino Paw Ball Corgi Span Rail Bump Hedge Banyan Palm Post Climb Slide Ping Hoop Lounge Sails Cone Barrier Signal Lens Plane Boat Egret Feather Marina Pier Truss Lights Cabin Gondola Dress Veil Fringe Bouquet Bench PalmFar BanyanFar HedgeFar Sleeping'.split(' ')
 for(const size of ['Little','Big'])for(const part of ['Body','Head','Cap','Vents'])parts.push(size+part)
 for(const n of parts){
  assert(names.has(n),'Missing model '+n)

@@ -29,6 +29,8 @@ function road(scene:T.Scene){
  for(const [x,w,c] of [[-2.45,.45,'#ecd6b3'],[-2,4,'#4887a4'],[2,2.5,'#be6455'],[4.5,3,'#b8b2ab'],[7.5,24,'#658853']] as const)strip(x,w,-80,6200,c)
  for(const x of [-2,1.92,4.45,7.42])strip(x,.07,-80,6200,'#fff4d2',.008)
  for(let m=28;m<6100;m+=14)strip(-.034,.068,m,m+6,'#e5e9d9',.011)
+ // Small inset edge reflectors give a regular near-field speed reference.
+ for(let m=0;m<6050;m+=10)for(const x of [-1.94,1.78])strip(x,.14,m,m+.38,'#ffdc90',.014)
  strip(-.67,1.45,5391,5399,'#335774',.018)
  const g=new T.BufferGeometry()
  // Sort each triangle by route distance so a contiguous draw range covers the visible road.
@@ -86,18 +88,24 @@ export async function world(canvas:HTMLCanvasElement){
  })
  const bars=bumps.map(m=>{const o=make(scene,'Bump');follow(o,m);return o})
  const visitors=traffic.map(a=>{
-   const pedestrian=a.type==='person'?person(scene,make):null,cyclist=a.type==='bike'?bicycle(scene,make,false):null
+   const pedestrian=a.type==='person'||a.type==='runner'?person(scene,make):null,cyclist=a.type==='bike'?bicycle(scene,make,false):null
+   if(a.type==='runner'){
+     pedestrian!.cap.visible=false
+     pedestrian!.head.children[2].visible=false
+     pedestrian!.torso.material=pedestrian!.torso.material.clone()
+     pedestrian!.torso.material.color.set(a.x<3.3?0x58e6ed:0xfe886e)
+   }
    const o=pedestrian?.root||cyclist?.root||(a.type==='puddle'?group(scene):make(scene,a.type==='dog'?'Corgi':'Ball'))
    follow(o,a.m,a.x,a.type==='ball'?.122:0);o.rotation.y+=Math.PI
    const paws=a.type==='dog'?Array.from({length:4},()=>make(o,'Paw')):[]
    return {a,o,pedestrian,cyclist,paws}
  })
- let quality=1
+ let quality=1,baseFov=51
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h)return
    renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt(1440000/(w*h)))*quality)
-   renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<.8?65:w/h>1.95?45:51;camera.updateProjectionMatrix()
+   renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=baseFov=w/h<.8?65:w/h>1.95?45:51;camera.updateProjectionMatrix()
  }
  resize();addEventListener('resize',resize)
  const eye=V(),aim=V()
@@ -141,7 +149,9 @@ export async function world(canvas:HTMLCanvasElement){
        paw.position.set(i%2?.07:-.07,.192,i<2?.157:-.098)
        paw.rotation.x=.59*Math.sin(walked*11+(i===0||i===3?Math.PI:0))
      })
-     pedestrian?.walk(walked*5.24);cyclist?.pose(r,walked*1.34,-walked/.343)
+     if(a.type==='runner')pedestrian!.run(walked*3.49)
+     else pedestrian?.walk(walked*5.24)
+     cyclist?.pose(r,walked*1.34,-walked/.343)
      if(a.type==='ball')o.position.y=height(a.m)+.122+.21*Math.abs(Math.sin(t*6))
    }
    rider.root.visible=r.npc>0&&Math.abs(r.distanceToRider)<90
@@ -150,7 +160,9 @@ export async function world(canvas:HTMLCanvasElement){
    const back=height(m-.55*SCALE),front=height(m+.62*SCALE)
    hero.root.position.y=back+(front-back)*.55/1.17+r.liftHeight
    hero.root.rotation.x=Math.atan2(front-back,1.17)
-   hero.root.rotation.z=-.078*r.vx
+   hero.root.rotation.order='YXZ'
+   hero.root.rotation.y-=clamp(r.speed/5)*Math.atan2(r.vx,Math.max(4,r.speed/3.6))*.52
+   hero.root.rotation.z=r.lean+.16*r.shake
    hero.pose(r,r.pedalPhase,r.wheel,r.walking)
    follow(shadow,m,r.x,.024)
    const h=height(m),x=r.x+bend(m)
@@ -214,13 +226,33 @@ export async function world(canvas:HTMLCanvasElement){
      aim.set(x-.58,h+.952,-m/SCALE-.17)
    }
    if(offBike(r,endTime,photo,eye,aim,camera.aspect))hero.root.visible=shadow.visible=false
+   const riding=hero.root.visible&&!intro&&!r.ending&&!r.mini&&!photo&&!r.sliding
+   const onboard=riding&&view===3&&!r.walking
+   const motion=riding?clamp(r.speed/24):0
+   const surge=riding?r.surge:0
+   hero.adult.head.visible=!onboard
+   if(onboard){
+     // Sight along the right grip. Keep the horizon stable while the frame leans.
+     const head=hero.root.localToWorld(V(.29,1.735,-.095))
+     eye.copy(head)
+     aim.set(x+.24+.37*r.vx,h-1.10+(height(m+12)-h),-m/SCALE-4.65)
+   }else if(riding&&!view){
+     eye.z+=.27*motion+.13*surge
+     eye.y-=.19*motion
+     aim.x+=.095*r.vx
+     const watch=clamp((r.flight-2)/3)*clamp((9.5-r.flight)/2.3)
+     aim.x-=(portrait?1.65:.65)*watch
+     aim.y+=.72*watch
+   }
+   const fov=(onboard?(portrait?85:78):baseFov)+7*motion+1.7*surge
+   if(Math.abs(camera.fov-fov)>.001){camera.fov=fov;camera.updateProjectionMatrix()}
    camera.position.copy(eye);camera.lookAt(aim)
+   if(riding)camera.rotateZ((onboard?r.lean*.37:0)+.037*r.shake)
    seasideDraw(camera,t,r.elapsed,dusk)
    renderer.info.reset()
    if(!photo){paper.render(scene,camera,quality<.8);return}
    // The album takes a 48:35 centre crop. Preserve the same field of view inside it
    // for every phone orientation without resizing the WebGL drawing buffer.
-   const fov=camera.fov
    camera.fov=2*Math.atan(Math.tan(51*Math.PI/360)*Math.max(1,(48/35)/camera.aspect))*180/Math.PI
    camera.updateProjectionMatrix()
    try{paper.render(scene,camera,quality<.8)}

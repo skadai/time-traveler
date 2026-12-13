@@ -1,3 +1,4 @@
+import {Soundscape} from './soundscape'
 import {mediaPlayback,recoverAudio,resumeAudio} from '../audio/playback'
 import type {Adventure} from './story'
 
@@ -15,7 +16,7 @@ export class Soundtrack {
  private noise!:AudioBuffer
  private step=0
  private next=0
- private wind=0
+ private field?:Soundscape
  private pause=false
  private quiet=false
  private cabin=false
@@ -24,7 +25,7 @@ export class Soundtrack {
  private serial=0
  private decoded=new Map<string,AudioBuffer>()
  readonly events:Record<string,number>={}
- get status(){return {state:this.ctx?.state||'locked',muted:this.quiet,paused:this.pause,echo:this.bridge,instrument:this.cabin?'piano':'guitar',beats:this.step,takes:Object.keys(voices).length}}
+ get status(){return {recordings:this.field?.loaded??0,state:this.ctx?.state||'locked',muted:this.quiet,paused:this.pause,echo:this.bridge,instrument:this.cabin?'piano':'guitar',beats:this.step,takes:Object.keys(voices).length}}
  unlock(){
    if(this.quiet||typeof AudioContext==='undefined')return
    if(!this.ctx){
@@ -32,6 +33,7 @@ export class Soundtrack {
      const ctx=this.ctx=new AudioContext()
      this.bus=ctx.createGain();this.bus.gain.value=.72
      this.bus.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
+     this.field=new Soundscape(ctx,this.bus)
      this.echo=ctx.createGain();this.echo.gain.value=0
      const delay=ctx.createDelay(),filter=ctx.createBiquadFilter(),bounce=ctx.createGain()
      delay.delayTime.value=.159;filter.frequency.value=2100;bounce.gain.value=.31
@@ -71,7 +73,7 @@ export class Soundtrack {
    const t=this.ctx.currentTime
    this.events[id]=(this.events[id]||0)+1
    switch(id){
-    case 'pedal':this.air(960,t,.023,.066);break
+    case 'pedal':case 'plane':break
     case 'bell':
      for(const dt of [0,.115])for(const [k,hz] of [1244,1702,3103,4921].entries())this.tone(hz,t+dt,.087/(k+1),1.68/(1+k*.7))
      break
@@ -79,10 +81,6 @@ export class Soundtrack {
      for(let i=0;i<(id==='shift'?2:11);i++){
        const at=t+i*.051;this.air(3800,at,.16,.071);this.tone(i%2?580:840,at,.047,.058,240,'triangle')
      }
-     break
-    case 'plane':
-     this.air(310,t,.52,5,.91);this.air(1275,t,.26,4,1.1)
-     for(const hz of [108,164,306])this.tone(hz,t,.037,4,hz*.54,'triangle',.91)
      break
     case 'ping':case 'ball':
      for(let i=0;i<5;i++){
@@ -93,9 +91,8 @@ export class Soundtrack {
     case 'drum':this.tone(156,t,.162,.241,39);this.air(6123,t+.15,.039,.084);break
     case 'brake':case 'flat':case 'splash':case 'wet':
      this.air(id==='brake'?2200:760,t,.23,.69);break
-    case 'crash':case 'bump':
+    case 'runner':case 'crash':case 'bump':
      this.tone(124,t,.15,.27,32);this.air(610,t,.19,.22);break
-    case 'whistle':this.tone(1710,t,.084,.52,1970);break
     case 'bark':for(const d of [0,.28])this.tone(380,t+d,.081,.192,127,'triangle');break
     case 'rare':case 'bird':case 'laugh':
      for(const d of [0,.17,.283])this.tone(id==='laugh'?585:1600,t+d,.036,.166,id==='laugh'?792:2520,'sine',.038)
@@ -115,17 +112,14 @@ export class Soundtrack {
    if(this.bridge!==(!end&&span(r.m))){
      this.bridge=!this.bridge;this.echo.gain.setTargetAtTime(this.bridge?.24:0,now,.15)
    }
-   if(now>this.wind&&!end){
-     this.wind=now+.94
-     this.air(340+r.speed*11,now,(r.section===1?.124:.022)+.002*r.speed,2.8,.83)
-   }
+   this.field?.tick(r)
    if(now+.09<this.next)return
    const at=Math.max(this.next,now+.006),i=this.step++,bar=(i>>3)%4
    const duration=end?.478:.337
    this.next=at+duration
    const chord=chords[bar],s=chord[[0,2,3,4,1,3,5,4][i%8]]
    const hz=note(s+(end?12:0))
-   const vol=(r.sleeping||r.ending===3?.48:1)*(this.voice?.42:1)
+   const vol=(end?1:.69)*(r.sleeping||r.ending===3?.48:1)*(this.voice?.42:1)
    // Pluck and decaying upper partials. In the cabin let paired strings ring.
    if(!end||i%2===0){
      this.tone(hz,at,.071*vol,end?3.5:1.38,hz,'sine',.008)

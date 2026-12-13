@@ -183,3 +183,5 @@ body:has(#ui.ride .tools) #resume-audio:not([hidden]):after{content:"♪ ↻";fo
 .urgency{height:6px;border-radius:8px;margin:3px 12px;background:#e6bb93;overflow:hidden}
 .urgency i{display:block;width:var(--urgency);height:100%;background:#c13a24}
 @media(orientation:portrait){.onSlide .activity{top:auto;bottom:max(5vh,var(--bottom));left:5vw;width:90vw;max-width:90vw;transform:none}}
+#cost:not(:empty){display:inline-block;padding:0 6px;border-radius:5px;background:#a03524;color:#fff8dd;font-size:13px;line-height:18px;font-weight:700}
+@media (max-height:510px) and (orientation:landscape){#cost:not(:empty){padding:0 3px;font-size:11px;line-height:15px}}

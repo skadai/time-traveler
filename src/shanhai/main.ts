@@ -2,7 +2,7 @@ import {directionCodes,rideInput,stickAxes} from './controls'
 import {Soundtrack,samples} from './music'
 import {Adventure} from './story'
 import {bag,map,prompt,subtitles,diary} from './notebook'
-import {Ride,clamp,glide,hills,uphill,wind,LIMIT} from './ride'
+import {costs,penalties,Ride,clamp,glide,hills,uphill,wind,LIMIT} from './ride'
 import {world} from './view'
 import {t,restoreLanguage,selectLanguage,language} from '../core/language'
 import './style.css'
@@ -68,7 +68,7 @@ function drawUI(){
  if(mode==='end'){ui.innerHTML='<div class="tools">'+btn('lang',language==='zh'?'EN':'中文')+btn('audio',mute?'♪ ×':'♪')+'</div><section id="final" class="intro"></section>';finishView();return}
  if(mode==='diary'){ui.innerHTML=diary(r,album);return}
  ui.innerHTML=top()+
- '<section id="route"><b id="clock"></b>　<span id="place"></span><div class="track"><i id="trail"></i></div><small id="distance"></small></section>'+
+ '<section id="route"><b id="clock"></b>　<span id="place"></span><div class="track"><i id="trail"></i></div><small id="distance"></small><span id="cost" role="status"></span></section>'+
  '<section id="stats"><strong id="mood"></strong><div class="track"><i id="energy"></i></div><small id="fuel"></small></section>'+
  '<div id="notice"></div><div id="speech"></div><div id="story"></div>'+
  '<div id="meters"><div id="dial"><b id="speed"></b><small>km/h</small></div><span id="zone"></span><em id="streak"></em></div>'+
@@ -87,13 +87,15 @@ function hud(){
  const zh=language==='zh'
  text('clock','☀ '+r.clock);$('clock').style.setProperty('--drop',Math.floor(r.elapsed/540*9)+'px');text('place',parts[r.section][zh?0:1])
  $('trail').style.width=r.m/60+'%';text('distance',r.km.toFixed(2)+' / 6 km')
+ $('distance').hidden=r.time<r.costUntil
+ text('cost',r.time<r.costUntil?'−'+costs[r.cost]+t(' s',' 秒')+' · '+penalties[r.cost][zh?0:1].split(' · ')[0]:'')
  text('mood',(r.happy>80?'◕‿◕':r.happy>=60?'◠‿◠':r.happy>=40?'•_•':r.happy>0?'˘︵˘':'T﹏T')+'  '+Math.round(r.happy))
  $('energy').style.width=r.stamina+'%';text('fuel',t('Legs ','体力 ')+Math.ceil(r.stamina))
  const sh=$('shifts').querySelector('.gear')!
  const gear=(r.automatic?t('Auto ','自动 '):t('Gear ','手动 '))+r.gear
  if(sh.textContent!==gear)sh.textContent=gear
  text('speed',r.speed.toFixed(1));$('meters').className=r.zone
- text('zone',r.brake?t('Brake','刹车'):r.walking?t('Walking','推行'):r.drafting?t('Drafting','跟车'):glide(r.m)?t('Coast','滑行'):r.zone==='red'?t('Shift down','太重 · 减挡'):r.zone==='blue'?t('Shift up','太轻 · 加挡'):r.cruise?t('Cruise +15%','巡航 +15%'):r.automatic?t('Ride','骑行'):r.cadence+' rpm')
+ text('zone',r.brake?t('Brake','刹车'):r.walking?t('Walking','推行'):r.drafting?t('Drafting','跟车'):glide(r.m)?t('Coast','滑行'):r.zone==='red'?t('Shift down','太重 · 减挡'):r.zone==='blue'?t('Shift up','太轻 · 加挡'):r.surge>.48&&r.pedalling?t('Accelerating','加速中'):r.cruise?t('Cruise +15%','巡航 +15%'):r.automatic?t('Ride','骑行'):r.cadence+' rpm')
  text('streak',r.combo?'×'+r.combo+(r.combo>=3?' +10%':''):'')
  $('dial').style.setProperty('--needle',({red:61,blue:-63,green:0}[r.zone]+clamp((r.cadence-65)/2,-14,14))+'deg')
  let prompt=''
@@ -101,13 +103,14 @@ function hud(){
  else if(r.hold>0)prompt=r.message[zh?0:1]+' · '+Math.ceil(r.hold)+'s'
  else if(r.oneHand>r.time&&r.bump-r.m<40)prompt=t('One hand · slow for the bump','前方有坎 · 单手请减速')
  else if(r.bump-r.m<34&&r.speed>3)prompt=t('Lift at the stripe · J','到黄线时提车 · J')
- else if(r.time<r.messageUntil)prompt=r.message[zh?0:1]
+ else if(r.time<r.messageUntil&&!(r.time<r.costUntil&&r.message[0]===penalties[r.cost][0]))prompt=r.message[zh?0:1]
  else if(r.speed<3||r.m<65)prompt=t('Push up to ride · ↑ / W','上推摇杆前进 · ↑ / W')
  else if(hills.some(x=>x-r.m>0&&x-r.m<44))prompt=r.automatic?t('Climb ahead · keep pushing','前方上坡 · 继续上推'):t('Climb · shift down now','坡前减挡 · 换到 1–3 挡')
  else if(glide(r.m))prompt=t('Downhill · pull back gently','下坡 · 轻拉摇杆减速')
  else if(wind(r.m))prompt=r.automatic?t('Tailwind','顺风加速'):t('Tailwind · 7–8','顺风 · 7–8 挡')
  else if(uphill(r.m)&&!r.automatic)prompt=t('Ease off to shift','上坡 · 松开再换挡')
  else if(r.m<130)prompt=t('Steer left or right · ← / →','左右拨动转向 · ← / →')
+ if(r.lane===1&&r.visitors.some(v=>v.type==='runner'&&v.at>r.m&&v.at<r.m+53&&Math.abs(v.x-r.x)<.85))prompt=t('Runner ahead · give way','前方有跑者 · 注意避让')
  text('notice',prompt)
  ui.classList.toggle('gold',r.shining>r.time||r.combo>=3)
  const y=r.brake?r.brakeForce:-r.drive
@@ -154,7 +157,11 @@ function act(id:string){
    else r.tip(gearText(),gearText())
    return
  }
- if(id==='view'){angle=(angle+1)%3;return}
+ if(id==='view'){
+   angle=([3,2,0,1])[angle]
+   r.tip(['跟车','前视','侧视','第一人称'][angle],['Chase','Front','Side','First person'][angle],1.1)
+   return
+ }
  if(mode!=='ride'||paused)return
  switch(id){
  case 'lower':case 'higher':
@@ -290,7 +297,7 @@ function finishView(){
  const said=at<5?(e===3?'B14':'P08'):at<15&&mem.length?mem[Math.floor((at-5)/3)%mem.length]:e===3?'':e===2?'':at<15?'X32':at<28?'X36':at<43?'X37':reply&&at<47?'B13':'X38'
  if(said!==lastLine){lastLine=said;void score.speak(said)}
  const detail=said?subtitles(said):e===3?t('It’s all right, we saw it.','没关系，我们看到了呀。'):t('She slept through the lights.','她一上轿厢就睡着了。')
- const html='<div class="eyebrow">'+(at>=15?'18:45':r.clock)+' · '+(e===3?t('By the bridge','桥下'):t('Bay Glory','湾区之光'))+'</div><h2>'+title+'</h2><p>'+detail+'</p>'+
+ const html='<div class="eyebrow">'+(at>=15?'18:45':r.clock)+' · '+(e===3&&r.time<r.costUntil?penalties[r.cost][language==='zh'?0:1]+' −'+costs[r.cost]+t(' s',' 秒'):e===3?t('By the bridge','桥下'):t('Bay Glory','湾区之光'))+'</div><h2>'+title+'</h2><p>'+detail+'</p>'+
  (e===1&&at>=28&&at<43?btn('reply',t('Show her home','指给她看家里的灯')):'')+btn('diary',t('Open diary','翻开骑行日记'),'primary')
  if($('final').innerHTML!==html)$('final').innerHTML=html
 }

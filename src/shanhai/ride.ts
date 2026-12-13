@@ -24,16 +24,22 @@ export function hhmm(t:number){
  return Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0')
 }
 export const traffic=[
+ {type:'runner',x:3.18,m:245},{type:'runner',x:3.67,m:1160},
+ {type:'runner',x:2.96,m:1710},{type:'runner',x:3.48,m:2600},
+ {type:'runner',x:3.24,m:3410},{type:'runner',x:3.63,m:4450},
+ {type:'runner',x:3.10,m:5220},{type:'runner',x:3.42,m:5890},
  {type:'bike',x:-1.23,m:429},{type:'bike',x:1.2,m:666},
  {type:'dog',x:1.32,m:1960},{type:'person',x:2.34,m:1960},
  {type:'ball',x:0,m:2670},{type:'person',x:-1.42,m:3250},
  {type:'person',x:1.28,m:4220},{type:'puddle',x:.12,m:5395},
  {type:'person',x:-1.3,m:5690}
 ]
+// Seconds deducted from the 540-second ride budget. Never advance animation time.
+export const costs:Record<string,number>={crash:8,runner:8,flat:40,redlight:15,chain:8,wet:20,helmet:5,queue:18}
 export const penalties:Record<string,[string,string]>={
- crash:['摔车 · 扶稳再出发','Fall · steady the bike'],flat:['扎胎 · 推到维修点','Flat · walk to repair'],
- redlight:['闯红灯 · 停下听劝','Red light · stopped'],whistle:['占道 · 巡逻员拦下','Stay in the cycle lane'],
- chain:['掉链子 · 重新挂链','Chain slipped'],stamina:['没力气了 · 下车推行','Exhausted · walk'],
+ crash:['摔车','Fall'],flat:['扎胎 · 已补好','Tyre patched'],
+ redlight:['闯红灯','Red light'],runner:['撞到跑者','Hit a runner'],
+ chain:['掉链子 · 已挂好','Chain refitted'],stamina:['没力气了 · 下车推行','Exhausted · walk'],
  shoe:['鞋子飞了','Lost a shoe'],snack:['饼干掉了','Dropped snack'],wet:['换条裤子','Change of clothes'],
  sun:['晒红了 · 喝点水','Sunburn · drink water'],mosquito:['蚊子包','Mosquito bite'],
  splash:['溅了水','Splashed'],helmet:['头盔歪了 · 重新扣紧','Refit helmet'],promise:['忘了拉钩','Broken promise'],queue:['亮灯前的长队','Long queue']
@@ -48,13 +54,20 @@ export class Ride {
  combo=0; best=0; drafting=false; overtake=0; bell=-20; npc=0
  pressed=0; hard=false; lift=-4; hit=-5; tilt=0; pedalling=false
  oneHand=0; sleeping=false; hot=false; oily=false; bitten=0; banned=0; wobbly=0
- helmet=0; buckled=true; checked=false; bumps=0; barefoot=false; pushing=0
+ helmet=0; buckled=true; checked=false; bumps=0; barefoot=false
  bag={water:3,biscuit:1,candy:1,drink:1}; request:Request|null=null
  penalties:string[]=[]; stickers:string[]=[]; photos:string[]=[]; finds:string[]=[]
- history=[[0,70]]; flags=new Set<string>(); sectionHits=0
+ history=[[0,70]]; flags=new Set<string>()
+ steer=0; effort=0; surge=0; wobble=-2
+ cost=''; costUntil=0
  message=['','']; messageUntil=0; shining=0; side=0; brake=false; brakeForce=1
  sound=(s:string)=>{}; say=(s:string)=>{}
  random=()=>Math.random()
+ get lean(){return -.078*this.vx*clamp(this.speed/8)}
+ get shake(){
+   const t=clamp(this.time-this.wobble)
+   return Math.sin(17*t)*(1-t)**2
+ }
  get km(){return this.m/1000}
  get position(){return this.m}
  get clock(){return hhmm(this.elapsed)}
@@ -62,7 +75,7 @@ export class Ride {
  get section(){return sections.slice(1,-1).filter(x=>this.m>=x).length}
  get cruise(){return this.steady>=3.6}
  get moving(){return this.hold<=0&&!this.ending&&!this.stopped}
- get walking(){return this.pushing>0||this.stamina<=0||this.flags.has('tired')}
+ get walking(){return this.stamina<=0||this.flags.has('tired')}
  get lane(){return this.x<2?0:this.x<4.5?1:2}
  get distanceToRider(){return (this.npc-this.m)/SCALE}
  get effectiveGear(){return preferred(this.m)}
@@ -111,27 +124,31 @@ export class Ride {
    return true
  }
  penalize(id:string){
-   if(!penalties[id])return
+   if(this.ending||!Object.hasOwn(penalties,id))return
    this.penalties.push(id);this.tip(...penalties[id]);this.sound(id)
    switch(id){
-    case 'crash':this.wait(8);this.mood(-30);this.civil(-12);this.hit=this.time;this.breakCombo();this.say('X47');break
-    case 'flat':this.pushing=300;this.breakCombo();break
-    case 'redlight':this.wait(15);this.civil(-30);this.breakCombo();this.say('X46');break
-    case 'whistle':this.wait(8);this.breakCombo();break
-    case 'chain':this.climbClean=false;this.wait(8);this.oily=true;this.breakCombo();this.say('B16');break
+    case 'runner':case 'crash':
+     this.mood(id==='runner'?-15:-30);this.civil(-12);this.wobble=this.hit=this.time;this.breakCombo();this.say('X47');break
+    case 'flat':this.breakCombo();break
+    case 'redlight':this.civil(-30);this.breakCombo();this.say('X46');break
+    case 'chain':this.climbClean=false;this.oily=true;this.breakCombo();this.say('B16');break
     case 'stamina':this.stamina=0;this.flags.add('tired');this.say('X42');break
     case 'shoe':this.barefoot=true;this.say('X43');break
     case 'snack':this.bag.biscuit=0;this.mood(-5);break
-    case 'wet':this.mood(-30);this.wait(20);this.say('X30');break
+    case 'wet':this.mood(-30);this.say('X30');break
     case 'sun':this.hot=true;this.say('X44');break
     case 'mosquito':this.bitten=this.time+30;this.say('X45');break
     case 'splash':this.civil(-7);this.mood(-10);this.sleeping=false;break
-    case 'helmet':this.buckled=true;this.wait(5);this.mood(-5);break
+    case 'helmet':this.buckled=true;this.mood(-5);break
     case 'promise':this.mood(-20);this.banned=this.time+60;this.say('X20');break
-    case 'queue':this.wait(18);break
+   }
+   if(costs[id]){
+     this.cost=id;this.costUntil=this.time+2.6
+     this.addTime(costs[id])
    }
  }
  contact(type:string){
+   if(type==='runner'){this.penalize('runner');return}
    if(['bike','dog','person'].includes(type)){this.penalize('crash');return}
    if(type==='puddle'){if(this.speed>10)this.penalize('splash');return}
    if(type==='ball'&&this.speed<=7)return
@@ -160,7 +177,7 @@ export class Ride {
    if(this.ending)return
    const old=this.m, section=this.section
    if(this.hold>0||this.stopped){
-     this.pedalling=false;this.steady=this.cadence=0
+     this.pedalling=false;this.steady=this.cadence=this.vx=this.steer=this.effort=this.surge=0
      this.hold=Math.max(0,this.hold-dt);this.stamina=Math.min(100,this.stamina+dt*1.8)
      this.events(dt,old);return
    }
@@ -189,12 +206,19 @@ export class Ride {
        this.hard=true;this.tilt=this.time+.72;this.breakCombo();this.mood(descending?-8:-5);this.tip('急刹 · 敦敦往前一扑','Sharp braking');this.sound('brake')
      }
    }else {this.pressed=0;this.hard=false}
-   this.speed+=clamp(wanted-this.speed,-dt*(this.brake?7+12*this.brakeForce:walking?16:3.6),dt*(descending?1.9:7.8))
+   // Build to 17.65 km/h in 3.2 s on the flat. The second push out of
+   // a coast is felt even at speed, without changing the cruise speed cap.
+   const gain=clamp(wanted-this.speed,-dt*(this.brake?7+12*this.brakeForce:walking?16:3.6),dt*(descending?1.9:5.55))
+   this.speed+=gain
+   this.effort+=((this.pedalling?push:0)-this.effort)*(1-Math.exp(-6*dt))
+   this.surge+=(clamp(gain/(dt*5.55))-this.surge)*(1-Math.exp(-4*dt))
    if(this.speed>25&&descending&&this.once('fast'+drops.filter(d=>d<=this.m).length)){this.say('X41');this.mood(-10)}
    const drift=this.wobbly>this.time?.88*Math.sin(this.time*1.8):this.oneHand>this.time?.3:0
    const steering=this.side*(this.sleeping?1.75:2.85)+drift
    this.vx+=(steering-this.vx)*Math.min(1,dt*(this.sleeping?3.4:9))
-   const prior=this.lane
+   const limit=(25-17*clamp(this.speed/20))*Math.PI/180
+   const turn=walking?0:clamp(steering/2.85,-1,1)
+   this.steer+=(turn*limit-this.steer)*(1-Math.exp(-13*dt))
    const delta=this.speed*dt*SCALE/3.6
    this.m=Math.min(6000,this.m+delta)
    this.x+=(this.vx*dt)*clamp(this.speed/5)+bend(old)-bend(this.m)
@@ -202,11 +226,6 @@ export class Ride {
      this.x=clamp(this.x,-1.94,7.19)
      if(this.once('rail'+Math.floor(this.time)))this.contact('rail')
    }
-   if(this.lane&&this.lane!==prior){
-     this.civil(-5);this.tip('蓝道骑行 · 请让行','Return to blue')
-     if(++this.sectionHits===2){this.penalize('whistle');this.sectionHits=0}
-   }
-   if(section!==this.section)this.sectionHits=0
    if(this.speed>25&&Math.abs(this.vx)>2.68&&descending&&this.once('turn'+section))this.contact('bike')
    this.wheel+=delta/SCALE/.343
    this.cadence=this.pedalling?Math.round(30+this.speed*1.9):0
@@ -215,7 +234,6 @@ export class Ride {
      this.pedalPhase+=dt*this.cadence*Math.PI/30
      if(Math.floor(prev/Math.PI)!==Math.floor(this.pedalPhase/Math.PI))this.sound('pedal')
    }
-   if(this.pushing>0)this.pushing=Math.max(0,this.pushing-delta)
    if(this.m>=2020&&this.m<2550&&this.once('rider'))this.npc=this.m+33
    if(this.npc){
      const gap=this.distanceToRider
@@ -224,7 +242,7 @@ export class Ride {
      if(gap<.8&&gap>-.8&&Math.abs(this.x-.66)<.59&&this.once('rear'))this.contact('bike')
      if(gap<=0&&this.once('pass')){
        if(this.x<.05&&this.time-this.bell<6){this.civil(9);this.trick('礼貌超车','Polite pass');this.say('P04')}
-       else if(!this.flags.has('rear')){this.civil(-8);this.say('P07')}
+       else if(!this.lane&&!this.flags.has('rear')){this.civil(-8);this.say('P07')}
      }
    }
    const effort=this.zone==='red'?6:this.zone==='blue'?.92:up?.72:.5
@@ -238,12 +256,12 @@ export class Ride {
    for(const b of bumps)if(b>old&&this.m>=b&&!walking)this.seam()
    for(const a of this.visitors){
      if(a.m-this.m>100||a.at<old-12)continue
-     const v=a.type==='bike'?3.82:a.type==='person'?1.05:a.type==='dog'?1.27:0
+     const v=a.type==='runner'?2.8:a.type==='bike'?3.82:a.type==='person'?1.05:a.type==='dog'?1.27:0
      const prev=a.at
      a.walked+=dt*v; a.at-=dt*v*SCALE
-     if(!a.met&&prev>=old&&a.at<=this.m+.58*SCALE){
-       a.met=true
-       if(Math.abs(this.x-a.x)<(a.type==='puddle'?.72:.58))this.contact(a.type)
+     if(!a.met&&prev>=old-.45*SCALE&&a.at<=this.m+.58*SCALE&&Math.abs(this.x-a.x)<(a.type==='puddle'?.72:.58)){
+       a.met=true;this.contact(a.type)
+       if(this.ending)return
      }
    }
    if(up&&!uphill(this.m)&&this.climbClean&&this.speed>=15){

@@ -68,7 +68,7 @@ export function coast(scene:T.Scene,make:Studio){
    lit(lens)
    return lens
  })
- const plane=make(scene,'Plane',1.08)
+ const plane=make(scene,'Plane',1.5)
  const sails=[make(scene,'Boat'),make(scene,'Boat')]
  const birds=Array.from({length:6},(_,i)=>{
    const o=make(scene,'Egret',i?.99:2.4)
@@ -190,6 +190,8 @@ export function coast(scene:T.Scene,make:Studio){
      if(family)return
      a.visible=palm.visible=!open
      place(a,d,-3.81,0,.025*Math.sin(t+n));a.scale.z=1.53
+     // Keep a window onto the water by the flight path.
+     if(d>659&&d<846)palm.visible=false
      place(b,d,8.14,0,Math.PI);b.scale.z=1.54;b.rotation.z=.048*Math.sin(2*t+n)
      if(Math.abs(d-2915)<15)b.visible=false
      place(tree,d,10.69+n%4,0,n);tree.scale.setScalar(.76+(n%5)*.11)
@@ -199,9 +201,10 @@ export function coast(scene:T.Scene,make:Studio){
    for(const [i,a] of cast.entries())a.root.visible=Math.abs(track[i][1]-m)<215
    const red=r.signal==='red'
    for(const l of lamps){l.position.set(0,red?3.15:2.39,.221);l.material.color.set(red?0xff3426:0x32e695)}
-   const flight=opening?t%19:r.task==='plane'?r.session+4:(m-632)/21
+   const flight=opening?t%19:r.flight
    plane.visible=flight>0&&flight<15&&!family
-   plane.position.set(63-12*flight,6.2+.12*(12-flight),-m/SCALE-32+flight*2.1)
+   // Cross above the deck and emerge over the bay, clear of the girders.
+   plane.position.set(34-11*flight,13.4-.14*flight,-m/SCALE-43+flight*.87)
    plane.rotation.set(.09,1.67,-.13)
    for(const [i,boat] of sails.entries()){
      boat.visible=!family

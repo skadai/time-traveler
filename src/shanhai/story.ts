@@ -9,10 +9,10 @@ export const wishes:Record<string,[number,string]>={
  play:[15,'X16'],climb:[20,''],again:[6,'X17'],slide:[15,''],catch:[6,''],
  pee:[40,'X28'],sleep:[50,'X33'],sing:[20,'X25'],comfort:[15,'X47'],
  dog:[9,'X11'],ping:[4,''],fork:[7,''],help:[9,''],photo:[7,'P05'],
- signal:[8,'X25'],boat:[5,''],repair:[8,'B16'],shoe:[10,'X43']
+ signal:[8,'X25'],boat:[5,''],shoe:[10,'X43']
 }
 const beats:[number,string][]=[
- [80,'X23?'],[290,'steer'],[485,'X03'],[615,'P03'],[716,'plane'],[956,'bell'],
+ [80,'X23?'],[290,'steer'],[485,'X03'],[615,'P03'],[956,'bell'],
  [1245,'B15'],[1550,'bird'],[1740,'rare'],[1890,'dog'],[2040,'fish'],[2220,'thirst'],[2430,'boat'],
  [2570,'X21'],[2850,'play'],[3150,'ping'],[3290,'helmetWhy'],[3450,'hungry'],
  [3650,'fork'],[3810,'signal'],[4160,'help'],[4290,'pee'],[4530,'P02'],[4580,'X32'],
@@ -38,10 +38,13 @@ export class Adventure extends Ride {
      this.lineQueue=[];this.line=s;this.lineUntil=this.time+2.45;this.onSpeak(s)
    }
  }
+ // One continuous flyover. Slow riders can watch it pass while stationary.
+ flightStart:number|null=null
+ get flight(){return this.flightStart===null?(this.m-632)/21:this.time-this.flightStart}
  get task(){return this.request?.id||''}
  get session(){return this.request?this.time-this.request.started:0}
  get delta(){return this.request?.left||0}
- get activity(){return this.mini||this.task==='repair'||this.task==='comfort'}
+ get activity(){return this.mini}
  get call(){return this.lineUntil>this.time?lines[this.line]:null}
  get brakeLine(){return this.m>3800&&this.m<3925&&this.signal==='red'}
  get answer(){return this.happy>=78?0:this.happy>=50?1:2}
@@ -52,7 +55,7 @@ export class Adventure extends Ride {
  get recall(){
    const ids=[]
    if(this.penalties.includes('redlight'))ids.push('X55')
-   if(this.penalties.includes('crash'))ids.push('X54')
+   if(this.penalties.some(id=>id==='crash'||id==='runner'))ids.push('X54')
    if(this.thanks)ids.push('X50')
    if(this.finds.includes('rare'))ids.push('X51')
    if(this.finds.includes('dog'))ids.push('X49')
@@ -68,14 +71,14 @@ export class Adventure extends Ride {
  }
  ask(id:string,replace=false){
    if(!wishes[id]||this.ending)return
-   if(!replace&&(this.request||this.sleeping))return
+   if(!replace&&(this.request&&this.task!=='comfort'||this.sleeping))return
    this.clear()
    const [left,line]=wishes[id]
    this.request={id,left,started:this.time,step:0,score:0,choice:''}
    if(line)this.say(line)
    if(pointables.includes(id)){this.oneHand=0;this.sound(id)}
    if(id==='sleep'){this.sleeping=true;this.clear();return}
-   if(['comfort','climb','catch','sing','repair'].includes(id)){
+   if(['climb','catch','sing'].includes(id)){
      this.stopped=true;this.speed=0;this.mini=true
      if(id==='climb'||id==='catch')this.seat='play'
    }
@@ -83,11 +86,11 @@ export class Adventure extends Ride {
  override penalize(id:string){
    if(id==='pee'||id==='pants')id='wet'
    super.penalize(id)
-   if(id==='chain')this.ask('repair',true)
+   if(this.ending)return
    if(id==='stamina')this.lineQueue=['B17']
    if(id==='shoe'&&!this.request){this.flags.add('collectShoe');this.ask('shoe')}
    if(id==='sun')this.flags.add('sunburn')
-   if(id==='crash'){this.sleeping=false;this.clear()}
+   if(id==='crash'||id==='runner')this.sleeping=false
    if(id==='queue')this.tickets=true
    if(id==='promise')this.promises=0
    if(id==='snack')this.flags.delete('eating')
@@ -138,7 +141,7 @@ export class Adventure extends Ride {
      return
    }
    if(id==='dog'){
-     if(key==='ask'){a.step=1;this.say('B05');this.lineQueue=['P01'];this.wait(1.8);return}
+     if(key==='ask'){a.step=1;this.say('B05');this.lineQueue=['P01'];this.addTime(1.8);return}
      if(key==='pet'&&a.step){this.say('X12');this.reward(id,12);this.finds.push('dog');this.addTime(14)}
      else {this.say('X13');this.mood(-10);this.sound('bark')}
      this.clear();return
@@ -189,7 +192,7 @@ export class Adventure extends Ride {
      else this.mood(-2)
      this.clear();return
    }
-   if(id==='help'){this.thanks=true;this.say('B06');this.wait(10);this.civil(8);this.clear();return}
+   if(id==='help'){this.thanks=true;this.say('B06');this.addTime(10);this.civil(8);this.clear();return}
    if(id==='fork'){
      if(key==='short'){
        this.shortcut=true
@@ -201,7 +204,7 @@ export class Adventure extends Ride {
    if(id==='shoe'){this.addTime(10);this.barefoot=false;this.clear();return}
    if(id==='signal'){this.ask('sing',true);return}
    if(id==='photo'){
-     if(key==='wait'){this.photos.push('photo');this.wait(6);this.civil(4)}
+     if(key==='wait'){this.photos.push('photo');this.addTime(6);this.civil(4)}
      else this.seam()
      this.clear();return
    }
@@ -214,13 +217,12 @@ export class Adventure extends Ride {
      }
      return
    }
-   if(id==='comfort'||id==='repair'){
+   if(id==='comfort'){
      if(key===String(a.step%3)){
        a.step++;this.sound('pluck')
-       if(id==='comfort')this.say(a.step%2?'B08':'B09')
-       if(a.step>=(id==='comfort'?3:6)){
-         this.spend(id==='comfort'?15:8);this.hold=0
-         if(id==='comfort')this.mood(30-this.happy)
+       this.say(a.step%2?'B08':'B09')
+       if(a.step>=3){
+         this.mood(Math.max(0,30-this.happy))
          this.clear()
        }
      }
@@ -243,8 +245,7 @@ export class Adventure extends Ride {
    if(id==='sing'){
      this.signal='green';this.say(a.score>=4?'X26':'X27')
      if(a.score>=4)this.reward('sing',15)
-   }else if(id==='repair'){this.hold=0}
-   else if(id==='comfort'){this.mood(30-this.happy)}
+   }else if(id==='comfort'){this.mood(Math.max(0,30-this.happy))}
    else if(id==='bell'&&a.step)this.reward(id,3)
    else if(id==='steer'&&a.step){
      if(a.score<1.5)this.reward(id,20);else this.mood(-8)
@@ -260,6 +261,8 @@ export class Adventure extends Ride {
  }
  override events(dt:number,old:number){
    if(this.ending)return
+   if(this.flightStart===null&&this.m>=632)this.flightStart=this.time-this.flight
+   if(this.flight>=3.75&&this.flight<6.75&&this.once('planeCall'))this.ask('plane')
    if(this.lineQueue.length&&this.time>=this.lineUntil)this.say(this.lineQueue.shift()!)
    if(this.m>1500&&this.m<2500&&this.speed<1){
      this.sunTime+=dt
@@ -268,7 +271,7 @@ export class Adventure extends Ride {
    }else {this.sunTime=0;if(this.m<1500||this.m>=2500)this.hot=false}
    if(this.oneHand<this.time)this.flags.delete('eating')
    if(this.barefoot&&!this.request&&!this.sleeping&&this.once('collectShoe'))this.ask('shoe')
-   if(!this.happy&&this.task!=='comfort'&&this.hold<=0){this.sleeping=false;this.ask('comfort',true)}
+   if(!this.happy&&!this.request&&this.hold<=0){this.sleeping=false;this.ask('comfort',true)}
    if(this.request){
      const a=this.request
      a.left-=dt
@@ -279,8 +282,10 @@ export class Adventure extends Ride {
      }
      if(a.id==='steer'&&a.step&&(Math.abs(this.x)>.85||this.speed<3))a.score+=dt
      if(a.id==='signal'){
-       if(this.brake&&this.speed<2)this.resolve('stop')
-       else if(this.m>=3925)this.expire()
+       // Only crossing the line can incur a fine. Coasting up to it is legal.
+       if(this.m>=3925)this.expire()
+       else if(this.speed<.5||this.brake&&this.speed<2)this.resolve('stop')
+       else a.left=Math.max(dt,a.left)
      }
      if(a.id==='play'&&this.brake&&this.speed<1&&this.time>=this.promises)this.resolve('stop')
      if(a.id==='pee'&&a.choice&&this.m>=this.rest&&this.brake&&this.speed<1)this.resolve('stop')

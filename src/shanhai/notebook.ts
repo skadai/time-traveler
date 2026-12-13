@@ -68,9 +68,9 @@ export function prompt(r:Adventure){
  }else if(id==='sing'){
    const i=Math.min(5,Math.floor(r.session/3))
    html='<small>'+t('Sing in the gold zone','跟着拍子，在金色区间接唱')+' · '+a.score+'/4</small><h2>'+lyrics[i]+'</h2><div class="beat"><b>♫</b></div>'+choose('sing',t('Sing','接唱'),'primary')
- }else if(id==='comfort'||id==='repair'){
-   const opts=id==='repair'?[t('Lift','托起'),t('Hook','挂上'),t('Turn','转动')]:[t('Hug','抱抱'),t('Joke','讲笑话'),t('Silly face','做鬼脸')]
-   html='<h2>'+t('Follow the golden pulse','跟着金色节拍点按')+'</h2>'+opts.map((x,i)=>choose(String(i),x,i===a.step%3?'lit':'')).join('')
+ }else if(id==='comfort'){
+   const opts=[t('Hug','抱抱'),t('Joke','讲笑话'),t('Silly face','做鬼脸')]
+   html=opts.map((x,i)=>choose(String(i),x,i===a.step%3?'lit':'')).join('')
  }else if(id==='signal'){
    html=t('Pull down to stop · ↓ / S','红灯 · 下拉刹停 ↓ / S')+choose('stop',t('Stop & sing','停车接唱'),'primary')
  }else if(id==='pee'){

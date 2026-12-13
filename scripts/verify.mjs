@@ -19,7 +19,7 @@ for(const page of ['index.html',...chapters.map(x=>x.id+'/index.html')]){
 const js=readdirSync('dist/assets').filter(x=>x.endsWith('.js')).map(x=>read('assets/'+x)).join('')
 const sounds=readdirSync('dist/assets').filter(file=>file.endsWith('.mp3')&&js.includes(file)).map(file=>readFileSync('dist/assets/'+file))
 assert(!js.includes('data:audio/mpeg;base64,'))
-for(const dir of ['src/audio/lines/en','src/pardon/ru']){
+for(const dir of ['src/audio/lines/en','src/pardon/ru','src/shanhai/field']){
  for(const name of readdirSync(dir).filter(x=>x.endsWith('.mp3')))assert(sounds.some(bytes=>bytes.equals(readFileSync(dir+'/'+name))),name)
 }
 for(const name of readdirSync('src/audio/lines/zh').filter(x=>x.endsWith('.mp3'))){
