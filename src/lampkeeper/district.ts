@@ -97,11 +97,26 @@ export function district(w:World,b:Paint){
    dome(x,d,13.5,size)
  }
  // Moat, choked banks, and encampment with lanes of firelight.
- b.box(-29,-1.24,70,16,.16,600,0x40677d)
+ b.box(-31,-.52,70,14.2,.19,600,0x356077,0,0,true)
+ for(const x of [-24.7,-37.35])b.box(x,-.417,70,1.4,.015,600,0x28445c,0,0,true)
+ const flicker=seedling(317)
+ for(let i=0;i<750;i++){
+   const x=-25.4-11.8*flicker(),d=-20+flicker()*232
+   b.box(x,-.38,d,.09+.17*flicker(),.012,.32+flicker()*1.92,i%4?0x477c93:0x5d8fa9,0,0,true)
+ }
+ for(let k=-3;k<20;k++){
+   const d=k*11+1.7
+   for(let i=0;i<13;i++){
+     const x=-37.8+i*.506
+     b.box(x,-.34,d+flicker()*.74,.11+.15*flicker(),.01,.18+flicker()*.87,i<4?0xffbd67:i<9?0xcb8f66:0x8fa6a1,.08,0,true)
+   }
+   b.col(-38.8,1.57,d,.093,3.19,ink);b.lamp(-38.8,3.18,d)
+   b.ball(-38.8,3.34,d,.235,.394,0xffc277,true)
+ }
  b.box(-158,-2,70,240,4,630,0x665450)
  for(let i=0;i<430;i++){
   const x=-25-random()*12,d=-32+random()*244
-  b.box(x,-1.147,d,random()*1.9+.3,.013,.075,i%9?0x70a0ae:brass)
+  b.box(x,-.386,d,.092,.016,random()*1.9+.3,i%9?0x6694ae:0x99c2ce,0,0,true)
   if(i%4===0)b.shape(foliage,-22-random(),1.65,d,1.72,random()*2.03,1.24,0x515247)
   if(i%2===0)b.shape(foliage,-5-random()*10,2.1,d,.91,.33+random()*.74,.83,0x927559)
  }
@@ -113,9 +128,9 @@ export function district(w:World,b:Paint){
  }
  for(let k=-5;k<28;k++){
    const d=k*8.6
-   for(const s of [-1,1]){
-    b.box(-18.69,7.89,d+s*2.5,1.4,.78,1.4,0x966044)
-    b.box(-18.69,8.15,d+s*2.5,1.46,.084,1.46,0xe9b671)
+   if(k%3===1){
+     b.col(-18.43,8.04,d,.42,.86,ink)
+     b.shape(spire,-18.43,8.8,d,.32,1,.36,0xffbf61,0,0,0,true)
    }
    if(!(k%3)){
     b.col(-17.6,9.1,d,.065,3.15,ink)
@@ -125,12 +140,22 @@ export function district(w:World,b:Paint){
  }
  for(let i=0;i<38;i++){
    const x=-99-random()*80,d=-156+i*12
-   b.shape(bell,x,-2,d,54,11+random()*13,30,pick([0x675669,0x645367,0x565069]))
+   b.shape(bell,x-48,-4,d,61,12+random()*18,52,pick([0x675669,0x645367,0x565069]))
  }
  for(let j=0;j<10;j++)for(let i=-11;i<=27;i++){
    const d=10.2*i+random()*3.7,x=-47-j*10+random()*2.5
    if(i%5===0||j===4)continue
    const r=2.47+random()*1.6,c=pick([0xc9a584,0xe7c499,0x9c4138,0xc2704f,0xc9b79b,0x97403b])
+   if(j<4&&i>-4&&i<23){
+     b.shape(round,x+.31,.019,d,r*1.19,.032,r*1.18,0x473c43)
+     for(let a=0;a<6;a++){
+       const u=Math.sin(a*tau/6),v=Math.cos(a*tau/6)
+       b.rod(x+r*u,2,d+r*v,x+r*1.31*u,.05,d+r*1.31*v,.041,0x5c473c)
+       b.rod(x,2.04+r*.91,d,x+r*1.035*u,2.06,d+r*1.035*v,.04,0xecd0a1)
+     }
+     b.shape(round,x,.29,d,r*1.009,.21,r*1.009,0x853e34)
+     for(const a of [-1,1])b.box(x+r*.987,1.09,d+a*.61,.14,2.04,.22,0xe1b075)
+   }
    b.shape(round,x,1.06,d,r,2.12,r,c)
    b.shape(spire,x,2.04+r*.46,d,r*1.06,r*.94,r*1.06,c)
    b.shape(round,x,1.97,d,r*1.025,.22,r*1.025,0x8f3d3c)
@@ -142,6 +167,8 @@ export function district(w:World,b:Paint){
    b.box(x+r*.99,1.1,d-.36,.13,.88,.28,0xffac4a,0,0,true)
    if(j<5&&random()<.38){
      b.shape(spire,x+3,.55,d+4.5,.44,1.32,.44,0xffbb55,0,0,0,true)
+     b.shape(spire,x+3.48,.47,d+4.69,.26,.89,.28,0xff8c33,0,0,0,true)
+     b.shape(round,x+3,.014,d+4.5,2.46,.02,2.46,0xaa5c40)
      b.shape(round,x+3,.031,d+4.5,1.35,.05,1.35,0xe47c36)
    }
  }
