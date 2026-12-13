@@ -1,3 +1,7 @@
+// Vespers A crossfades 71–72.5 s into 1–2.5 s. Both markers are inside
+// the matching audio, away from MP3 padding and the one-shot preview fades.
+const loopStart=3,loopEnd=73
+
 // One looping track per visit. An old decode may resolve after a retry or a change of scene.
 export class Chapel {
   private revision=0
@@ -16,9 +20,14 @@ export class Chapel {
       const buffer=await this.load()
       if(version!==this.revision)return
       const src=this.ctx.createBufferSource(),gain=this.ctx.createGain()
-      this.position%=buffer.duration
       src.buffer=buffer
       src.loop=true
+      if(buffer.duration>=loopEnd){
+        src.loopStart=loopStart
+        src.loopEnd=loopEnd
+        // Play the intro only once per visit, even across long pauses.
+        if(this.position>=loopEnd)this.position=loopStart+(this.position-loopEnd)%(loopEnd-loopStart)
+      }else this.position%=buffer.duration
       src.connect(gain)
       gain.connect(this.destination)
       this.started=this.ctx.currentTime
