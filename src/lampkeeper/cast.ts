@@ -91,11 +91,12 @@ export class Actor extends T.Group {
    const lift=Math.sin(jump*Math.PI)
    const lean=c*.49+.13*fast+.08*b+.12*lift
    const v=this.torso
+   // Rx(lean) Ry(π) reverses the local X axis. Counter-rotate in local space.
    v.rotation.set(lean,Math.PI,0)
    const reach=span*.5*wave
    const height=Math.sqrt(.701**2-reach**2)-.146*c-.003*(1+Math.sin(p))
    v.position.set(0,height+.083-.785*Math.cos(lean),.785*Math.sin(lean))
-   this.head.rotation.set(-lean*.74+.043*Math.sin(p*.67)+.12*b,look+.12*Math.sin(.71*p)-.09*wave,.033*Math.cos(.53*p))
+   this.head.rotation.set(lean*.74+.043*Math.sin(p*.67)+.12*b,look+.12*Math.sin(.71*p)-.09*wave,.033*Math.cos(.53*p))
    this.hem.rotation.set(.026+.14*fast+.064*Math.sin(2*this.phase)*step+.03*Math.sin(p*1.57)+.32*c,.105*Math.sin(p)*(.38+fast),.056*wave)
    for(const {arm,elbow,hip,knee,ankle,side:s} of this.limbs){
      const holding=this.persona===0&&s===-1, bucket=!this.persona&&s===1&&carry
@@ -104,15 +105,15 @@ export class Actor extends T.Group {
      const forward=s*reach+lift*s*.16
      const bend=Math.acos(T.MathUtils.clamp((down*down+forward*forward-.373**2-.33**2)/(2*.373*.33),-1,1))
      const thigh=-Math.atan2(forward,down)-Math.atan2(.33*Math.sin(bend),.373+.33*Math.cos(bend))
-     hip.rotation.x=thigh-lean
+     hip.rotation.x=thigh+lean
      knee.rotation.x=bend
      ankle.rotation.x=-thigh-bend+.21*arc+.33*lift
      arm.rotation.z=s*(holding?.47:bucket?.46:.175+.035*Math.cos(p)+.27*lift)
-     arm.rotation.x=-lean+(holding?-.45-.57*b+.12*wave-.42*c:bucket?-.12: .46*swing-.06-.56*b)
+     arm.rotation.x=lean+(holding?-.45-.57*b+.12*wave-.42*c:bucket?-.12: .46*swing-.06-.56*b)
      elbow.rotation.x=holding?-1.36-.36*b+.54*c:bucket?-.16:-.23-.45*fast-.57*b-.025*Math.cos(p)
      if(holding){
        this.grip.quaternion.copy(arm.quaternion).multiply(elbow.quaternion).invert()
-       this.grip.rotateX(-lean+.105*Math.sin(p)+.22*wave)
+       this.grip.rotateX(lean+.105*Math.sin(p)+.22*wave)
      }
    }
    this.shade.visible=!jump

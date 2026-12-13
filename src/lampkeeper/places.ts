@@ -678,9 +678,10 @@ export class City{
    this.stragglers.forEach((node,i)=>{
     const progress=clamp(r.wait/2.35-i,0,1)
     node.visible=n===4&&!r.decided&&progress>0
-    node.position.set(-3.1+progress*(3.89+i*.49),0,-61+progress*(1.83-i*1.42))
-    node.rotation.y=-1.88+.29*i
-    node.pose(t+i,dt,progress<1?1.88:0,false,progress===1?.45:0)
+    const dx=3.89+i*.49,dz=1.83-i*1.42
+    node.position.set(-3.1+progress*dx,0,-61+progress*dz)
+    node.rotation.y=Math.atan2(-dx,-dz)
+    node.pose(t+i,dt,progress>0&&progress<1?Math.hypot(dx,dz)/2.35:0,false,progress===1?.45:0)
    })
    this.rings.forEach((o,i)=>{o.visible=i<r.rings||(i===r.rings&&r.activity==='chant'&&r.good>0);o.children.forEach(c=>{if(c instanceof T.PointLight)c.intensity=i<r.rings?22+r.hymn*2.4:10+r.good*8})})
    this.door.rotation.y=T.MathUtils.damp(this.door.rotation.y,r.bolted?0:-.47,6,dt)
@@ -725,8 +726,9 @@ export class City{
      const d=end?173.42+travel+(i>=2?(i===4?.1:1.31):0):Math.min(r.d-2.37-Math.floor(i/2)*1.61,168)
      node.position.set((i%2?1:-1)*(end?[1.04,.82,2.22,2.05,3.23][i]:1.85+i*.095),0,-d)
      node.rotation.y=end?(i%2?.85:-.79):0
-     const moving=!end&&r.speed>.24
-     node.pose(t+i,dt,moving?r.speed:0,false,end?.41+.36*Math.sin(t*2.5+i):0,0,end?Math.sin(t+i)*.46:0)
+     const moving=!end&&d<168&&Math.abs(r.vz)>.002
+     if(moving&&r.vz<0)node.rotation.y=pi
+     node.pose(t+i,dt,moving?Math.abs(r.vz):0,false,end?.41+.36*Math.sin(t*2.5+i):0,0,end?Math.sin(t+i)*.46:0)
    })
    this.cat.visible=n===1&&!r.family||!!r.outcome&&(r.family||r.kitten)&&r.outcome!=='late'
    if(this.cat.visible){
