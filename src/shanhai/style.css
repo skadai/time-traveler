@@ -194,3 +194,51 @@ body:has(#ui.ride .tools) #resume-audio:not([hidden]):after{content:"♪ ↻";fo
 @media(min-width:761px) and (min-height:651px){#park{right:calc(var(--right) + 118px);bottom:calc(var(--bottom) + 172px)}}
 @media(max-height:650px) and (orientation:landscape){#park{top:calc(var(--top) + 60px);bottom:auto;min-height:44px;font-size:13px;padding:5px 9px 7px}}
 @media(max-height:680px) and (orientation:portrait){#park{bottom:calc(var(--bottom) + 214px);min-height:45px;padding:5px 8px;font-size:13px}}
+
+/* Family album. The header and page controls stay put on short screens. */
+.afterword-link{gap:7px}
+.afterword-link::before{content:"";width:13px;height:10px;border:1.5px solid;border-radius:2px;transform:rotate(-9deg);box-shadow:2px 2px 0 -1px var(--glass),3px 3px 0 -1px currentColor}
+.afterword{width:min(865px,93vw);max-width:none;padding:0;max-height:92vh;max-height:92svh;border:0;border-radius:8px;color:#183943;background:var(--paper);box-shadow:0 14px 64px #00192573;overflow:hidden;touch-action:pan-y}
+.afterword[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.afterword::backdrop{background:#0a2536c9;backdrop-filter:blur(7px)}
+.afterword header,.afterword footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px clamp(14px,3vw,32px)}
+.afterword header{color:var(--paper);background:#1f545a}
+.afterword header b{font:600 18px Georgia,'Songti SC',serif;letter-spacing:.06em}
+.afterword header span{font:11px/1.3 Georgia,serif;letter-spacing:.16em;color:#ffdb90;margin-right:auto}
+.afterword header button{background:none;box-shadow:none;font:26px Georgia;border-color:#ffefd573}
+.afterword .spread{display:grid;grid-template-columns:1.06fr 1fr;gap:clamp(24px,4vw,42px);padding:clamp(21px,4vw,40px);overflow:auto;align-items:center;touch-action:pan-y;overscroll-behavior:contain}
+.afterword .print{position:relative;transform:rotate(-2deg);background:#fffefa;padding:9px;box-shadow:0 3px 9px #68452840;text-align:center}
+.afterword .print::before{content:"";background:#deb666aa;width:28%;height:19px;position:absolute;top:-9px;left:35%;transform:rotate(5deg)}
+.afterword img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:center 63%;background:#eadfbd}
+.afterword .print small{display:block;margin-top:8px;color:#695543;font:italic 14px Georgia,'Songti SC',serif}
+.afterword h2{font-size:clamp(21px,2.6vw,28px);line-height:1.25;letter-spacing:.02em;margin:0 0 12px;text-wrap:balance}
+.afterword p{font-size:clamp(15px,1.6vw,17px);line-height:1.75;white-space:pre-line;margin:0;text-wrap:pretty}
+.afterword footer{color:#38655c;border-top:1px dashed #98724375;font:italic 16px Georgia,serif;letter-spacing:.11em}
+.afterword footer button{font:600 14px system-ui;min-width:96px}
+.afterword .prev{color:#244955;border-color:#89765899;background:none;box-shadow:none}
+.afterword .prev:disabled{opacity:.36;cursor:default}
+@media(max-width:660px) and (orientation:portrait){
+ .afterword{max-width:450px}
+ .afterword .spread{grid-template-columns:1fr;gap:21px;padding:24px}
+ .afterword .print{width:min(100%,38svh);margin:auto}
+ .afterword header span{font-size:10px;letter-spacing:.05em}
+ .afterword header b{font-size:16px;letter-spacing:0}
+ .afterword h2{margin-bottom:7px}
+ .afterword p{line-height:1.62}
+}
+@media(max-width:375px){.afterword header span{display:none}.afterword .spread{padding:18px}.afterword footer button{min-width:80px;padding:0 9px}}
+@media(max-height:510px) and (orientation:landscape){
+ .afterword header,.afterword footer{padding:4px 16px}
+ .afterword .spread{padding:16px 24px;gap:22px;grid-template-columns:.85fr 1fr}
+ .afterword .print{width:min(100%,calc((92svh - 176px)*1.27));margin:auto;padding:5px}
+ .afterword .print small{font-size:12px;margin-top:4px}
+ .afterword h2{font-size:19px;margin-bottom:5px}
+ .afterword p{font-size:14px;line-height:1.5}
+}
+@media(max-height:660px) and (orientation:portrait){
+ .afterword{height:92svh}
+ .afterword header,.afterword footer{padding-block:5px}
+ .afterword .spread{padding:16px 18px;gap:14px;align-content:safe center}
+ .afterword .print{width:min(100%,33svh);padding:6px}
+ .afterword p{font-size:14px;line-height:1.5}
+}

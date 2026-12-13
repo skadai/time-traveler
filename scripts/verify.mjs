@@ -128,3 +128,14 @@ for (const { id } of chapters) {
   }
 }
 console.log('Verified independent chapter rescue entries and inlined startup meshes.')
+
+// Publish only the three stripped WebP stills from the family album.
+const album='src/shanhai/album'
+assert.deepEqual(readdirSync(album).sort(),['bridge.webp','dusk.webp','window.webp'])
+for(const file of readdirSync(album)){
+ const bytes=readFileSync(album+'/'+file)
+ assert.equal(bytes.toString('ascii',8,16),'WEBPVP8 ')
+ assert.equal(bytes.readUInt32LE(16)+20+(bytes.readUInt32LE(16)%2),bytes.length,'unexpected metadata in '+file)
+ assert(readdirSync('dist/assets').some(name=>name.endsWith('.webp')&&js.includes(name)&&readFileSync('dist/assets/'+name).equals(bytes)))
+}
+console.log('Chapter V afterword: three WebP images with no metadata chunks.')

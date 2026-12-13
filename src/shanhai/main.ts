@@ -1,3 +1,4 @@
+import {showAfterword,storyButton} from './afterword'
 import {directionCodes,rideInput,stickAxes} from './controls'
 import {Soundtrack,samples} from './music'
 import {titles} from './park'
@@ -63,7 +64,7 @@ function drawUI(){
  }
  if(mode==='intro'){
    const test=q.has('audition')?'<section class="audition"><div id="sample">'+(score.status.takes?t('Father and daughter','爸爸和敦敦 · 试音'):t('Subtitles only · no clips installed','仅有字幕，尚未载入试音'))+'</div>'+samples.map(id=>btn('take:'+id,id)).join('')+'</section>':''
-   ui.innerHTML=top()+test+'<section class="intro"><div class="eyebrow">'+t('FINALE · SHENZHEN','终章 · 深圳')+'　2026</div><h1>'+t('By the Bay','山海连城')+'</h1><p>'+t('Six kilometres. One little passenger. Reach the wheel before the lights come on at 18:45.','带敦敦骑过六公里，赶在 18:45 摩天轮亮灯之前。')+'</p>'+btn('go',t('Ride together →','一起出发 →'),'primary')+btn('auto',gearText())+'</section>';return
+   ui.innerHTML=top()+test+'<section class="intro"><div class="eyebrow">'+t('FINALE · SHENZHEN','终章 · 深圳')+'　2026</div><h1>'+t('By the Bay','山海连城')+'</h1><p>'+t('Six kilometres. One little passenger. Reach the wheel before the lights come on at 18:45.','带敦敦骑过六公里，赶在 18:45 摩天轮亮灯之前。')+'</p>'+btn('go',t('Ride together →','一起出发 →'),'primary')+btn('auto',gearText())+storyButton()+'</section>';return
  }
  if(mode==='end'){ui.innerHTML='<div class="tools">'+btn('lang',language==='zh'?'EN':'中文')+btn('audio',mute?'♪ ×':'♪')+'</div><section id="final" class="intro"></section>';finishView();return}
  if(mode==='diary'){ui.innerHTML=diary(r,album);return}
@@ -230,6 +231,7 @@ function resetKeys(){
  syncInput()
 }
 addEventListener('keydown',e=>{
+ if(panel==='afterword')return
  if(e.altKey||e.ctrlKey||e.metaKey)return
  const move=directionCodes.includes(e.code)
  if(!move&&!(e.code in bindings))return
@@ -260,12 +262,20 @@ function enlarge(el:Element|null){
  const f=el?.closest('figure')
  if(f)f.classList.toggle('enlarged')
 }
-document.addEventListener('click',e=>enlarge(e.target as Element))
+document.addEventListener('click',e=>{
+ const el=e.target as Element
+ if(!panel&&el.closest('.afterword-link')){
+   resetKeys();panel='afterword';damp()
+   showAfterword(()=>{panel='';damp()})
+   return
+ }
+ enlarge(el)
+})
 document.addEventListener('keydown',e=>{if(e.key==='Enter')enlarge(document.activeElement)})
 document.addEventListener('pointerdown',e=>{
  // A cancelled drag can leave the container as the next target after app switching.
  const el=e.target===ui?document.elementFromPoint(e.clientX,e.clientY):e.target as Element
- if(!el)return
+ if(!el||panel==='afterword'||el.closest('.afterword-link'))return
  const a=el.closest<HTMLElement>('[data-act]')?.dataset.act
  if(el.closest('button:disabled'))return
  if(a==='tyre'){
@@ -350,13 +360,14 @@ function finishView(){
  }
  const detail=(score.speaking||said)?subtitles(score.speaking||said):e===3?t('It’s all right, we saw it.','没关系，我们看到了呀。'):t('She slept through the lights.','她一上轿厢就睡着了。')
  const html='<div class="eyebrow">'+(at>=15?'18:45':r.clock)+' · '+(e===3&&r.time<r.costUntil?penalties[r.cost][language==='zh'?0:1]+' −'+costs[r.cost]+t(' s',' 秒'):e===3?t('By the bridge','桥下'):t('Bay Glory','湾区之光'))+'</div><h2>'+title+'</h2><p>'+detail+'</p>'+
- (e===1&&at>=28&&at<43?btn('reply',t('Show her home','指给她看家里的灯')):'')+btn('diary',t('Open diary','翻开骑行日记'),'primary')
+ (e===1&&at>=28&&at<43?btn('reply',t('Show her home','指给她看家里的灯')):'')+btn('diary',t('Open diary','翻开骑行日记'),'primary')+storyButton()
  if($('final').innerHTML!==html)$('final').innerHTML=html
 }
 
 let samplesTaken=0,frameTime=0
 function loop(now:number){
  const dt=clamp((now-previous)/1000,0,.25);previous=now
+ if(panel==='afterword'){requestAnimationFrame(loop);return}
  if(!paused&&!document.hidden&&mode==='ride'&&dt>0){
    frameTime+=dt
    if(++samplesTaken===90){
