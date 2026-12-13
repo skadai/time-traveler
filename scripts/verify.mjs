@@ -102,7 +102,7 @@ for (const { id } of chapters) {
     const lines=JSON.parse(readFileSync('src/lampkeeper/voices.json','utf8'))
     assert(offline.includes('data-standalone')&&!offline.includes('href="/'))
     assert.equal(Object.keys(lines).length,33)
-    for(const path of ['irene','walls','soldier','worker'].map(n=>n+'.glb.gz')
+    for(const path of ['cast','walls'].map(n=>n+'.glb.gz')
         .concat(['sky.webp','camp.webp','city.webp','stone.jpg','archive/0.webp','archive/1.webp','archive/2.webp'])
         .concat(Object.keys(lines).map(id=>'voices/'+id+'.mp3'))){
       const bytes=readFileSync('dist/lampkeeper/'+path)

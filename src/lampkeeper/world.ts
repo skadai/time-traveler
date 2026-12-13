@@ -2,18 +2,16 @@ import { asset } from './media'
 import { modelBytes } from '../core/model'
 import layout from './layout.json'
 import bands from './bands.json'
-// World for the Lamp Keeper: Blender walls + Irene (glb), painted sky/camp/city layers, night toon lighting,
-// lamps, braziers, campfires, the bombard's flash and the impact at the breach.
+import { Actor } from './cast'
 import {
-  AdditiveBlending, AnimationAction, AnimationClip, AnimationMixer, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry,
-  Color, ConeGeometry, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh,
-  LoopOnce, Material, Matrix4, Mesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, Object3D, PlaneGeometry, PointLight, Points,
-  PointsMaterial, Quaternion, RedFormat, RepeatWrapping, Scene, SkinnedMesh, SRGBColorSpace, Texture, TextureLoader, UnsignedByteType, Vector3,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry,
+  Color, ConeGeometry, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight,
+  Mesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, Object3D, PlaneGeometry, PointLight, Points,
+  PointsMaterial, Quaternion, RedFormat, RepeatWrapping, Scene, SRGBColorSpace, Texture, TextureLoader, UnsignedByteType, Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js'
+import { people } from './run'
 
-export type NpcBark = 'sold1' | 'sold2' | 'sold3'
 export interface Layout {
   length: number; walkZ: number; walkX: number[]
   sconces: { id: number; x: number; y: number; z: number }[]
@@ -70,10 +68,7 @@ export interface Lamp { id: number; pos: Vector3; lit: boolean; flame: Mesh; hal
 export class World {
   scene = new Scene()
   layout!: Layout
-  irene!: Group
-  mixer!: AnimationMixer
-  actions: Record<string, AnimationAction> = {}
-  ireneFlame?: Object3D
+  irene!: Actor
   lamps: Lamp[] = []
   jars: { pos: Vector3 }[] = []
   fires: Light[] = []
@@ -99,9 +94,9 @@ export class World {
     const tl = new TextureLoader(), gl = new GLTFLoader()
     const read = async (name:string) => gl.parseAsync(await modelBytes(asset(name+'.glb.gz')), '')
     const image = (file:string)=>tl.loadAsync(asset(file))
-    const [walls, irene, sky, camp, city, stone, soldier, worker] = await Promise.all([
-      read('walls'), read('irene'), image('sky.webp'), image('camp.webp'), image('city.webp'),
-      image('stone.jpg'), read('soldier'), read('worker')
+    const [walls, sky, camp, city, stone] = await Promise.all([
+      read('walls'), image('sky.webp'), image('camp.webp'), image('city.webp'),
+      image('stone.jpg'), Actor.load()
     ])
     this.layout = layout
     this.stone = stone
@@ -210,92 +205,25 @@ export class World {
       const L: Light = { pos: p.clone().add(new Vector3(0, .6, 0)), color: new Color(0xff8c3c), intensity: 2.2, range: 12, flicker: 2.5, on: true }
       this.lights.push(L); this.fires.push(L)
     }
-    // camp: 3D tents + campfires between the moat and the painted band, for depth/parallax
-    const tentGeo = new ConeGeometry(1, 1, 8); const tentMat = toon({ color: 0xffffff })
-    const tents = new InstancedMesh(tentGeo, tentMat, 520); const M = new Matrix4(), q = new Quaternion(), sc = new Vector3()
-    const tcols = [0xc9b99a, 0xb4553f, 0x8f9aa6, 0xd8cfb8, 0x9a6a4a, 0xe0d6c4]
-    let n = 0
-    for (let i = 0; i < 520; i++) {
-      const x = -40 - Math.random() * 153, z = 115 - Math.random() * 410
-      const r = 1.8 + Math.random() * 2.2; sc.set(r, r * (1 + Math.random() * .6), r)
-      M.compose(new Vector3(x, sc.y / 2 - .2, z), q, sc); tents.setMatrixAt(n, M); tents.setColorAt(n, new Color(tcols[i % tcols.length])); n++
-    }
-    tents.count = n; this.wall.add(tents)
-    const fpos: number[] = []
-    for (let i = 0; i < 440; i++) fpos.push(-36 - Math.random() * 165, 1.3, 125 - Math.random() * 433)
-    const fg = new BufferGeometry(); fg.setAttribute('position', new BufferAttribute(new Float32Array(fpos), 3))
-    const campfires = new Points(fg, new PointsMaterial({ map: GLOW, color: 0xffa050, size: 4, sizeAttenuation: true, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false }))
-    campfires.userData.noOutline = true; this.wall.add(campfires); this.campfires = campfires
     // the bombard's muzzle flash (far in the camp)
     this.flash = glow(60, 0xffd08a, 0); this.flash.position.copy(this.gunPos); this.wall.add(this.flash); this.billboards.push(this.flash)
     // embers rising from braziers, dust burst for impacts
     this.embers = this.particles(120, 0xffa24a, .18); this.emberVel = new Float32Array(120 * 3); this.wall.add(this.embers)
     this.dust = this.particles(260, 0xd8c8b0, 1.6, false); this.dustVel = new Float32Array(260 * 3); this.dust.visible = false; this.wall.add(this.dust)
 
-    // ---------------- Irene
-    this.irene = irene.scene as unknown as Group
-    const flameMat = new MeshBasicMaterial({ color: 0xffd27a, fog: false })
-    this.irene.traverse(o => {
-      const m = o as Mesh
-      if (!m.isMesh) return
-      if ((m.material as Material).name === 'FlameMat') { m.material = flameMat; m.userData.noOutline = true; this.ireneFlame = m }
-      else m.material = toon({ vertexColors: true })
-      ;(m as SkinnedMesh).frustumCulled = false
-    })
+    this.irene=new Actor(0)
     s.add(this.irene)
-    this.ireneHand = this.irene.getObjectByName('hand_r') ?? undefined
-    this.mixer = new AnimationMixer(this.irene)
-    for (const c of irene.animations as AnimationClip[]) {
-      const name = c.name.replace(/_IreneRig$/, '').replace(/^IreneRig\|/, '')
-      const a = this.mixer.clipAction(c); this.actions[name] = a
-      if (name === 'pour') { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true }
-    }
-    this.ireneLight = { pos: new Vector3(), color: new Color(0xffb866), intensity: 1.6, range: 9, flicker: 1.5, on: true }
+    this.ireneLight = { pos: new Vector3(), color: new Color(0xffbc72), intensity: 1.6, range: 9, flicker: 1.5, on: true }
     this.lights.push(this.ireneLight)
-    this.ireneHalo = glow(1.1, 0xffc070, .8); s.add(this.ireneHalo); this.billboards.push(this.ireneHalo)
-
-    // ---------------- lit windows in the City (warm, unlit by the scene lights, fogged with distance)
-    const wins = (layout as any).windows as { x: number; y: number; z: number }[] | undefined
-    if (wins?.length) {
-      const wm = new InstancedMesh(new PlaneGeometry(.62, .82), new MeshBasicMaterial({ color: 0xffc57a }), wins.length)
-      const o = new Object3D()
-      wins.forEach((w, i) => { o.position.copy(B(w.x, w.y, w.z)); o.rotation.set(0, -Math.PI / 2, 0); o.updateMatrix(); wm.setMatrixAt(i, o.matrix) })
-      wm.userData.noOutline = true; this.wall.add(wm)
-      for (const w of wins.filter((_, i) => i % 2 === 0)) { const h = glow(2.2, 0xffb060, .55); h.position.copy(B(w.x - .3, w.y, w.z)); this.wall.add(h); this.billboards.push(h) }
+    this.ireneHalo = glow(.96, 0xffc070, .72); s.add(this.ireneHalo); this.billboards.push(this.ireneHalo)
+    for (const [i,[x,d]] of people[0].entries()){
+      const npc=new Actor([1,5,2,1,1,2][i],i+1)
+      npc.position.copy(B(x,d,12));npc.rotation.y=x>0?2.38:-2.42
+      this.wall.add(npc);this.npcs.push(npc)
     }
-
-    // ---------------- NPCs: defenders on the wall-walk, townsmen digging at the breach (Blender coords; facing in radians,
-    // 0 = north along the wall, PI/2 = west towards the camp)
-    const W = Math.PI / 2
-    const spots: { kind: 'soldier' | 'worker'; x: number; y: number; z: number; face: number; anim: string; bark?: NpcBark }[] = [
-      { kind: 'soldier', x: -1.55, y: 16.2, z: 12, face: W, anim: 'watch', bark: 'sold1' },
-      { kind: 'soldier', x: -1.55, y: 50.6, z: 12, face: W + .3, anim: 'watch' },
-      { kind: 'soldier', x: 1.3, y: 62.5, z: 12, face: W + .9, anim: 'idle', bark: 'sold2' },
-      { kind: 'soldier', x: -1.55, y: 101.5, z: 12, face: W - .2, anim: 'watch', bark: 'sold3' },
-      { kind: 'soldier', x: .6, y: 141, z: 12, face: Math.PI, anim: 'idle' },
-      { kind: 'worker', x: 1.24, y: 67, z: 12, face: W+.18, anim: 'dig' },
-      { kind: 'worker', x: -13.2, y: 61.5, z: 2, face: W + .4, anim: 'dig' },
-      { kind: 'worker', x: -12.4, y: 66.2, z: 2, face: W - .2, anim: 'dig' },
-      { kind: 'worker', x: -14, y: 69.6, z: 2, face: W + .9, anim: 'dig' },
-      { kind: 'soldier', x: -9.5, y: 64, z: 2, face: -W + .4, anim: 'idle' },
-    ]
-    const src = { soldier, worker } as const
-    spots.forEach((sp, i) => {
-      const g = src[sp.kind]; const o = skClone(g.scene) as Group
-      o.traverse(c => { const m = c as Mesh; if (m.isMesh) { m.material = toon({ vertexColors: true }); (m as SkinnedMesh).frustumCulled = false } })
-      o.position.copy(B(sp.x, sp.y, sp.z)); o.rotation.y = sp.face; this.wall.add(o)
-      const mixer = new AnimationMixer(o)
-      const clip = (g.animations as AnimationClip[]).find(c => c.name===sp.anim || c.name.startsWith(sp.anim + '_')) ?? g.animations[0]
-      const a = mixer.clipAction(clip); a.play(); a.time = (i * 1.37) % clip.duration
-      this.npcs.push({ obj: o, mixer, pos: o.position.clone(), bark: sp.bark, said: false })
-    })
-    // a work light at the breach so the diggers read at night
-    this.lights.push({ pos: B(-12.5, 65.5, 4.5), color: new Color(0xffa860), intensity: 2.2, range: 14, flicker: 1, on: true })
   }
-  npcs: { obj: Group; mixer: AnimationMixer; pos: Vector3; bark?: NpcBark; said: boolean }[] = []
-  campfires!: Points
+  npcs: Actor[]=[]
   ireneLight!: Light
-  ireneHand?: Object3D
   ireneHalo!: Mesh
 
   private particles(n: number, color: number, size: number, additive = true) {
@@ -322,20 +250,24 @@ export class World {
   }
 
   update(dt: number, t: number, cam: Vector3, camQuat: Quaternion) {
-    this.mixer.update(dt)
-    for (const n of this.npcs) if (n.pos.distanceTo(cam) < 90) n.mixer.update(dt)
+    for(const n of this.npcs){
+      n.visible=n.position.distanceTo(cam)<55
+      if(!n.visible)continue
+      const d=this.irene.position.z-n.position.z
+      const turn=Math.atan2(n.position.x-this.irene.position.x,-d)
+      n.rotation.y+=Math.atan2(Math.sin(turn-n.rotation.y),Math.cos(turn-n.rotation.y))*Math.min(1,dt*4)
+      n.pose(t+n.position.z,dt,0,false,Math.abs(d)<3?.8:.17,0,.14)
+    }
     for (const b of this.billboards) b.quaternion.copy(camQuat)
     // flicker + pick the nearest lights for the real PointLight pool
     for (const L of this.lights) (L as any).cur = L.on ? L.intensity * (1 + Math.sin(t * 13 * L.flicker + L.pos.x) * .06 + Math.sin(t * 7.3 + L.pos.z) * .05) : 0
-    const near = (this.wall.visible?this.lights:[this.ireneLight]).filter(L => L.on).sort((a, b) => a.pos.distanceToSquared(cam) - b.pos.distanceToSquared(cam)).slice(0, this.pool.length)
+    const near = (this.wall.visible?this.lights:[this.ireneLight]).filter(L => L.on).sort((a, b) => a.pos.distanceToSquared(this.irene.position) - b.pos.distanceToSquared(this.irene.position)).slice(0, this.pool.length)
     this.pool.forEach((p, i) => {
       const L = near[i]
       if (!L) { p.intensity = 0; return }
       p.position.copy(L.pos); p.color.copy(L.color); p.intensity = (L as any).cur * 2.2; p.distance = L.range
     })
     for (const l of this.lamps) if (l.lit) { const k = 1 + Math.sin(t * 17 + l.id) * .08; l.flame.scale.set(1, k, 1); (l.halo.material as MeshBasicMaterial).opacity = .85 * k }
-    // campfire shimmer
-    ;(this.campfires.material as PointsMaterial).size = 6 + Math.sin(t * 3) * .4
     // embers from braziers
     const ep = this.embers.geometry.attributes.position as BufferAttribute
     for (let i = 0; i < ep.count; i++) {

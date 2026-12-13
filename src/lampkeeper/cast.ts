@@ -1,0 +1,113 @@
+import * as T from 'three'
+import { loadPaintedMeshes } from '../core/painted-meshes'
+import { asset } from './media'
+
+type Sculpt = Awaited<ReturnType<typeof loadPaintedMeshes>>
+const coats = [0x25647a,0x346481,0xbe6840,0x5c7890,0x498b78,0x9e4844,0x84638c,0x48757e]
+const shawls = [0xd74434,0xaa3831,0x3b7684,0xe4af64,0xeea441,0x278480,0xd28555,0xa6573a]
+const pigment=new Map<number,T.Material>()
+const flame=new T.MeshBasicMaterial({color:0xffe48c})
+function shade(c:number) {
+  if(!pigment.has(c)){
+    const mat=new T.MeshLambertMaterial({vertexColors:true,color:c,side:T.DoubleSide,emissive:0x281f2a})
+    pigment.set(c,mat)
+  }
+  return pigment.get(c)!
+}
+function joint(parent:T.Object3D,x=0,y=0,z=0) {
+ const bone=new T.Group()
+ parent.add(bone);bone.position.set(x,y,z)
+ return bone
+}
+const lightPool=()=>{
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=64
+ const ctx=canvas.getContext('2d')!, grad=ctx.createRadialGradient(32,32,0,32,32,32)
+ grad.addColorStop(0,'#fff');grad.addColorStop(.45,'#ffffffbf');grad.addColorStop(1,'#ffffff00')
+ ctx.fillStyle=grad;ctx.fillRect(0,0,64,64)
+ return new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,color:0x25142a,opacity:.6,depthWrite:false})
+}
+const shadeMat=lightPool(),quad=new T.PlaneGeometry()
+export class Actor extends T.Group {
+ static sculpt:Sculpt
+ static async load(){Actor.sculpt=await loadPaintedMeshes(asset('cast.glb.gz'))}
+ torso=joint(this)
+ head=joint(this.torso,0,1.295,0)
+ hem=joint(this.torso,0,1.24,-.118)
+ limbs=[-1,1].map(side=>{
+  const arm=joint(this.torso,side*.206,1.193,0)
+  const elbow=joint(arm,0,-.272,0)
+  const hand=joint(elbow,0,-.32,.026)
+  const hip=joint(this.torso,side*.107,.785,0)
+  return {arm,elbow,hand,hip,knee:joint(hip,0,-.373,0),side}
+ })
+ grip=joint(this.limbs[0].hand)
+ wick=joint(this.grip,0,-.24,0)
+ shade=new T.Mesh(quad,shadeMat)
+ phase=0
+ bend=0
+ stride=0
+ reach=0
+ constructor(public persona:number,variant=persona){
+   super()
+   this.torso.rotation.y=Math.PI
+   const add=(name:string,bone:T.Group,c=0xffffff)=>{
+    const mesh=Actor.sculpt(name)
+    mesh.material=shade(c);bone.add(mesh)
+    return mesh
+   }
+   const coat=coats[variant%8]
+   this.head.scale.setScalar(persona===4?1.66:1.51)
+   this.head.position.y=1.311
+   add('Portrait'+persona,this.head)
+   add('Robe',this.torso,coat);add('Harness',this.torso)
+   add('Cowl',this.torso,shawls[variant%8]);add('Pin',this.torso)
+   if(persona===0||persona===1||persona===3)add('Cape',this.hem,persona===3?0xffcd9f:0xffffff)
+   for(const p of this.limbs){
+    add('Sleeve',p.arm,coat);add('Forearm',p.elbow,coat)
+    add('Hand',p.elbow);add('Thigh',p.hip);add('Boot',p.knee)
+   }
+   if(!persona){
+    add('Cage',this.grip)
+    const bulb=add('Wick',this.wick)
+    bulb.position.y=.24;bulb.material=flame;bulb.userData.noOutline=true
+   }
+   this.shade.rotation.x=-Math.PI/2;this.shade.scale.set(1.03,.68,1)
+   this.shade.position.y=.041;this.shade.userData.noOutline=true;this.add(this.shade)
+   this.phase=variant*1.319
+   this.scale.setScalar([.936,1.03,1.025,.966,.68,1.037][persona])
+ }
+ pose(t:number,dt:number,speed=0,duck=false,offer=0,jump=0,look=0,carry=false){
+   const k=1-Math.exp(-dt*15)
+   this.stride+=k*(Math.min(1,speed/.95)-this.stride)
+   this.bend+=k*(Number(duck)-this.bend)
+   this.reach+=k*(offer-this.reach)
+   const step=this.stride,c=this.bend,b=this.reach,fast=Math.min(1,speed/4.3),p=t*2.4+this.persona*3.1
+   this.phase+=dt*speed*Math.PI/(.82+fast*.34)
+   const wave=2/Math.PI*Math.asin(Math.sin(this.phase))*step
+   const lift=Math.sin(jump*Math.PI)
+   const lean=c*.49+.13*fast+.08*b+.12*lift
+   const v=this.torso
+   v.rotation.set(lean,Math.PI+.079*wave,.026*wave)
+   v.position.set(.023*wave,.009+.006*Math.sin(p)-.169*c+(.015*fast+.024)*wave*wave,-.815*Math.sin(lean))
+   this.head.rotation.set(-lean*.74+.043*Math.sin(p*.67)+.12*b,look+.12*Math.sin(.71*p)-.09*wave,.033*Math.cos(.53*p))
+   this.hem.rotation.set(.026+.14*fast+.064*Math.sin(2*this.phase)*step+.03*Math.sin(p*1.57)+.32*c,.105*Math.sin(p)*(.38+fast),.056*wave)
+   let support=0
+   for(const {arm,elbow,hip,knee,side:s} of this.limbs){
+     const holding=this.persona===0&&s===-1, bucket=!this.persona&&s===1&&carry
+     const swing=s*wave,ankle=Math.max(0,-s*Math.cos(this.phase))*step
+     hip.rotation.x=-lean-.71*c-swing*(.32+fast*.34)-ankle*.59-.33*lift*(1+s)
+     knee.rotation.x=.04+1.39*c+ankle*(.6+fast*.62)+.51*lift
+     arm.rotation.z=s*(holding?.47:bucket?.46:.175+.035*Math.cos(p)+.27*lift)
+     arm.rotation.x=-lean+(holding?-.45-.57*b+.12*wave-.42*c:bucket?-.12: .46*swing-.06-.56*b)
+     elbow.rotation.x=holding?-1.36-.36*b+.54*c:bucket?-.16:-.23-.45*fast-.57*b-.025*Math.cos(p)
+     const thigh=hip.rotation.x+lean,calf=thigh+knee.rotation.x
+     support=Math.max(support,.373*Math.cos(thigh)+.412*Math.cos(calf)+.038*Math.sin(calf))
+     if(holding){
+       this.grip.quaternion.copy(arm.quaternion).multiply(elbow.quaternion).invert()
+       this.grip.rotateX(-lean+.105*Math.sin(p)+.22*wave)
+     }
+   }
+   v.position.y=support-.785*Math.cos(lean)+.008
+   this.shade.visible=!jump
+ }
+}

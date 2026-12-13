@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { Actor } from './cast'
 import { World, glow, toon, GLOW } from './world'
 import { boats, wave, hazards, people, wells, stations, taps, oil, Run, clamp, tower } from './run'
 
@@ -293,8 +293,8 @@ export class City{
   smoke:T.Sprite[]=[]
   fire:T.Sprite[]=[]
   gust:T.Group[]=[]
-  people:{node:T.Group,mixer:T.AnimationMixer,role:number}[]=[]
-  friends:{node:T.Group,mix:T.AnimationMixer,walk:T.AnimationAction,idle:T.AnimationAction}[]=[]
+  people:Actor[]=[]
+  friends:Actor[]=[]
   sail=0
   extras=new T.Group();waterPail=new T.Group()
   shoreBirds:T.Group[]=[]
@@ -440,24 +440,9 @@ export class City{
    this.amberLight=lampLight(s,0,15,20,12)
    this.shade=place(s,new T.Mesh(new T.CircleGeometry(.51,26),new T.MeshBasicMaterial({color:0x201829,transparent:true,opacity:.43,depthWrite:false})),0,12,0)
    this.shade.rotation.x=-pi/2;this.shade.scale.y=.72;this.shade.userData.noOutline=true
-   // Retarget the actual walk cycle for civilians. All footsteps follow the ground plane.
-   const civilian=(name:'walk'|'idle')=>{
-    const clip=w.actions[name].getClip().clone()
-    clip.tracks=clip.tracks.filter(tr=>!tr.name.match(/(?:arm|hand)_r/))
-    return clip
-   }
-   const walkCycle=civilian('walk'),restPose=civilian('idle')
    for(let i=0;i<5;i++){
-    const node=clone(i%2?w.irene:w.npcs[i===2?4:5].obj) as T.Group
-    this.street.add(node);node.scale.setScalar([.97,.71,.91,.94,.82][i])
-    for(const part of ['Lamp','Flame','Gear','PropL','PropR']){const m=node.getObjectByName(part);if(m)m.visible=false}
-    for(const name of ['Cloak','Tunic','Apron','ScarfDrape']){
-      const garment=node.getObjectByName(name) as T.Mesh
-      if(garment)garment.material=toon({vertexColors:true,color:[0xfebca3,0x82eaff,0xf7a6ad,0xd27188,0x9cf2ac][i]})
-    }
-    const mix=new T.AnimationMixer(node),walk=mix.clipAction(walkCycle),idle=mix.clipAction(restPose)
-    walk.play();idle.play();walk.time=.184*i;idle.time=i*.43
-    this.friends.push({node,mix,walk,idle})
+    const node=new Actor([5,4,3,2,1][i],i+3)
+    this.street.add(node);this.friends.push(node)
    }
   }
   private stage=-1
@@ -466,7 +451,7 @@ export class City{
    this.stage=n
    this.port.visible=n===1;this.hall.visible=n===2;this.street.visible=n===4;w.wall.visible=r.wall
    this.back.visible=!r.wall&&n!==2
-   for(const {node} of this.people)node.removeFromParent()
+   for(const node of this.people)node.removeFromParent()
    this.people=[]
    this.extras.children.forEach(child=>{if(child instanceof T.InstancedMesh)child.dispose()})
    this.extras.clear()
@@ -474,18 +459,10 @@ export class City{
    if(!r.wall){
     for(const [x,d] of oil[n])b.jar(x,d)
     for(const [i,[x,d]] of people[n].entries()){
-     const soldier=(n===1&&i===1)||(n===2&&i===1)
-     const proto=w.npcs[soldier?4:5],node=clone(proto.obj) as T.Group
-     node.position.set(x,0,-d);node.rotation.y=x>0?-2.42:2.4
-     for(const part of ['PropL','PropR']){const item=node.getObjectByName(part);if(item)item.visible=false}
-     if(n===1&&!i)node.scale.setScalar(.66)
-     const tunic=node.getObjectByName('Tunic') as T.Mesh
-     if(tunic)tunic.material=toon({vertexColors:true,color:cloth[i%cloth.length]})
-     const mixer=new T.AnimationMixer(node)
-     const clip=w.actions.idle.getClip().clone()
-     clip.tracks=clip.tracks.filter(tr=>!tr.name.match(/(?:arm|hand)_r/))
-     mixer.clipAction(clip).play()
-     this.extras.add(node);this.people.push({node,mixer,role:i})
+     const node=new Actor(n===1?[4,2][i]:n===2?[3,1,5,2,4][i]:[5,2,1][i],i+n)
+     node.position.set(x,0,-d)
+     node.rotation.y=x>0?2.42:-2.4
+     this.extras.add(node);this.people.push(node)
     }
    }
    if(n===3){
@@ -523,10 +500,10 @@ export class City{
    w.sky.rotation.y=.56+Math.sin(.014*t)*.042
    const sky=(w.sky.material as T.MeshBasicMaterial)
    sky.color.setHex(n===3?0xffbaa2:0xffffff).multiplyScalar(1+dawn*.5)
-   w.hemi.color.setHex(n===2?0xffe6bb:0x9ba4ea);w.hemi.groundColor.setHex(n===2?0x814738:0x674662)
-   w.hemi.intensity=(n===2?1.23:.89)+dawn*.55
-   w.moon.color.setHex(n===2?0xffc975:n===3?0xffb59c:0xffe5dd)
-   w.moon.intensity=(n===2?1.07:.95)+dawn
+   w.hemi.color.setHex(n===2?0xffe6bb:0xb0b9ff);w.hemi.groundColor.setHex(n===2?0x814738:0x86616c)
+   w.hemi.intensity=(n===2?1.15:1.29)+dawn*.55
+   w.moon.color.setHex(n===2?0xffc975:n===3?0xffb59c:0xffdfc6)
+   w.moon.intensity=(n===2?1.07:1.28)+dawn
    this.moon.position.set(n===1?-108:128,166+dawn*50, -r.d-604);this.horizon.position.copy(this.moon.position)
    this.moon.material.opacity=1-dawn;this.horizon.material.opacity=.64+dawn*.18
    w.fog.color.setHex(n===2?0x9c5935:n===3?0x783838:0x585878).lerp(warmHaze,dawn)
@@ -558,20 +535,27 @@ export class City{
    })
    this.snow.position.set(0,11+(t*.48)%4,-r.d)
    this.snow.rotation.y=t*.024;this.snow.visible=n!==1
-   for(const person of this.people)person.mixer.update(dt)
+   for(const person of this.people){
+     const d=person.position.z+r.d
+     person.visible=Math.abs(d)<55
+     if(person.visible){
+       const turn=Math.atan2(person.position.x-r.x,d)
+       person.rotation.y+=Math.atan2(Math.sin(turn-person.rotation.y),Math.cos(turn-person.rotation.y))*Math.min(1,dt*5)
+       person.pose(t+person.position.z,dt,0,false,Math.abs(d)<3?.82:.18)
+     }
+   }
    const end=r.outcome==='names'||r.outcome==='books'
    this.sail=end||r.outcome==='late'&&n===4?Math.min(25,this.sail+dt*(2+this.sail*.24)):0
    this.endingBoat.position.z=-182-this.sail
    const travel=end?this.sail:0
-   this.friends.forEach(({node,mix,walk,idle},i)=>{
+   this.friends.forEach((node,i)=>{
      node.visible=n===4&&r.decided&&i<Math.min(5,Math.ceil(r.rescued.length/2))
      if(!node.visible)return
      const d=end?173.42+travel+(i>=2?1.31:0):Math.min(r.d-1.8-Math.floor(i/2)*1.42,168)
      node.position.set((i%2?1:-1)*(end?[1.04,.82,2.31,2.17,3.36][i]:1.25+i*.13),0,-d)
      node.rotation.y=end?(i%2?.98:-.82):0
      const moving=!end&&r.speed>.24
-     walk.setEffectiveWeight(moving?1:0);idle.setEffectiveWeight(moving?0:1)
-     mix.update(dt*(moving?Math.min(1.65,r.speed*.47):1))
+     node.pose(t+i,dt,moving?r.speed:0,false,end?.38:0)
    })
    this.cat.visible=n===1&&!r.family||!!r.outcome&&(r.family||r.kitten)&&r.outcome!=='late'
    if(this.cat.visible){
@@ -592,16 +576,24 @@ export class City{
    this.amberLight.position.set(p.x,14,-p.d);this.amberLight.intensity=r.outcome?0:9+Math.sin(t*4)*.72
    for(const l of w.lamps){l.lit=!!(r.mask&1<<l.id);l.flame.visible=l.light.on=l.lit;l.light.intensity=l.lit?2.3:0;(l.halo.material as T.MeshBasicMaterial).opacity=l.lit?.82:0}
    w.irene.position.set(r.x,12+r.h,-r.d-travel);w.irene.rotation.y=r.yaw;w.irene.visible=!face
-   w.irene.scale.y=r.bruised?.81:1
-   this.shade.position.set(r.x,12.06+(n===1&&r.air===0?r.h:0),-r.d-travel);this.shade.visible=!face&&!r.air
+   w.irene.pose(t,dt,r.speed,r.cloak||!!r.bruised,r.pose||r.activity?.87:0,r.air/.89,0,r.water||r.kitten)
+   this.shade.visible=false
+   if(r.water||r.kitten){
+    const item=r.water?this.waterPail:this.cat
+    if(!r.outcome){
+      w.irene.limbs[1].hand.getWorldPosition(item.position)
+      item.position.y-=r.water?.62:.12
+      item.rotation.y=r.yaw
+      item.visible=!face
+    }
+   }
    const lamp=w.ireneLight
-   lamp.range=r.cloak?1.1:3+r.oil*.08;lamp.intensity=r.cloak?.03:end?.27:r.oil>0?1.93:.14
+   lamp.range=r.cloak?1.1:3+r.oil*.08;lamp.intensity=r.cloak?.03:end?.15:r.oil>0?.48:.07
    vec.set(r.x+.37,13.07+r.h,-r.d-.4)
-   if(w.ireneHand&&!face)w.ireneHand.getWorldPosition(vec)
-   vec.y+=.15
+   if(!face)w.irene.wick.getWorldPosition(vec)
    w.ireneHalo.position.copy(vec);w.ireneHalo.visible=!face&&!r.cloak&&r.oil>0
-   if(w.ireneFlame)w.ireneFlame.visible=w.ireneHalo.visible
-   lamp.pos.copy(vec);lamp.pos.y+=.32;lamp.pos.z-=.4
+   w.irene.wick.visible=w.ireneHalo.visible
+   lamp.pos.copy(vec);lamp.pos.y+=.145
    if(r.impact){(w.flash.material as T.MeshBasicMaterial).opacity=.87*Math.abs(Math.sin(t*7))}
    else (w.flash.material as T.MeshBasicMaterial).opacity=0
   }

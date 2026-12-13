@@ -34,7 +34,7 @@ let r=new Run()
 let mode:'cover'|'intro'|'run'|'outro'='cover'
 let modal='',page=0,first=false,tick=0,elapsed=0,seg=0,last=performance.now(),msgTime=0,voiceTime=0
 let queued:Cue|null=null
-let cue:Cue|null=null,anim='',activity='',letter=''
+let cue:Cue|null=null,activity='',letter=''
 let heading=0,pitch=.12,until=0,shake=0
 let checkpoint=''
 const savedKey='lampkeeper.chapter.v1'
@@ -259,10 +259,6 @@ function hud(dt:number){
  if(r.activity)drawActivity(r)
  if((tick*20|0)!==((tick-dt)*20|0))drawMap(mini,r,false)
 }
-function animate(name:string){
- if(name===anim||!world.actions[name])return
- world.actions[anim]?.fadeOut(.16);anim=name;world.actions[name].reset().fadeIn(.16).play()
-}
 function advance(dt:number){
  if(mode==='intro'){
   const part=Math.min(3,Math.floor(elapsed/6.3))
@@ -300,8 +296,8 @@ function cameraRig(dt:number){
  const wide=camera.aspect>1
  if(mode==='cover'){
   const a=.22*Math.sin(tick*.18)
-  camera.position.set(wide?1.38:1.56,wide?14.07:14.26,-r.d+(wide?3.65:3.88)+a)
-  camAim.set(wide?-2.2:-1.89,wide?13.61:innerHeight<696?7.21:8.95,-r.d-6)
+  camera.position.set(wide?.79:.34,wide?13.33:13.51,-r.d+(wide?1.78:2.16)+a*.32)
+  camAim.set(wide?-3.48:-.44,wide?13.03:11.66,-r.d-2.4)
  }else if(mode==='intro'){
   const t=elapsed/18.9
   camera.position.set(5.3+Math.sin(t*5)*2.5,22+Math.sin(t*pi)*8-t*6,-3-t*48)
@@ -335,17 +331,16 @@ function frame(now:number){
   advance(dt)
  }
  const speed=r.outcome?0:r.speed
- if(mode==='cover'){r.d=8.32;r.x=.26;r.yaw=camera.aspect>1?.08:3.06}
- const act=r.cloak||r.bruised?'crouch':r.pose||r.activity?'pour':r.air?'run':speed>3.1?'run':speed>.3?'walk':'idle'
- animate(act)
- world.actions.walk.timeScale=clamp(speed/2.4,.62,1.4)
- world.actions.run.timeScale=r.air?.22:clamp(speed/4.5,.75,1.3)
- world.mixer.update(0)
+ if(mode==='cover'){r.d=9.1;r.x=.13;r.yaw=camera.aspect>1?3.23:3.22}
  city.render(r,tick,dt,mode==='intro'||first&&mode==='run')
  cameraRig(dt)
  city.pointer.quaternion.copy(camera.quaternion)
  if(mode!=='run'||r.activity||r.choice)city.pointer.visible=false
- if(mode==='cover'&&camera.aspect<1)world.ireneLight.intensity=.58
+ if(mode==='cover'){
+  world.ireneLight.intensity=.82
+  world.ireneLight.pos.z+=.23
+  world.ireneLight.pos.y+=.22
+ }
  world.update(dt,tick,camera.position,camera.quaternion)
  sound.stage=r.stage
  if(dt>0)sound.update(dt,Math.min(...world.fires.map(l=>l.pos.distanceTo(camera.position))),speed,speed>3)
